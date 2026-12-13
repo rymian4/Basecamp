@@ -504,7 +504,20 @@ input[type=checkbox]{accent-color:var(--accent)}
 /* v2.6 — app shell. Existing planner components and storage are unchanged. */
 /* Match the standalone iOS status-bar backdrop to the solid themed header. */
 .hub-header{background:var(--hero);background-image:none;box-shadow:none;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
-@media(display-mode:standalone){html{background:var(--hero)}body{background:var(--page);min-height:100dvh;} .hub-header{position:sticky;top:0;z-index:40;width:100%;background-color:var(--hero);background-image:none;opacity:1;min-height:44px;} #cloud-panel{position:relative;z-index:41;} }
+@media(display-mode:standalone){
+ html{background:var(--hero)}
+ body{background:var(--page);min-height:100dvh;}
+ .hub-header{position:sticky;top:0;z-index:40;width:100%;background-color:var(--hero);background-image:none;opacity:1;min-height:44px;}
+ /* Keep the connection card and its popovers above content but behind the header. */
+ #cloud-panel{position:relative;z-index:20;}
+}
+@media(display-mode:standalone) and (max-width:700px){
+ /* iOS rubber-band scrolling reveals the canvas/body. Keep both slate (or the current theme),
+    while the normal scrolling content retains its own page background. */
+ html,body{background-color:var(--hero);background-image:none;}
+ body{display:flex;flex-direction:column;}
+ main.wrap{flex:1 0 auto;width:100%;background-color:var(--page);}
+}
 
 .hub-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:18px;padding-bottom:18px;padding-left:max(18px,env(safe-area-inset-left),calc((100vw - 1100px)/2));padding-right:max(18px,env(safe-area-inset-right),calc((100vw - 1100px)/2));}
 .hub-header .hub-brand{display:flex;align-items:center;gap:11px;min-width:0}
