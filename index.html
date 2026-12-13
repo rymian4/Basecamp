@@ -977,7 +977,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 <button type="button" class="theme-option" data-theme-choice="clay" onclick="chooseFitnessTheme('clay')"><span class="theme-swatch" style="--swatch:#a14b38"></span>Clay</button>
 <button type="button" class="theme-option" data-theme-choice="forest" onclick="chooseFitnessTheme('forest')"><span class="theme-swatch" style="--swatch:#23664d"></span>Forest</button>
 <button type="button" class="theme-option" data-theme-choice="midnight" onclick="chooseFitnessTheme('midnight')"><span class="theme-swatch" style="--swatch:#172438"></span>Midnight</button>
-</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 3.0.9</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="navigateAppTab('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="custom-list-editor" aria-labelledby="custom-list-editor-title"><form id="custom-list-form"><div class="todo-editor-head"><h3 id="custom-list-editor-title">New list</h3><button type="button" aria-label="Close" onclick="document.getElementById('custom-list-editor').close()">×</button></div><label>Name<input id="custom-list-name" maxlength="80" required placeholder="Hardware, packing…"></label><label>Type<select id="custom-list-type"><option value="checklist">Checklist</option><option value="shopping">Shopping</option><option value="tasks">To-Dos</option><option value="habits">Habits</option></select></label><div class="todo-form-grid"><label>Icon<select id="custom-list-icon"><option value="list">List</option><option value="basket">Shopping</option><option value="tools">Hardware</option><option value="house">Household</option><option value="mountain">Outdoors</option><option value="calendar">Calendar</option></select></label><label>Color<select id="custom-list-color"><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="blue">Blue</option><option value="plum">Plum</option></select></label></div><label id="custom-list-view-field">Default view<select id="custom-list-view"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="habits">Habits</option><option value="overdue">Overdue</option><option value="all">All</option><option value="completed">Done</option></select></label><p id="custom-list-error" class="muted" role="alert" hidden></p><div class="todo-editor-actions"><button type="button" id="archive-list-button" class="danger" onclick="archiveCustomList()" hidden>Archive</button><button type="button" onclick="document.getElementById('custom-list-editor').close()">Cancel</button><button class="primary" type="submit">Save list</button></div></form></dialog>
+</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 3.0.10</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="navigateAppTab('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="custom-list-editor" aria-labelledby="custom-list-editor-title"><form id="custom-list-form"><div class="todo-editor-head"><h3 id="custom-list-editor-title">New list</h3><button type="button" aria-label="Close" onclick="document.getElementById('custom-list-editor').close()">×</button></div><label>Name<input id="custom-list-name" maxlength="80" required placeholder="Hardware, packing…"></label><label>Type<select id="custom-list-type"><option value="checklist">Checklist</option><option value="shopping">Shopping</option><option value="tasks">To-Dos</option><option value="habits">Habits</option></select></label><div class="todo-form-grid"><label>Icon<select id="custom-list-icon"><option value="list">List</option><option value="basket">Shopping</option><option value="tools">Hardware</option><option value="house">Household</option><option value="mountain">Outdoors</option><option value="calendar">Calendar</option></select></label><label>Color<select id="custom-list-color"><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="blue">Blue</option><option value="plum">Plum</option></select></label></div><label id="custom-list-view-field">Default view<select id="custom-list-view"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="habits">Habits</option><option value="overdue">Overdue</option><option value="all">All</option><option value="completed">Done</option></select></label><p id="custom-list-error" class="muted" role="alert" hidden></p><div class="todo-editor-actions"><button type="button" id="archive-list-button" class="danger" onclick="archiveCustomList()" hidden>Archive</button><button type="button" onclick="document.getElementById('custom-list-editor').close()">Cancel</button><button class="primary" type="submit">Save list</button></div></form></dialog>
 <dialog id="custom-item-editor" aria-labelledby="custom-item-heading"><form id="custom-item-form"><div class="todo-editor-head"><h3 id="custom-item-heading">Edit item</h3><button type="button" aria-label="Close" onclick="document.getElementById('custom-item-editor').close()">×</button></div><label>Item<input id="custom-item-name" maxlength="150" required></label><label>Due date (optional)<input type="date" id="custom-item-date" min="1900-01-01" max="2199-12-31"></label><div id="custom-item-shopping" class="todo-form-grid"><label>Quantity<input id="custom-item-qty" maxlength="60"></label><label>Category<input id="custom-item-category" maxlength="60"></label></div><div class="todo-editor-actions"><button type="button" class="danger" onclick="deleteCustomItem()">Delete</button><button type="button" onclick="document.getElementById('custom-item-editor').close()">Cancel</button><button type="submit" class="primary">Save</button></div></form></dialog><dialog id="habit-reorder-dialog" aria-labelledby="habit-reorder-heading"><div class="todo-editor-head"><h3 id="habit-reorder-heading">Reorder habits</h3><button type="button" aria-label="Close" onclick="document.getElementById('habit-reorder-dialog').close()">×</button></div><p class="muted">Move habits up or down within each category. All habits are shown, even when they are not scheduled today.</p><div id="habit-reorder-list"></div><button type="button" class="primary habit-reorder-done" onclick="document.getElementById('habit-reorder-dialog').close()">Done</button></dialog><dialog id="todo-editor"><form id="todo-form"><div class="todo-editor-head"><h3 id="todo-editor-title">New item</h3><button type="button" aria-label="Close" onclick="document.getElementById('todo-editor').close()">×</button></div>
 <div class="todo-title-block"><label for="todo-title">Title</label><div class="todo-title-row"><div id="todo-habit-icon-field" hidden><button type="button" id="todo-habit-icon-trigger" aria-label="Choose habit emoji" aria-expanded="false" aria-controls="todo-habit-emoji-picker" onclick="toggleHabitEmojiPicker()"><span aria-hidden="true" id="todo-habit-icon-preview">＋</span></button></div><input id="todo-title" required maxlength="150" placeholder="What needs doing?"></div><div id="todo-habit-emoji-picker" hidden><label for="todo-habit-icon">Choose emoji</label><div class="habit-emoji-entry"><input type="text" id="todo-habit-icon" placeholder="Any emoji" aria-label="Habit emoji" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" oninput="refreshHabitEmojiPreview()" onkeydown="habitEmojiKeydown(event)"><button type="button" onclick="clearHabitEmoji()">Clear</button><button type="button" class="primary" onclick="finishHabitEmojiPicker()">Done</button></div><small class="muted">Use your device’s emoji keyboard or paste an emoji.</small></div></div><label>List<select id="todo-list-id" onchange="todoEditorListChanged()"></select></label>
 <div class="todo-form-grid"><label>Type<select id="todo-type" onchange="todoTypeChanged()"><option value="task">To-do</option><option value="recurring">Recurring</option><option value="habit">Habit</option></select></label><div class="todo-category-field"><label>Category<select id="todo-category" aria-label="Category" required></select></label><button type="button" class="category-manage-link" onclick="openTodoCategoryManager()">Manage categories</button></div>
@@ -2041,6 +2041,74 @@ function todoDue(item,date){
  }
  return delta%n===0;
 }
+
+/* Recurring tasks have one live occurrence. Completion advances past both
+   the occurrence due date and the actual calendar date of completion. */
+function recurringCompletionDay(value){
+ const d=new Date(value);
+ if(!Number.isFinite(d.getTime()))return '';
+ return [String(d.getFullYear()).padStart(4,'0'),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function recurringNextDate(planner,item){
+ if(!item||item.type!=='recurring'||!todoDateValid(item.date))return '';
+ const start=todoOrdinal(item.date);
+ let earliest=start;
+ for(const [key,stamp] of Object.entries(planner.todoCompletions||{})){
+  if(!stamp||!key.startsWith(item.id+'|'))continue;
+  const due=key.slice(item.id.length+1);
+  if(!todoDateValid(due)||due<item.date)continue;
+  const explicit=planner.recurringCompletionDays?.[key];
+  const day=todoDateValid(explicit)?explicit:recurringCompletionDay(stamp);
+  earliest=Math.max(earliest,todoOrdinal(due)+1,todoDateValid(day)?todoOrdinal(day)+1:start);
+ }
+ const limit=todoOrdinal('2199-12-31');
+ if(earliest>limit)return '';
+ const n=Math.max(1,Math.min(365,Math.floor(Number(item.interval)||1)));
+ let candidate;
+ if(item.frequency==='weeks'){
+  const a=new Date(item.date+'T00:00:00Z'),firstDay=(a.getUTCDay()+6)%7,weekStart=start-firstDay;
+  const chosen=Array.isArray(item.days)&&item.days.length?[...new Set(item.days)].filter(x=>Number.isInteger(x)&&x>=0&&x<=6).sort((a,b)=>a-b):[firstDay];
+  if(!chosen.length)return '';
+  let week=Math.floor((earliest-weekStart)/7);week=Math.ceil(week/n)*n;
+  for(let attempt=0;attempt<2;attempt++,week+=n){
+   const day=chosen.find(x=>weekStart+week*7+x>=earliest);
+   if(day!==undefined){candidate=weekStart+week*7+day;break}
+  }
+ }else if(item.frequency==='months'||item.frequency==='years'){
+  const a=new Date(item.date+'T00:00:00Z'),b=new Date(earliest*86400000),period=n*(item.frequency==='years'?12:1);
+  const delta=(b.getUTCFullYear()-a.getUTCFullYear())*12+b.getUTCMonth()-a.getUTCMonth();
+  let offset=Math.ceil(delta/period)*period;
+  for(let attempt=0;attempt<2;attempt++,offset+=period){
+   const year=a.getUTCFullYear()+Math.floor((a.getUTCMonth()+offset)/12),month=(a.getUTCMonth()+offset)%12;
+   if(year>2199)return '';
+   const end=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+   const day=Date.UTC(year,month,Math.min(a.getUTCDate(),end))/86400000;
+   if(day>=earliest){candidate=day;break}
+  }
+ }else candidate=start+Math.ceil((earliest-start)/n)*n;
+ return Number.isFinite(candidate)&&candidate<=limit?todoKey(candidate):'';
+}
+function changeTodoCompletionModel(planner,id,date,stamp,day){
+ const item=planner.todoItems?.[id];if(!item||!todoDateValid(date))return null;
+ const key=id+'|'+date,old=planner.todoCompletions?.[key],oldDay=planner.recurringCompletionDays?.[key];
+ // A stale occurrence must not create an extra completion after another device advanced it.
+ if(item.type==='recurring'&&!old&&recurringNextDate(planner,item)!==date)return null;
+ planner.todoCompletions=planner.todoCompletions||{};
+ if(old){delete planner.todoCompletions[key];if(planner.recurringCompletionDays)delete planner.recurringCompletionDays[key]}
+ else{
+  planner.todoCompletions[key]=stamp;
+  if(item.type==='recurring'){planner.recurringCompletionDays=planner.recurringCompletionDays||{};planner.recurringCompletionDays[key]=day}
+ }
+ return {key,old,oldDay,expected:planner.todoCompletions[key],expectedDay:planner.recurringCompletionDays?.[key]};
+}
+function undoTodoCompletionModel(planner,id,change){
+ if(!planner.todoItems?.[id]||planner.todoCompletions?.[change.key]!==change.expected||planner.recurringCompletionDays?.[change.key]!==change.expectedDay)return false;
+ if(change.old)planner.todoCompletions[change.key]=change.old;else delete planner.todoCompletions[change.key];
+ if(change.oldDay){planner.recurringCompletionDays=planner.recurringCompletionDays||{};planner.recurringCompletionDays[change.key]=change.oldDay}
+ else if(planner.recurringCompletionDays)delete planner.recurringCompletionDays[change.key];
+ return true;
+}
+
 function todoOccurrences(planner,today,view='upcoming',category=''){
  if(view==='overdue')return todoOccurrences(planner,today,'today',category).filter(o=>o.date<today&&!o.completed);
  const items=Object.values(planner.todoItems||{}).filter(x=>x&&todoDateValid(x.date)&&(!category||todoCategoryName(x)===category));
@@ -2051,15 +2119,20 @@ function todoOccurrences(planner,today,view='upcoming',category=''){
   return out.sort((a,b)=>b.date.localeCompare(a.date)||a.item.title.localeCompare(b.item.title));
  }
  for(const item of items){
-  if(view==='all'){add(item,item.date);continue}
   if(view==='habits'&&item.type!=='habit')continue;
+  if(item.type==='recurring'){
+   const next=recurringNextDate(planner,item);
+   if(next&&(view==='all'||next<=todoKey(view==='today'?now:last)))add(item,next);
+   continue;
+  }
+  if(view==='all'){add(item,item.date);continue}
   if(item.type==='task'){
    if(item.date<=todoKey(view==='today'?now:last)&&(!done[item.id+'|'+item.date]||item.date===today))add(item,item.date);
    continue;
   }
   const end=view==='today'||view==='habits'?now:last;
-  // Habits are not overdue obligations. Recurring chores keep each missed occurrence.
-  const start=item.type==='habit'?Math.max(now,todoOrdinal(item.date)):todoOrdinal(item.date);
+  // Habits retain date-specific tracking and never become overdue obligations.
+  const start=Math.max(now,todoOrdinal(item.date));
   for(let d=start;d<=end;d++){const date=todoKey(d);if(todoDue(item,date)&&(!done[item.id+'|'+date]||date>=today))add(item,date)}
  }
  return out.sort((a,b)=>a.date.localeCompare(b.date)||(a.item.time||'99:99').localeCompare(b.item.time||'99:99')||a.item.title.localeCompare(b.item.title));
@@ -2349,7 +2422,7 @@ function setTodoView(view){if(view==='habits'){openCustomList('builtin-habits');
 
 function habitRowCompletion(o,today,view){
  const habit=o.item.type==='habit';
- if(view!=='all'||!habit)return {date:o.date,completed:!!o.completed,checkable:view!=='all'};
+ if(view!=='all'||!habit)return {date:o.date,completed:!!o.completed,checkable:view!=='all'||o.item.type==='recurring'};
  const due=todoDue(o.item,today),completed=!!state.todoCompletions?.[o.item.id+'|'+today];
  return {date:today,completed:due&&completed,checkable:due};
 }
@@ -2358,7 +2431,7 @@ function todoRowMarkup(o,today,view='today'){
  if(o.source)return datedListRowMarkup(o,today);
  const habit=item.type==='habit',icon=habit?validHabitIcon(item.icon):'',completion=habitRowCompletion(o,today,view);
  const check=completion.checkable?'<button type="button" class="todo-check '+(icon?'habit-icon-check':'')+'" data-todo-id="'+esc(item.id)+'" data-todo-date="'+esc(completion.date)+'" aria-label="'+esc((completion.completed?'Undo ':'Complete ')+item.title)+'" aria-pressed="'+completion.completed+'"><span>'+(completion.completed?'✓':esc(icon))+'</span></button>':habit?'<span class="habit-not-due" aria-label="Not scheduled today">—</span>':'<span class="tag">'+(item.type==='recurring'?'↻':'•')+'</span>';
- const description=[todoCategoryName(item),todoRepeatLabel(item),habit&&view==='all'&&!completion.checkable?'Not due today':'',habit&&view==='tracker'&&date<localDate()&&!completion.completed?'Not logged':'',item.priority==='high'?'High priority':''].filter(Boolean).join(' · ');
+ const description=[todoCategoryName(item),todoRepeatLabel(item),item.type==='recurring'&&view==='all'?'Next due '+formatWorkoutDate(date):'',habit&&view==='all'&&!completion.checkable?'Not due today':'',habit&&view==='tracker'&&date<localDate()&&!completion.completed?'Not logged':'',item.priority==='high'?'High priority':''].filter(Boolean).join(' · ');
  return '<div class="todo-row '+(habit?'is-habit ':'')+(completion.completed?'is-done ':'')+(date<today&&!completion.completed&&view!=='all'&&!habit?'todo-overdue':'')+'">'+check+'<button type="button" class="todo-edit" data-edit-todo="'+esc(item.id)+'"><b>'+esc(item.title)+'</b><small>'+esc(description)+'</small></button><span class="todo-due">'+esc((date<today&&view!=='all'&&!habit?formatWorkoutDate(date).replace(/, \d{4}$/,'')+' · ':'')+(todoTime(item.time)||''))+'</span></div>';
 }
 function bindTodoRows(root){
@@ -2629,12 +2702,10 @@ function deleteTodo(){
  const removed=clone(state.todoItems[editingTodoId]);delete state.todoItems[editingTodoId];save();document.getElementById('todo-editor').close();renderTodos();renderHomeDashboard();showListUndo('Item removed',()=>{if(!state.todoItems[removed.id]){state.todoItems[removed.id]=removed;save();renderTodos();renderHomeDashboard()}});
 }
 function toggleTodoCompletion(id,date){
- const item=state.todoItems?.[id];if(!item||!todoDateValid(date))return;
- const key=id+'|'+date;
- state.todoCompletions=state.todoCompletions||{};
- if(state.todoCompletions[key])delete state.todoCompletions[key];else state.todoCompletions[key]=new Date().toISOString();
+ const change=changeTodoCompletionModel(state,id,date,new Date().toISOString(),localDate());
+ if(!change){renderTodos();renderHomeDashboard();renderListsOverview();return}
  save();renderTodos();renderHomeDashboard();renderListsOverview();
- const expected=state.todoCompletions[key];showListUndo(expected?'Item completed':'Item unchecked',()=>{if(state.todoItems?.[id]&&state.todoCompletions?.[key]===expected){if(expected)delete state.todoCompletions[key];else state.todoCompletions[key]=new Date().toISOString();save();renderTodos();renderHomeDashboard();renderListsOverview()}});
+ showListUndo(change.expected?'Item completed':'Item unchecked',()=>{if(undoTodoCompletionModel(state,id,change)){save();renderTodos();renderHomeDashboard();renderListsOverview()}});
 }
 const homeTodoViews={today:'Today',upcoming:'Upcoming · 7 days',habits:'Habits',overdue:'Overdue'};
 function validHomeTodoView(view){return Object.prototype.hasOwnProperty.call(homeTodoViews,view)?view:'today'}
@@ -2886,7 +2957,7 @@ function mergePlanner(remote,base,desired){
  const keys=new Set([...Object.keys(base),...Object.keys(desired)]);
  for(const key of keys){
   if(special.has(key)||same(base[key],desired[key]))continue;
-  const mode=['todoItems','todoCompletions','todoCategories','habitCategories','habitOrder','customLists','customListEntries'].includes(key)?'todo-map':'atomic';
+  const mode=['todoItems','todoCompletions','recurringCompletionDays','todoCategories','habitCategories','habitOrder','customLists','customListEntries'].includes(key)?'todo-map':'atomic';
   const value=mergeValue(remote[key],base[key],desired[key],key,mode);
   if(value===undefined)delete out[key];else out[key]=value;
  }
