@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Health & Fitness Hub",
-  "short_name": "Fitness Hub",
-  "description": "Personal workout and nutrition tracker",
+  "name": "Basecamp",
+  "short_name": "Basecamp",
+  "description": "Training, nutrition, habits and everyday life",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
