@@ -558,7 +558,7 @@ input[type=checkbox]{accent-color:var(--accent)}
  #cloud-panel.app-settings-closed #sign-in.hidden{display:none!important}
  #planner-content>.main-tabs,#planner-content>#workout-subtabs{display:none!important}
  #planner-content>#meal-subtabs:not([hidden]){margin:5px 0 8px}
- #planner-content>.app-bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:0;padding:6px max(9px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -4px 20px var(--shadow)}
+ #planner-content>.app-bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:0;padding:6px max(9px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left));background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -4px 20px var(--shadow)}
  #planner-content>.app-bottom-nav button{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;min-height:51px;border:0;background:transparent;color:var(--muted);border-radius:12px;padding:5px 2px;font-size:11px;font-weight:650;white-space:nowrap}
  #planner-content>.app-bottom-nav button.active{background:var(--accent-soft);color:var(--accent-text)}
  #planner-content>.app-bottom-nav button:focus-visible{outline-offset:-2px}
@@ -571,6 +571,75 @@ input[type=checkbox]{accent-color:var(--accent)}
 @media(max-width:340px){.hub-header h1{font-size:16px}.app-settings-toggle span{display:none}}
 @media print{#planner-content>.app-bottom-nav,.app-settings-toggle,.app-install-help{display:none!important}}
 
+
+/* v2.7 — data-driven Home dashboard */
+#home{margin:12px 0 0}
+#home-dashboard{display:grid;gap:13px}
+.home-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 2px 1px}
+.home-kicker{font-size:11px;letter-spacing:.09em;text-transform:uppercase;font-weight:750;color:var(--muted)}
+.home-intro h2{font-size:clamp(24px,5.7vw,34px);margin:5px 0 1px;letter-spacing:-.035em;line-height:1.1}
+.home-intro p{font-size:13px;color:var(--muted);margin:5px 0 0}
+.home-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;min-width:0;box-shadow:0 3px 14px var(--shadow)}
+.home-card h3{font-size:16px;margin:0;letter-spacing:-.015em}
+.home-card-head{display:flex;align-items:center;justify-content:space-between;gap:9px;margin-bottom:12px}
+.home-link{font-size:12px;border:0;padding:8px 0 8px 8px;background:transparent;color:var(--accent-text);white-space:nowrap}
+.home-link:hover{text-decoration:underline;background:transparent}
+.home-hero{background:var(--hero);color:white;border:0;padding:19px;display:grid;gap:15px}
+.home-hero .home-kicker{color:var(--hero-subtitle);letter-spacing:.1em}
+.home-hero-head{display:grid;grid-template-columns:minmax(0,1fr) 79px;align-items:center;gap:13px}
+.home-hero h3{font-size:clamp(20px,5.4vw,28px);margin:7px 0 6px;line-height:1.18;color:white}
+.home-hero p{font-size:13px;color:var(--hero-subtitle);margin:0;line-height:1.45}
+.home-hero .home-state{display:inline-block;color:white;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:5px 9px;font-size:11px;font-weight:700;margin-top:8px}
+.home-ring{width:78px;height:78px;position:relative;border-radius:50%;background:conic-gradient(#fff calc(var(--pct)*1%),rgba(255,255,255,.17) 0);display:grid;place-items:center}
+.home-ring::before{content:'';position:absolute;inset:7px;background:var(--hero);border-radius:50%}
+.home-ring-inner{position:relative;text-align:center;display:grid;gap:1px;line-height:1}
+.home-ring-inner strong{font-size:20px;color:white}
+.home-ring-inner small{font-size:10px;color:var(--hero-subtitle)}
+.home-preview{display:flex;flex-wrap:wrap;gap:6px}
+.home-preview span{border-radius:7px;padding:5px 8px;background:rgba(255,255,255,.1);font-size:11px;color:white}
+.home-start{width:100%;background:#fff;color:var(--hero);border:0;border-radius:12px;padding:13px 14px;font-size:14px;font-weight:780;min-height:46px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home-start:hover{background:#eaf0f6;color:var(--hero)}
+.home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 15px}
+.home-stat{background:var(--subtle-surface);border-radius:11px;padding:11px 8px;min-width:0}
+.home-stat strong{display:block;font-size:24px;color:var(--accent-text);font-variant-numeric:tabular-nums;line-height:1.05}
+.home-stat span{display:block;font-size:11px;color:var(--muted);margin-top:5px;line-height:1.25}
+.home-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.home-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 1px;min-height:65px;border-radius:11px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:11px}
+.home-day .home-day-symbol{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;border:1px solid var(--border);color:var(--muted);background:var(--subtle-surface);font-size:13px;font-weight:750}
+.home-day[data-status="finished"] .home-day-symbol{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.home-day[data-status="progress"] .home-day-symbol{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text)}
+.home-day[data-status="rest"] .home-day-symbol,.home-day[data-status="activity"] .home-day-symbol{background:var(--subtle-surface);border:1px solid var(--accent-border);color:var(--accent-text)}
+.home-day[data-status="planned"] .home-day-symbol{border:1px dashed var(--accent-border)}
+.home-day.is-today{border-color:var(--accent-border);background:var(--accent-soft);color:var(--accent-text)}
+.home-day small{font-size:10px;color:inherit}
+.home-week-note{color:var(--muted);font-size:11px;line-height:1.4;margin:9px 0 0}
+.home-split{display:grid;grid-template-columns:1fr 1fr;gap:13px;align-items:start}
+.home-meal-list{display:grid;gap:0}
+.home-meal-row{display:grid;grid-template-columns:23px 1fr;gap:9px;align-items:start;border-top:1px solid var(--border-soft);padding:10px 0}
+.home-meal-row:first-child{border-top:0;padding-top:0}
+.home-meal-row:last-child{padding-bottom:0}
+.home-meal-row svg{color:var(--accent-text);margin-top:2px}
+.home-meal-row small{font-size:11px;font-weight:650;color:var(--muted);display:block;margin-bottom:3px}
+.home-meal-row strong{font-size:13px;line-height:1.4;font-weight:650;overflow-wrap:anywhere;display:block}
+.home-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.home-action{background:var(--subtle-surface);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:7px;min-height:83px;min-width:0;color:var(--accent-text)}
+.home-action svg{width:21px;height:21px}
+.home-action b{font-size:13px}
+.home-action small{font-size:11px;font-weight:400;color:var(--muted);line-height:1.35}
+.home-recent{display:flex;width:100%;align-items:center;gap:10px;background:transparent;border:0;padding:9px 0;text-align:left;border-top:1px solid var(--border-soft)}
+.home-recent:first-of-type{border-top:0}
+.home-recent span{flex:1;min-width:0}
+.home-recent strong{display:block;overflow-wrap:anywhere;font-size:13px;color:var(--ink)}
+.home-recent small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+@media(max-width:700px){
+ #home{margin-top:8px}
+ #home-dashboard{gap:10px}
+ .home-card{padding:14px;border-radius:16px}
+ .home-hero{padding:17px}
+ .home-split{grid-template-columns:1fr;gap:10px}
+ .home-intro{padding:6px 3px 2px}
+}
+
 </style></head><body><header class="hub-header"><div class="hub-brand"><img src="./icons/fitness-slate-192.png" alt="" width="36" height="36"><div><h1>Health &amp; Fitness Hub</h1><p>Training &amp; nutrition</p></div></div><button type="button" id="app-settings-toggle" class="app-settings-toggle" aria-expanded="false" aria-controls="cloud-panel" onclick="toggleAppSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/></svg><span>Settings</span></button></header><main class="wrap"><section class="panel" id="cloud-panel"><div class="sync-bar"><div class="sync-heading"><span class="sync-dot" aria-hidden="true"></span><div><strong>Cloud sync</strong><p class="muted" id="sync-status">Sign in to link your planner to Firebase.</p><button type="button" id="sync-retry" hidden>Retry sync</button></div></div><div class="sync-actions"><button class="primary" id="sign-in">Sign in with Google</button><details id="theme-picker" class="theme-picker"><summary aria-label="Choose color theme">◐ Theme</summary><div class="theme-menu"><h3>Appearance</h3><p>Choose your Health & Fitness Hub color theme.</p><div class="theme-grid">
 <button type="button" class="theme-option" data-theme-choice="slate" onclick="chooseFitnessTheme('slate')"><span class="theme-swatch" style="--swatch:#435469"></span>Slate</button>
 <button type="button" class="theme-option" data-theme-choice="ocean" onclick="chooseFitnessTheme('ocean')"><span class="theme-swatch" style="--swatch:#245c9c"></span>Ocean</button>
@@ -578,7 +647,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 <button type="button" class="theme-option" data-theme-choice="clay" onclick="chooseFitnessTheme('clay')"><span class="theme-swatch" style="--swatch:#a14b38"></span>Clay</button>
 <button type="button" class="theme-option" data-theme-choice="forest" onclick="chooseFitnessTheme('forest')"><span class="theme-swatch" style="--swatch:#23664d"></span>Forest</button>
 <button type="button" class="theme-option" data-theme-choice="midnight" onclick="chooseFitnessTheme('midnight')"><span class="theme-swatch" style="--swatch:#172438"></span>Midnight</button>
-</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><p class="app-build">App build 2.6.5</p></section><div id="planner-content" class="locked"><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="history" onclick="navigateAppTab('history')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 15h3M8 18h6"/></svg><span>History</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="schedule" onclick="navigateAppTab('schedule')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Routine</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="routine" onclick="showMain('routine')">Daily routine</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><section id="workouts" class="panel tab-panel" hidden>
+</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><p class="app-build">App build 2.7.0</p></section><div id="planner-content" class="locked"><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="history" onclick="navigateAppTab('history')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 15h3M8 18h6"/></svg><span>History</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="schedule" onclick="navigateAppTab('schedule')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Routine</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="routine" onclick="showMain('routine')">Daily routine</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><section id="home" class="tab-panel" aria-label="Fitness dashboard" hidden><div id="home-dashboard"></div></section><section id="workouts" class="panel tab-panel" hidden>
 <div class="workout-date-row">
   <button type="button" class="date-step" onclick="shiftWorkoutDate(-1)" aria-label="Previous day">&#8249;</button>
   <label class="workout-date-picker" for="workout-date"><span id="workout-date-display">Select date</span><input id="workout-date" type="date" aria-label="Choose workout date" onchange="selectWorkoutDate(this.value)"></label>
@@ -730,7 +799,7 @@ function exportFitnessBackup(){
 }
 document.addEventListener('pointerdown',e=>{const p=document.getElementById('theme-picker');if(p?.open&&!p.contains(e.target))p.open=false});
 applyFitnessTheme(document.documentElement.dataset.theme);
-const sectionGroup={workouts:'workouts',history:'workouts',menu:'meals',groceries:'meals',prep:'meals',schedule:'routine'};
+const sectionGroup={home:'home',workouts:'workouts',history:'workouts',menu:'meals',groceries:'meals',prep:'meals',schedule:'routine'};
 function toggleAppSettings(){
  const panel=document.getElementById('cloud-panel'),toggle=document.getElementById('app-settings-toggle');
  const open=panel.classList.toggle('app-settings-closed')===false;
@@ -760,11 +829,12 @@ if(window.visualViewport){const viewport=window.visualViewport;const updateKeybo
 
 function showMain(group){
  const previous=document.querySelector('.tab-panel:not([hidden])')?.id;
- const target=group==='routine'?'schedule':group==='meals'?(sectionGroup[previous]==='meals'?previous:'menu'):(sectionGroup[previous]==='workouts'?previous:'workouts');
+ const target=group==='home'?'home':group==='routine'?'schedule':group==='meals'?(sectionGroup[previous]==='meals'?previous:'menu'):(sectionGroup[previous]==='workouts'?previous:'workouts');
  showTab(target);
 }
 function showTab(id){
- if(!sectionGroup[id])id='workouts';
+ if(!sectionGroup[id])id='home';
+ if(id==='home')renderHomeDashboard();
  if(id==='history' && typeof renderWorkoutHistory==='function')renderWorkoutHistory();
  const group=sectionGroup[id];
  document.querySelectorAll('.tab-panel').forEach(panel=>{panel.hidden=panel.id!==id});
@@ -1450,6 +1520,68 @@ function renderWorkouts(){
  document.getElementById('workout-notes').value=log.notes||'';document.getElementById('workout-notes-label').textContent=log.notes?.trim()?'Session notes •':'Session notes';
  renderWorkoutCount();renderWorkoutLogStatus(log);
 }
+
+/* Home uses only existing planner records; no additional stored data or sync writes. */
+function homeWorkoutFor(planner,date){
+ if(planner.workoutRemovedDates?.[date])return null;
+ const log=planner.workoutLogs?.[date];
+ return log&&Array.isArray(log.exercises)&&!isUntouchedTemplate(log,date,planner)?log:null;
+}
+function homeWorkoutStats(log){
+ const exercises=Array.isArray(log?.exercises)?log.exercises:[];
+ let total=0,done=0,completedExercises=0;
+ for(const ex of exercises){
+  const n=Math.max(0,Math.min(100,Math.floor(Number(ex.sets)||0)));
+  let checked=0;
+  for(let i=0;i<n;i++)if(log.sets?.[ex.id]?.[i]?.done)checked++;
+  total+=n;done+=checked;if(n&&checked===n)completedExercises++;
+ }
+ const nonWorkout=isNonWorkoutDay(log);
+ const status=!log?'empty':nonWorkout?log.dayType:log.status==='finished'||log.finishedAt?'finished':done?'progress':'planned';
+ return {total,done,completedExercises,count:exercises.length,status,pct:total?Math.round(done/total*100):0};
+}
+function homeDateKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function homeWeek(planner,today){
+ const start=new Date(today+'T12:00:00');start.setDate(start.getDate()-(start.getDay()+6)%7);
+ return Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const date=homeDateKey(d);const log=homeWorkoutFor(planner,date);return {date,log,...homeWorkoutStats(log)}});
+}
+function homeOpenWorkout(date){
+ selectWorkoutDate(date||localDate());showTab('workouts');window.scrollTo({top:0,behavior:'auto'});
+}
+function homeOpenMeals(){const day=weekdays[(new Date().getDay()+6)%7];if(Array.isArray(state.menu?.[day]))activeDay=day;renderMenu();navigateAppTab('menu')}
+function homeGlyph(name){
+ const paths={meal:'<path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',basket:'<path d="m3 9 2 11h14l2-11zM8 9l4-6 4 6M9 13v3M15 13v3"/>',list:'<path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/>',history:'<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 15h3M8 18h6"/>'};
+ return '<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||paths.meal)+'</svg>';
+}
+function renderHomeDashboard(){
+ const root=document.getElementById('home-dashboard');if(!root)return;
+ const today=localDate(),now=new Date(),log=homeWorkoutFor(state,today),stats=homeWorkoutStats(log);
+ const week=homeWeek(state,today),elapsed=week.filter(d=>d.date<=today),finished=elapsed.filter(d=>d.status==='finished').length,active=elapsed.filter(d=>d.status==='progress').length,rest=elapsed.filter(d=>d.status==='rest'||d.status==='activity').length,sets=elapsed.reduce((n,d)=>n+d.done,0);
+ const labels={empty:'No record',planned:'Planned',progress:'In progress',finished:'Finished',rest:'Rest day',activity:'Activity'};
+ const symbols={empty:'·',planned:'○',progress:'◐',finished:'✓',rest:'R',activity:'A'};
+ const title=log?.title||'No workout planned yet';
+ const cta=!log?'View today':stats.status==='rest'||stats.status==='activity'?'View day record':stats.status==='finished'?'Review workout':stats.done?'Continue workout':'Start workout';
+ const detail=!log?'Open Train to add a workout or record a rest day.':isNonWorkoutDay(log)?'Intentional time away from lifting and formal training.':stats.count+' exercises · '+stats.done+' of '+stats.total+' sets checked';
+ const blocks=log&&!isNonWorkoutDay(log)?[...new Set(log.exercises.map(ex=>WORKOUT_SECTION_LABELS[workoutSection(ex)]||workoutSection(ex)))].slice(0,5):[];
+ const day=weekdays[(now.getDay()+6)%7],meals=Array.isArray(state.menu?.[day])?state.menu[day]:[];
+ const groceries=Array.isArray(state.groceries)?state.groceries:[],remaining=groceries.filter(g=>!g.checked).length;
+ const prepTasks=Array.isArray(state.prepTasks)?state.prepTasks:prepSteps,prepDone=prepTasks.filter((_,i)=>state.prep?.includes(i)).length;
+ const recent=Object.keys(state.workoutLogs||{}).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&date<today).sort().reverse().map(date=>({date,log:homeWorkoutFor(state,date)})).filter(d=>d.log).slice(0,3);
+ const dateText=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric'}).format(now);
+ const greeting=now.getHours()<12?'Good morning':now.getHours()<18?'Good afternoon':'Good evening';
+ const htmlParts=[];
+ htmlParts.push('<div class="home-intro"><div><div class="home-kicker">'+esc(dateText)+'</div><h2>'+greeting+'</h2><p>Your day, at a glance.</p></div></div>');
+ const ring=stats.total?'<div class="home-ring" style="--pct:'+stats.pct+'" role="img" aria-label="'+stats.pct+' percent of sets checked"><div class="home-ring-inner"><strong>'+stats.pct+'%</strong><small>sets</small></div></div>':'<div class="home-ring" style="--pct:0"><div class="home-ring-inner"><strong style="font-size:27px">'+(stats.status==='rest'?'R':stats.status==='activity'?'A':'—')+'</strong><small>'+(log?'Day record':'No plan')+'</small></div></div>';
+ htmlParts.push('<article class="home-card home-hero"><div class="home-hero-head"><div><div class="home-kicker">Today · Training</div><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p><span class="home-state">'+esc(labels[stats.status])+'</span></div>'+ring+'</div>'+(blocks.length?'<div class="home-preview">'+blocks.map(b=>'<span>'+esc(b)+'</span>').join('')+'</div>':'')+'<button class="home-start" type="button" onclick="homeOpenWorkout()">'+esc(cta)+'<span aria-hidden="true">→</span></button></article>');
+ htmlParts.push('<article class="home-card"><div class="home-card-head"><h3>This week</h3><button class="home-link" onclick="navigateAppTab(\'history\')">History →</button></div><div class="home-stats"><div class="home-stat"><strong>'+finished+'</strong><span>Sessions finished</span></div><div class="home-stat"><strong>'+sets+'</strong><span>Sets checked</span></div><div class="home-stat"><strong>'+rest+'</strong><span>Rest / activity days</span></div></div><div class="home-week">'+week.map((d,i)=>'<button type="button" class="home-day '+(d.date===today?'is-today':'')+'" data-status="'+d.status+'" aria-label="'+esc(formatWorkoutDate(d.date)+' — '+labels[d.status])+'" onclick="homeOpenWorkout(\''+d.date+'\')"><span>'+weekdays[i].slice(0,3)+'</span><span class="home-day-symbol">'+symbols[d.status]+'</span><small>'+Number(d.date.slice(-2))+'</small></button>').join('')+'</div><p class="home-week-note">Mon–Sun · '+(active?active+' in progress · ':'')+'✓ finished · ◐ started · R rest · A activity · ○ planned</p></article>');
+ const mealLabels=['Breakfast','Lunch','Snack','Dinner'];const mealIcons=['sun','meal','clock','meal'];
+ htmlParts.push('<div class="home-split"><article class="home-card"><div class="home-card-head"><h3>Today’s meals</h3><button type="button" class="home-link" onclick="homeOpenMeals()">Meal plan →</button></div><div class="home-meal-list">'+mealLabels.map((label,i)=>'<div class="home-meal-row">'+homeGlyph(mealIcons[i])+'<div><small>'+label+'</small><strong>'+esc(String(meals[i]??'').trim()||'Not planned')+'</strong></div></div>').join('')+'</div></article>');
+ const actions=[['basket','Groceries',remaining+' of '+groceries.length+' items left',"navigateAppTab('groceries')"],['list','Meal prep',prepDone+' of '+prepTasks.length+' done',"navigateAppTab('prep')"],['clock','Routine','Daily schedule',"navigateAppTab('schedule')"],['history','History','Review past sessions',"navigateAppTab('history')"]];
+ htmlParts.push('<article class="home-card"><div class="home-card-head"><h3>Quick actions</h3></div><div class="home-action-grid">'+actions.map(a=>'<button type="button" class="home-action" onclick="'+a[3]+'">'+homeGlyph(a[0])+'<b>'+a[1]+'</b><small>'+esc(a[2])+'</small></button>').join('')+'</div></article></div>');
+ htmlParts.push('<article class="home-card"><div class="home-card-head"><h3>Recent sessions</h3><button type="button" class="home-link" onclick="navigateAppTab(\'history\')">See all →</button></div>'+(recent.length?recent.map(d=>{const st=homeWorkoutStats(d.log);return '<button type="button" class="home-recent" onclick="homeOpenWorkout(\''+d.date+'\')"><span><strong>'+esc(d.log.title||'Workout')+'</strong><small>'+esc(formatWorkoutDate(d.date))+' · '+esc(labels[st.status])+(st.total?' · '+st.done+'/'+st.total+' sets':'')+'</small></span><span style="flex:0;color:var(--accent-text)" aria-hidden="true">→</span></button>'}).join(''):'<p class="muted">Your logged sessions will appear here.</p>')+'</article>');
+ root.innerHTML=htmlParts.join('');
+}
+
 function renderWorkoutHistory(){ensureWorkoutState();const rows=Object.entries(state.workoutLogs).filter(([date,log])=>!state.workoutRemovedDates[date]&&!isUntouchedTemplate(log,date)&&Array.isArray(log?.exercises)).sort(([a],[b])=>b.localeCompare(a)).slice(0,90);const logged=rows.filter(([date,log])=>log.exercises?.some(ex=>Array.from({length:ex.sets},(_,i)=>!!log.sets?.[ex.id]?.[i]?.done).some(Boolean))).length;document.getElementById('history-count').textContent=`${logged} workouts started · ${rows.filter(([,log])=>isNonWorkoutDay(log)).length} rest/activity · ${rows.length} dates`;document.getElementById('workout-history').innerHTML=rows.length?rows.map(([date,log])=>{const total=(log.exercises||[]).reduce((n,e)=>n+(Number(e.sets)||0),0);const done=(log.exercises||[]).reduce((n,e)=>n+Array.from({length:Number(e.sets)||0},(_,i)=>!!log.sets?.[e.id]?.[i]?.done).filter(Boolean).length,0);const percent=total?Math.round(100*done/total):0;const dayRecord=isNonWorkoutDay(log);const label=dayRecord?(log.dayType==='rest'?'Rest':'Activity'):log.status==='finished'?'Finished':done===0?'Planned':percent===100?'All sets checked':'In progress';return `<button class="history-row" onclick="selectWorkoutDate('${date}');showTab('workouts')"><span class="history-main"><strong>${esc(formatWorkoutDate(date))}</strong><small>${esc(log.title||log.day)}${dayRecord?"":" · "+done+"/"+total+" sets"}</small>${dayRecord?"":`<span class="history-progress"><span style="width:${percent}%"></span></span>`}</span><span class="history-trailing">${label} →</span></button>`}).join(''):'<p class="muted">Your planned and completed workouts will appear here.</p>'}
 function copyWorkoutSummary(){
  const log=getWorkoutLog();if(!log)return;
@@ -1470,7 +1602,8 @@ function copyWorkoutSummary(){
 ensureWorkoutState();
 try{if(!localStorage.getItem('fitness-hub-pre-sync-fix-backup')){const previous=localStorage.getItem(KEY);if(previous)localStorage.setItem('fitness-hub-pre-sync-fix-backup',previous)}}catch(e){}
 window.downloadPreSyncBackup=()=>{const raw=localStorage.getItem('fitness-hub-pre-sync-fix-backup');if(!raw){alert('No pre-update local backup is available.');return}const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='fitness-hub-pre-sync-fix-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-window.getLocalPlanner=()=>clone(state);window.applyCloudPlanner=remote=>{state=clone(remote);ensureWorkoutState();if(FITNESS_THEMES.includes(state.preferences?.theme))applyFitnessTheme(state.preferences.theme);localStorage.setItem(KEY,JSON.stringify(state));window.renderPlanner()};window.renderPlanner=()=>{renderMenu();renderGroceries();renderPrep();renderWorkouts();renderWorkoutHistory()};renderPlanner();let initialHubTab='workouts';try{initialHubTab=sessionStorage.getItem('meal-planner-tab')||'workouts'}catch(e){}showTab(initialHubTab);
+window.getLocalPlanner=()=>clone(state);window.applyCloudPlanner=remote=>{state=clone(remote);ensureWorkoutState();if(FITNESS_THEMES.includes(state.preferences?.theme))applyFitnessTheme(state.preferences.theme);localStorage.setItem(KEY,JSON.stringify(state));window.renderPlanner()};window.renderPlanner=()=>{renderMenu();renderGroceries();renderPrep();renderWorkouts();renderWorkoutHistory();renderHomeDashboard()};renderPlanner();showTab('home');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!document.getElementById('home').hidden)renderHomeDashboard()});
 </script><script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
