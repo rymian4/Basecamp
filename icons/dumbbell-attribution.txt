@@ -3,5 +3,5 @@ Fitness Hub app icon
 Dumbbell glyph: Font Awesome Free 7.3.1, copyright 2026 Fonticons, Inc.
 Source: https://github.com/FortAwesome/Font-Awesome/blob/main/svgs/solid/dumbbell.svg
 Icon licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-Changes: rotated -34 degrees, recolored dark green, placed on a white and pale green background, rasterized to PNG.
+Changes: original horizontal orientation, recolored dark slate, placed on a white and light slate-blue background, rasterized to PNG.
 Original source: https://fontawesome.com/icons/dumbbell
