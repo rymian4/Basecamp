@@ -819,6 +819,28 @@ input[type=checkbox]{accent-color:var(--accent)}
 #groceries #grocery-search{margin:3px 0 6px}
 @media(max-width:370px){.grocery-add-fields{grid-template-columns:minmax(0,1fr)}}
 
+
+/* 2.9.4 — category selection and management */
+.todo-category-field{min-width:0;max-width:100%;display:grid;gap:3px;align-content:start}
+.category-manage-link{justify-self:start;border:0;background:transparent;color:var(--accent-text);font-size:12px;padding:5px 0;min-height:30px;text-align:left}
+#todo-category-manager{width:min(calc(100% - 28px),480px);max-width:calc(100% - 28px);max-height:88dvh;overflow:auto;box-sizing:border-box;border:1px solid var(--border);border-radius:18px;padding:16px;background:var(--surface);color:var(--ink);box-shadow:0 12px 50px #0005}
+#todo-category-manager::backdrop{background:#0006}
+.category-help{font-size:12px;line-height:1.45;margin:8px 0 12px}
+#category-manager-form{display:grid;gap:6px}
+#category-manager-label{font-size:12px;color:var(--muted);font-weight:650}
+.category-add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.category-add-row input{font-size:16px;width:100%;min-width:0;max-width:100%;min-height:44px}
+.category-add-row button{min-height:44px}
+#category-manager-error{font-size:12px;color:var(--danger);margin:0}
+#category-manager-list{margin:12px 0}
+.category-manager-row{display:flex;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--border-soft)}
+.category-manager-row>div{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.category-manager-row strong{font-size:14px}
+.category-manager-row small{font-size:11px}
+.category-manager-row button{font-size:12px;padding:7px 9px;min-height:36px}
+.category-remove{min-width:36px}
+.category-manager-done{width:100%;min-height:44px}
+
 </style></head><body><header class="hub-header"><div class="hub-brand"><img src="./icons/basecamp-mountain-192.png" alt="" width="36" height="36"><div><h1>Basecamp</h1><p>Training, nutrition &amp; everyday life</p></div></div><div class="hub-header-actions"><button type="button" id="app-sync-indicator" class="app-sync-indicator" data-state="attention" aria-label="Cloud sync: connecting" title="Cloud sync" aria-controls="cloud-panel" onclick="openAppSyncDetails()"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17H6a4 4 0 1 1 .6-7.95A6 6 0 0 1 18 8a4.5 4.5 0 0 1 .5 9H17"/><path class="sync-symbol sync-symbol-check" d="m9 15 2.2 2.2L15.5 13"/><path class="sync-symbol sync-symbol-busy" d="M12 12v3l2 1"/><path class="sync-symbol sync-symbol-attention" d="M12 11.5v3.5m0 2.5h.01"/></svg></button><button type="button" id="app-settings-toggle" class="app-settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="cloud-panel" onclick="toggleAppSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/></svg></button></div></header><main class="wrap"><section class="panel" id="cloud-panel"><div class="sync-bar"><div class="sync-heading"><span class="sync-dot" aria-hidden="true"></span><div><strong>Cloud sync</strong><p class="muted" id="sync-status">Sign in to link your planner to Firebase.</p><button type="button" id="sync-retry" hidden>Retry sync</button></div></div><div class="sync-actions"><button class="primary" id="sign-in">Sign in with Google</button><details id="theme-picker" class="theme-picker"><summary aria-label="Choose color theme">◐ Theme</summary><div class="theme-menu"><h3>Appearance</h3><p>Choose your Health & Fitness Hub color theme.</p><div class="theme-grid">
 <button type="button" class="theme-option" data-theme-choice="slate" onclick="chooseFitnessTheme('slate')"><span class="theme-swatch" style="--swatch:#435469"></span>Slate</button>
 <button type="button" class="theme-option" data-theme-choice="ocean" onclick="chooseFitnessTheme('ocean')"><span class="theme-swatch" style="--swatch:#245c9c"></span>Ocean</button>
@@ -826,14 +848,14 @@ input[type=checkbox]{accent-color:var(--accent)}
 <button type="button" class="theme-option" data-theme-choice="clay" onclick="chooseFitnessTheme('clay')"><span class="theme-swatch" style="--swatch:#a14b38"></span>Clay</button>
 <button type="button" class="theme-option" data-theme-choice="forest" onclick="chooseFitnessTheme('forest')"><span class="theme-swatch" style="--swatch:#23664d"></span>Forest</button>
 <button type="button" class="theme-option" data-theme-choice="midnight" onclick="chooseFitnessTheme('midnight')"><span class="theme-swatch" style="--swatch:#172438"></span>Midnight</button>
-</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 2.9.3</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="todos" onclick="navigateAppTab('todos')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>To-Dos</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="todos" onclick="showMain('todos')">To-Dos</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="todo-editor"><form id="todo-form"><div class="todo-editor-head"><h3 id="todo-editor-title">New item</h3><button type="button" aria-label="Close" onclick="document.getElementById('todo-editor').close()">×</button></div>
+</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 2.9.4</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="todos" onclick="navigateAppTab('todos')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>To-Dos</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="todos" onclick="showMain('todos')">To-Dos</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="todo-editor"><form id="todo-form"><div class="todo-editor-head"><h3 id="todo-editor-title">New item</h3><button type="button" aria-label="Close" onclick="document.getElementById('todo-editor').close()">×</button></div>
 <label>Title<input id="todo-title" required maxlength="150" placeholder="What needs doing?"></label>
-<div class="todo-form-grid"><label>Type<select id="todo-type" onchange="todoTypeChanged()"><option value="task">To-do</option><option value="recurring">Recurring</option><option value="habit">Habit</option></select></label><label>Category<input id="todo-category" list="todo-categories" maxlength="60" placeholder="Personal"><datalist id="todo-categories"></datalist></label>
+<div class="todo-form-grid"><label>Type<select id="todo-type" onchange="todoTypeChanged()"><option value="task">To-do</option><option value="recurring">Recurring</option><option value="habit">Habit</option></select></label><div class="todo-category-field"><label>Category<select id="todo-category" aria-label="Category" required></select></label><button type="button" class="category-manage-link" onclick="openTodoCategoryManager()">Manage categories</button></div>
 <label>Start / due date<input type="date" id="todo-date" min="1900-01-01" max="2199-12-31" required></label><label>Time (optional)<input id="todo-time" type="time"></label></div>
 <div id="todo-repeat-fields" hidden><div class="todo-form-grid"><label>Repeat every<input id="todo-interval" type="number" min="1" max="365" value="1"></label><label>Frequency<select id="todo-frequency" onchange="todoFrequencyChanged()"><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label></div><div id="todo-weekdays" hidden><span class="muted">On these weekdays (optional)</span><div class="todo-weekday-picker"><label><input type="checkbox" value="0" data-todo-weekday>Mon</label><label><input type="checkbox" value="1" data-todo-weekday>Tue</label><label><input type="checkbox" value="2" data-todo-weekday>Wed</label><label><input type="checkbox" value="3" data-todo-weekday>Thu</label><label><input type="checkbox" value="4" data-todo-weekday>Fri</label><label><input type="checkbox" value="5" data-todo-weekday>Sat</label><label><input type="checkbox" value="6" data-todo-weekday>Sun</label></div></div></div>
 <label>Priority<select id="todo-priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
 <label>Notes<textarea id="todo-notes" maxlength="2000" placeholder="Optional details"></textarea></label><small class="muted">Time is shown in the schedule. Push reminders are not enabled yet.</small>
-<div class="todo-editor-actions"><button type="button" class="danger" id="todo-delete" onclick="deleteTodo()" hidden>Delete</button><button type="button" onclick="document.getElementById('todo-editor').close()">Cancel</button><button type="submit" class="primary">Save item</button></div></form></dialog><dialog id="meal-editor" aria-labelledby="meal-editor-heading"><form id="meal-editor-form"><div class="todo-editor-head"><h3 id="meal-editor-heading">Edit meal</h3><button type="button" aria-label="Close" onclick="document.getElementById('meal-editor').close()">×</button></div><label for="meal-editor-value">Meal details</label><textarea id="meal-editor-value" rows="5" maxlength="5000" placeholder="What’s on the menu?"></textarea><div class="todo-editor-actions"><button type="button" class="danger" onclick="document.getElementById('meal-editor-value').value=''">Clear</button><button type="button" onclick="document.getElementById('meal-editor').close()">Cancel</button><button type="submit" class="primary">Save meal</button></div></form></dialog><section id="home" class="tab-panel" aria-label="Fitness dashboard" hidden><div id="home-dashboard"></div></section><section id="workouts" class="panel tab-panel" hidden>
+<div class="todo-editor-actions"><button type="button" class="danger" id="todo-delete" onclick="deleteTodo()" hidden>Delete</button><button type="button" onclick="document.getElementById('todo-editor').close()">Cancel</button><button type="submit" class="primary">Save item</button></div></form></dialog><dialog id="todo-category-manager" aria-labelledby="category-manager-title"><div class="todo-editor-head"><h3 id="category-manager-title">Categories</h3><button type="button" aria-label="Close categories" onclick="document.getElementById('todo-category-manager').close()">×</button></div><p class="muted category-help">Organize your to-dos and habits. Removing a category moves its items to Uncategorized.</p><form id="category-manager-form"><label for="category-manager-name" id="category-manager-label">New category</label><div class="category-add-row"><input id="category-manager-name" maxlength="60" required placeholder="Category name"><button type="submit" class="primary" id="category-manager-save">Add</button></div><button type="button" class="category-manage-link" id="category-manager-cancel" onclick="resetCategoryEditor()" hidden>Cancel rename</button><p id="category-manager-error" role="alert" hidden></p></form><div id="category-manager-list"></div><button type="button" class="primary category-manager-done" onclick="document.getElementById('todo-category-manager').close()">Done</button></dialog><dialog id="meal-editor" aria-labelledby="meal-editor-heading"><form id="meal-editor-form"><div class="todo-editor-head"><h3 id="meal-editor-heading">Edit meal</h3><button type="button" aria-label="Close" onclick="document.getElementById('meal-editor').close()">×</button></div><label for="meal-editor-value">Meal details</label><textarea id="meal-editor-value" rows="5" maxlength="5000" placeholder="What’s on the menu?"></textarea><div class="todo-editor-actions"><button type="button" class="danger" onclick="document.getElementById('meal-editor-value').value=''">Clear</button><button type="button" onclick="document.getElementById('meal-editor').close()">Cancel</button><button type="submit" class="primary">Save meal</button></div></form></dialog><section id="home" class="tab-panel" aria-label="Fitness dashboard" hidden><div id="home-dashboard"></div></section><section id="workouts" class="panel tab-panel" hidden>
 <div class="workout-date-row">
   <button type="button" class="date-step" onclick="shiftWorkoutDate(-1)" aria-label="Previous day">&#8249;</button>
   <label class="workout-date-picker" for="workout-date"><span id="workout-date-display">Select date</span><input id="workout-date" type="date" aria-label="Choose workout date" onchange="selectWorkoutDate(this.value)"></label>
@@ -889,7 +911,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 <section id="history" class="panel tab-panel" hidden><div class="row"><h2>Workout history</h2><span class="tag" id="history-count"></span></div><p class="muted">Open a previous date to review or continue logging. Your recent sessions are synced privately.</p><div id="workout-history"></div></section>
 <section id="todos" class="tab-panel" hidden aria-label="To-Dos and habits">
 <div class="todo-top"><div><div class="home-kicker">Basecamp · Daily life</div><h2>To-Dos</h2><p class="muted" id="todo-summary"></p></div><button type="button" class="primary" onclick="openTodoEditor()">＋ New</button></div>
-<div id="todo-view-chips" class="todo-view-chips" aria-label="To-do views"><button type="button" data-view="today" onclick="setTodoView('today')">Today</button><button type="button" data-view="upcoming" onclick="setTodoView('upcoming')">Upcoming</button><button type="button" data-view="habits" onclick="setTodoView('habits')">Habits</button><button type="button" data-view="all" onclick="setTodoView('all')">All</button><button type="button" data-view="completed" onclick="setTodoView('completed')">Done</button></div><div class="todo-filters"><label hidden>View<select id="todo-view" onchange="renderTodos()"><option value="upcoming">Next 7 days</option><option value="today" selected>Today</option><option value="habits">Habits</option><option value="all">All items</option><option value="completed">Completed</option></select></label><label>Category<select id="todo-category-filter" onchange="renderTodos()"><option value="">All categories</option></select></label><label>Search<input type="search" id="todo-search" placeholder="Find an item" oninput="renderTodos()"></label></div>
+<div id="todo-view-chips" class="todo-view-chips" aria-label="To-do views"><button type="button" data-view="today" onclick="setTodoView('today')">Today</button><button type="button" data-view="upcoming" onclick="setTodoView('upcoming')">Next 7 days</button><button type="button" data-view="habits" onclick="setTodoView('habits')">Habits</button><button type="button" data-view="all" onclick="setTodoView('all')">All</button><button type="button" data-view="completed" onclick="setTodoView('completed')">Done</button></div><div class="todo-filters"><label hidden>View<select id="todo-view" onchange="renderTodos()"><option value="upcoming">Next 7 days</option><option value="today" selected>Today</option><option value="habits">Habits</option><option value="all">All items</option><option value="completed">Completed</option></select></label><div class="todo-category-field"><label>Category<select id="todo-category-filter" onchange="renderTodos()"><option value="">All categories</option></select></label><button type="button" class="category-manage-link" onclick="openTodoCategoryManager()">Manage categories</button></div><label>Search<input type="search" id="todo-search" placeholder="Find an item" oninput="renderTodos()"></label></div>
 <div id="todo-list"></div>
 
 </section><section id="menu" class="panel tab-panel"><div class="row"><div><h2>Weekly meal plan</h2><p class="nutrition-period muted" id="menu-plan-label">Editable day by day</p></div></div>
@@ -1865,7 +1887,7 @@ function todoDue(item,date){
  return delta%n===0;
 }
 function todoOccurrences(planner,today,view='upcoming',category=''){
- const items=Object.values(planner.todoItems||{}).filter(x=>x&&todoDateValid(x.date)&&(!category||x.category===category));
+ const items=Object.values(planner.todoItems||{}).filter(x=>x&&todoDateValid(x.date)&&(!category||todoCategoryName(x)===category));
  const done=planner.todoCompletions||{},now=todoOrdinal(today),last=now+6,out=[];
  const add=(item,date)=>{const key=item.id+'|'+date,completed=!!done[key];out.push({item,date,key,completed})};
  if(view==='completed'){
@@ -1892,7 +1914,7 @@ function todoRepeatLabel(item){if(item.type==='task')return 'To-do';const n=Numb
 function setTodoView(view){document.getElementById('todo-view').value=view;renderTodos()}
 function todoRowMarkup(o,today,view='today'){
  const item=o.item,date=o.date;
- return '<div class="todo-row '+(item.type==='habit'?'is-habit ':'')+(o.completed?'is-done ':'')+(date<today&&!o.completed&&view!=='all'?'todo-overdue':'')+'">'+(view==='all'?'<span class="tag">'+(item.type==='habit'?'H':item.type==='recurring'?'↻':'•')+'</span>':'<button type="button" class="todo-check" data-todo-id="'+esc(item.id)+'" data-todo-date="'+date+'" aria-label="'+esc((o.completed?'Undo ':'Complete ')+item.title)+'" aria-pressed="'+o.completed+'"><span>'+(o.completed?'✓':'')+'</span></button>')+'<button type="button" class="todo-edit" data-edit-todo="'+esc(item.id)+'"><b>'+esc(item.title)+'</b><small>'+esc([item.category,todoRepeatLabel(item),item.priority==='high'?'High priority':''].filter(Boolean).join(' · '))+'</small></button><span class="todo-due">'+esc((date<today&&view!=='all'?formatWorkoutDate(date).replace(/, \d{4}$/,'')+' · ':'')+(todoTime(item.time)||''))+'</span></div>';
+ return '<div class="todo-row '+(item.type==='habit'?'is-habit ':'')+(o.completed?'is-done ':'')+(date<today&&!o.completed&&view!=='all'?'todo-overdue':'')+'">'+(view==='all'?'<span class="tag">'+(item.type==='habit'?'H':item.type==='recurring'?'↻':'•')+'</span>':'<button type="button" class="todo-check" data-todo-id="'+esc(item.id)+'" data-todo-date="'+date+'" aria-label="'+esc((o.completed?'Undo ':'Complete ')+item.title)+'" aria-pressed="'+o.completed+'"><span>'+(o.completed?'✓':'')+'</span></button>')+'<button type="button" class="todo-edit" data-edit-todo="'+esc(item.id)+'"><b>'+esc(item.title)+'</b><small>'+esc([todoCategoryName(item),todoRepeatLabel(item),item.priority==='high'?'High priority':''].filter(Boolean).join(' · '))+'</small></button><span class="todo-due">'+esc((date<today&&view!=='all'?formatWorkoutDate(date).replace(/, \d{4}$/,'')+' · ':'')+(todoTime(item.time)||''))+'</span></div>';
 }
 function bindTodoRows(root){
  root.querySelectorAll('[data-todo-id]').forEach(b=>b.onclick=()=>toggleTodoCompletion(b.dataset.todoId,b.dataset.todoDate));
@@ -1905,12 +1927,93 @@ function showListUndo(message,action){
 function dismissListUndo(){listUndo=null;document.getElementById('list-undo').hidden=true}
 function performListUndo(){const action=listUndo;dismissListUndo();if(action)action()}
 
+
+const defaultTodoCategories=['Personal','Household','Pets','Health','Work','Errands','Wedding'];
+const uncategorizedTodo='Uncategorized';
+const todoCategoryKey=name=>'cat:'+name;
+function todoCategoryName(item){return typeof item?.category==='string'&&item.category.trim()?item.category.trim():uncategorizedTodo}
+function listTodoCategories(planner){
+ const registry=planner.todoCategories||{},names=new Set([uncategorizedTodo,...defaultTodoCategories]);
+ for(const record of Object.values(registry))if(record&&typeof record.name==='string'&&record.name.trim())names.add(record.name);
+ for(const name of [...names])if(name!==uncategorizedTodo&&registry[todoCategoryKey(name)]?.active===false)names.delete(name);
+ // Preserve legacy categories and any concurrent items still using a retired category.
+ for(const item of Object.values(planner.todoItems||{}))if(item)names.add(todoCategoryName(item));
+ return [...names].sort((a,b)=>a===uncategorizedTodo?1:b===uncategorizedTodo?-1:a.localeCompare(b));
+}
+function changeTodoCategoryModel(planner,oldName,newName){
+ const names=listTodoCategories(planner),name=String(newName||'').trim();
+ if(oldName===uncategorizedTodo)throw Error('Uncategorized is reserved.');
+ if(oldName&&!names.includes(oldName))throw Error('Category no longer exists.');
+ if(newName!==null){
+  if(!name||name.length>60||/[\u0000-\u001f\u007f]/.test(name))throw Error('Enter a category name of 1–60 characters.');
+  if(names.some(n=>n!==oldName&&n.toLowerCase()===name.toLowerCase()))throw Error('A category with that name already exists.');
+  if(name===oldName)return false;
+ }
+ const registry={...(planner.todoCategories||{})};
+ if(oldName)registry[todoCategoryKey(oldName)]={name:oldName,active:false};
+ if(newName!==null)registry[todoCategoryKey(name)]={name,active:true};
+ planner.todoCategories=registry;
+ if(oldName){
+  const target=newName===null?uncategorizedTodo:name;
+  for(const [id,item] of Object.entries(planner.todoItems||{}))if(todoCategoryName(item)===oldName)planner.todoItems[id]={...item,category:target};
+ }
+ return true;
+}
+function refreshTodoCategorySelect(preferred){
+ const select=document.getElementById('todo-category'),names=listTodoCategories(state),current=preferred??select.value;
+ select.innerHTML=names.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+ select.value=names.includes(current)?current:names.includes('Personal')?'Personal':uncategorizedTodo;
+}
+let categoryEditingName=null;
+function categoryManagerError(message){
+ const el=document.getElementById('category-manager-error');el.textContent=message;el.hidden=!message;
+}
+function resetCategoryEditor(){
+ categoryEditingName=null;document.getElementById('category-manager-name').value='';
+ document.getElementById('category-manager-label').textContent='New category';
+ document.getElementById('category-manager-save').textContent='Add';
+ document.getElementById('category-manager-cancel').hidden=true;categoryManagerError('');
+}
+function renderTodoCategoryManager(){
+ const root=document.getElementById('category-manager-list'),items=Object.values(state.todoItems||{});
+ root.innerHTML=listTodoCategories(state).map(name=>'<div class="category-manager-row"><div><strong>'+esc(name)+'</strong><small>'+items.filter(x=>todoCategoryName(x)===name).length+' items</small></div>'+(name===uncategorizedTodo?'':'<button type="button" data-category-rename="'+esc(name)+'">Rename</button><button type="button" class="danger category-remove" data-category-remove="'+esc(name)+'" aria-label="Remove '+esc(name)+'">×</button>')+'</div>').join('');
+ root.querySelectorAll('[data-category-rename]').forEach(b=>b.onclick=()=>{
+  categoryEditingName=b.dataset.categoryRename;const input=document.getElementById('category-manager-name');input.value=categoryEditingName;
+  document.getElementById('category-manager-label').textContent='Rename category';
+  document.getElementById('category-manager-save').textContent='Save';
+  document.getElementById('category-manager-cancel').hidden=false;categoryManagerError('');input.focus();
+ });
+ root.querySelectorAll('[data-category-remove]').forEach(b=>b.onclick=()=>{
+  const name=b.dataset.categoryRemove;
+  if(!confirm('Remove "'+name+'"? Its items will move to Uncategorized. Their history will be kept.'))return;
+  applyTodoCategoryChange(name,null);
+ });
+}
+function openTodoCategoryManager(){
+ resetCategoryEditor();renderTodoCategoryManager();document.getElementById('todo-category-manager').showModal();
+}
+function applyTodoCategoryChange(oldName,newName){
+ const select=document.getElementById('todo-category'),filter=document.getElementById('todo-category-filter');
+ const previous=select.value,previousFilter=filter.value;
+ try{
+  if(!changeTodoCategoryModel(state,oldName,newName)){resetCategoryEditor();return}
+ }catch(e){categoryManagerError(e.message);return}
+ const target=newName===null?uncategorizedTodo:String(newName).trim();
+ save();renderTodos();renderHomeDashboard();
+ refreshTodoCategorySelect(!oldName&&document.getElementById('todo-editor').open?target:previous===oldName?target:previous);
+ if(previousFilter===oldName&&oldName){filter.value=target;renderTodos()}
+ resetCategoryEditor();renderTodoCategoryManager();
+}
+document.getElementById('category-manager-form').addEventListener('submit',e=>{
+ e.preventDefault();applyTodoCategoryChange(categoryEditingName,document.getElementById('category-manager-name').value);
+});
+
 function renderTodos(){
  const root=document.getElementById('todo-list');if(!root)return;
  const today=localDate(),view=document.getElementById('todo-view').value,filter=document.getElementById('todo-category-filter');
- const selected=filter.value,items=Object.values(state.todoItems||{}),categories=[...new Set(['Personal','Household','Pets','Health','Work','Errands','Wedding',...items.map(x=>x.category).filter(Boolean)])].sort();
+ const selected=filter.value,items=Object.values(state.todoItems||{}),categories=listTodoCategories(state);
  filter.innerHTML='<option value="">All categories</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');filter.value=categories.includes(selected)?selected:'';
- document.getElementById('todo-categories').innerHTML=categories.map(c=>'<option value="'+esc(c)+'"></option>').join('');
+
  const query=document.getElementById('todo-search').value.trim().toLowerCase();
  const all=todoOccurrences(state,today,view,filter.value).filter(o=>!query||[o.item.title,o.item.category,o.item.notes].some(v=>String(v||'').toLowerCase().includes(query)));
  document.querySelectorAll('#todo-view-chips [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
@@ -1918,7 +2021,7 @@ function renderTodos(){
  document.getElementById('todo-summary').textContent=todays.filter(x=>x.completed).length+' of '+todays.length+' today · '+items.length+' saved items';
  if(!all.length){root.innerHTML='<div class="todo-empty">'+(view==='completed'?'No completed items yet.':items.length?'Nothing in this view.':'Your Basecamp starts here. Add a to-do, recurring chore or habit.')+'</div>';return}
  const groups=new Map();
- for(const o of all){const key=view==='all'?o.item.category||'Uncategorized':view==='completed'?formatWorkoutDate(o.date):o.date<today?'Overdue':o.date===today?(o.item.type==='habit'?'Today’s habits':'Today'):formatWorkoutDate(o.date);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o)}
+ for(const o of all){const key=view==='all'?todoCategoryName(o.item):view==='completed'?formatWorkoutDate(o.date):o.date<today?'Overdue':o.date===today?(o.item.type==='habit'?'Today’s habits':'Today'):formatWorkoutDate(o.date);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o)}
  const opened=new Set([...root.querySelectorAll('.todo-done-group[open]')].map(x=>x.dataset.group));
  root.innerHTML=[...groups].map(([label,rows])=>{const complete=rows.filter(x=>x.completed),pending=rows.filter(x=>!x.completed),collapse=view!=='all'&&view!=='completed';return '<article class="todo-group"><h3>'+esc(label)+'<small class="muted">'+(collapse?complete.length+'/'+rows.length:rows.length)+'</small></h3>'+(collapse?pending.map(o=>todoRowMarkup(o,today,view)).join('')+(complete.length?'<details class="todo-done-group" data-group="'+esc(label)+'" '+(opened.has(label)?'open':'')+'><summary>'+complete.length+' completed</summary>'+complete.map(o=>todoRowMarkup(o,today,view)).join('')+'</details>':''):rows.map(o=>todoRowMarkup(o,today,view)).join(''))+'</article>'}).join('');
  bindTodoRows(root);
@@ -1927,7 +2030,8 @@ function todoFrequencyChanged(){document.getElementById('todo-weekdays').hidden=
 function openTodoEditor(id=null){
  const item=id?state.todoItems?.[id]:null;if(id&&!item)return;editingTodoId=id;const el=n=>document.getElementById('todo-'+n);
  el('editor-title').textContent=item?'Edit item':'New item';
- for(const [name,val] of Object.entries({title:item?.title||'',type:item?.type||'task',category:item?.category||'',date:item?.date||localDate(),time:item?.time||'',interval:item?.interval||1,frequency:item?.frequency||'days',priority:item?.priority||'normal',notes:item?.notes||''}))el(name).value=val;
+ refreshTodoCategorySelect(item?todoCategoryName(item):'Personal');
+ for(const [name,val] of Object.entries({title:item?.title||'',type:item?.type||'task',category:el('category').value,date:item?.date||localDate(),time:item?.time||'',interval:item?.interval||1,frequency:item?.frequency||'days',priority:item?.priority||'normal',notes:item?.notes||''}))el(name).value=val;
  document.querySelectorAll('[data-todo-weekday]').forEach(x=>x.checked=(item?.days||[]).includes(Number(x.value)));
  el('delete').hidden=!item;todoTypeChanged();el('editor').showModal();
 }
@@ -1936,7 +2040,7 @@ function saveTodo(event){
  if(!title||!todoDateValid(date)||!['task','recurring','habit'].includes(type)||type!=='task'&&(!Number.isInteger(interval)||interval<1||interval>365)){alert('Enter a title, valid date and repeat interval.');return}
  const id=editingTodoId||crypto.randomUUID();
  if(editingTodoId&&!state.todoItems?.[id]){alert('This item no longer exists.');return}
- const item={id,title,type,category:val('category').trim()||'Personal',date,time:val('time'),interval:type==='task'?1:interval,frequency:val('frequency'),days:[...document.querySelectorAll('[data-todo-weekday]:checked')].map(x=>Number(x.value)),priority:val('priority'),notes:val('notes').trim()};
+ const item={id,title,type,category:val('category').trim()||uncategorizedTodo,date,time:val('time'),interval:type==='task'?1:interval,frequency:val('frequency'),days:[...document.querySelectorAll('[data-todo-weekday]:checked')].map(x=>Number(x.value)),priority:val('priority'),notes:val('notes').trim()};
  state.todoItems={...(state.todoItems||{}),[id]:item};save();document.getElementById('todo-editor').close();renderTodos();renderHomeDashboard();
 }
 function deleteTodo(){
@@ -2166,7 +2270,7 @@ function mergePlanner(remote,base,desired){
  const keys=new Set([...Object.keys(base),...Object.keys(desired)]);
  for(const key of keys){
   if(special.has(key)||same(base[key],desired[key]))continue;
-  const mode=['todoItems','todoCompletions'].includes(key)?'todo-map':'atomic';
+  const mode=['todoItems','todoCompletions','todoCategories'].includes(key)?'todo-map':'atomic';
   const value=mergeValue(remote[key],base[key],desired[key],key,mode);
   if(value===undefined)delete out[key];else out[key]=value;
  }
@@ -2203,7 +2307,7 @@ function readJournal(){
 }
 function editingInProgress(){
  const active=document.activeElement;
- return document.getElementById('meal-editor').open||document.getElementById('todo-editor').open||document.getElementById('set-log-dialog').open||!!(active&&content.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]'));
+ return document.getElementById('todo-category-manager').open||document.getElementById('meal-editor').open||document.getElementById('todo-editor').open||document.getElementById('set-log-dialog').open||!!(active&&content.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]'));
 }
 
 /* A repair release must remain reachable during a paused sync, but only if the
@@ -2278,6 +2382,7 @@ document.addEventListener('focusout',()=>setTimeout(refreshDeferred,100));
 document.getElementById('set-log-dialog').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('todo-editor').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('meal-editor').addEventListener('close',()=>setTimeout(refreshDeferred,100));
+document.getElementById('todo-category-manager').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('sync-retry').onclick=()=>{
  if(!cloudRef||saving)return;
  saveBlocked=false;connected=true;setStatus("Retrying sync...");
