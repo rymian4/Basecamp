@@ -892,6 +892,17 @@ input[type=checkbox]{accent-color:var(--accent)}
  #todo-view-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
  #todo-view-chips button{width:100%;padding-inline:3px}
 }
+
+/* 3.0.2 — repeat presets and large weekday chips */
+#todo-repeat-fields{display:grid;gap:12px}
+#todo-form .todo-weekday-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:8px}
+#todo-form .todo-weekday-picker label{position:relative;display:block;min-width:0}
+#todo-form .todo-weekday-picker input{position:absolute;width:100%;height:100%;inset:0;margin:0;opacity:0;cursor:pointer}
+#todo-form .todo-weekday-picker span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 3px;border-radius:999px;background:var(--subtle-surface);border:1px solid var(--border);font-size:13px;color:var(--muted)}
+#todo-form .todo-weekday-picker input:checked+span{background:var(--accent);border-color:var(--accent);color:white}
+#todo-form .todo-weekday-picker input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.todo-repeat-summary{font-size:12px;margin:0;line-height:1.4}
+
 </style></head><body><header class="hub-header"><div class="hub-brand"><img src="./icons/basecamp-mountain-192.png" alt="" width="36" height="36"><div><h1>Basecamp</h1><p>Training, nutrition &amp; everyday life</p></div></div><div class="hub-header-actions"><button type="button" id="app-sync-indicator" class="app-sync-indicator" data-state="attention" aria-label="Cloud sync: connecting" title="Cloud sync" aria-controls="cloud-panel" onclick="openAppSyncDetails()"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17H6a4 4 0 1 1 .6-7.95A6 6 0 0 1 18 8a4.5 4.5 0 0 1 .5 9H17"/><path class="sync-symbol sync-symbol-check" d="m9 15 2.2 2.2L15.5 13"/><path class="sync-symbol sync-symbol-busy" d="M12 12v3l2 1"/><path class="sync-symbol sync-symbol-attention" d="M12 11.5v3.5m0 2.5h.01"/></svg></button><button type="button" id="app-settings-toggle" class="app-settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="cloud-panel" onclick="toggleAppSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/></svg></button></div></header><main class="wrap"><section class="panel" id="cloud-panel"><div class="sync-bar"><div class="sync-heading"><span class="sync-dot" aria-hidden="true"></span><div><strong>Cloud sync</strong><p class="muted" id="sync-status">Sign in to link your planner to Firebase.</p><button type="button" id="sync-retry" hidden>Retry sync</button></div></div><div class="sync-actions"><button class="primary" id="sign-in">Sign in with Google</button><details id="theme-picker" class="theme-picker"><summary aria-label="Choose color theme">◐ Theme</summary><div class="theme-menu"><h3>Appearance</h3><p>Choose your Health & Fitness Hub color theme.</p><div class="theme-grid">
 <button type="button" class="theme-option" data-theme-choice="slate" onclick="chooseFitnessTheme('slate')"><span class="theme-swatch" style="--swatch:#435469"></span>Slate</button>
 <button type="button" class="theme-option" data-theme-choice="ocean" onclick="chooseFitnessTheme('ocean')"><span class="theme-swatch" style="--swatch:#245c9c"></span>Ocean</button>
@@ -899,12 +910,12 @@ input[type=checkbox]{accent-color:var(--accent)}
 <button type="button" class="theme-option" data-theme-choice="clay" onclick="chooseFitnessTheme('clay')"><span class="theme-swatch" style="--swatch:#a14b38"></span>Clay</button>
 <button type="button" class="theme-option" data-theme-choice="forest" onclick="chooseFitnessTheme('forest')"><span class="theme-swatch" style="--swatch:#23664d"></span>Forest</button>
 <button type="button" class="theme-option" data-theme-choice="midnight" onclick="chooseFitnessTheme('midnight')"><span class="theme-swatch" style="--swatch:#172438"></span>Midnight</button>
-</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 3.0.1</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="navigateAppTab('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="custom-list-editor" aria-labelledby="custom-list-editor-title"><form id="custom-list-form"><div class="todo-editor-head"><h3 id="custom-list-editor-title">New list</h3><button type="button" aria-label="Close" onclick="document.getElementById('custom-list-editor').close()">×</button></div><label>Name<input id="custom-list-name" maxlength="80" required placeholder="Hardware, packing…"></label><label>Type<select id="custom-list-type"><option value="checklist">Checklist</option><option value="shopping">Shopping</option><option value="tasks">To-Dos</option><option value="habits">Habits</option></select></label><div class="todo-form-grid"><label>Icon<select id="custom-list-icon"><option value="list">List</option><option value="basket">Shopping</option><option value="tools">Hardware</option><option value="house">Household</option><option value="mountain">Outdoors</option><option value="calendar">Calendar</option></select></label><label>Color<select id="custom-list-color"><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="blue">Blue</option><option value="plum">Plum</option></select></label></div><label id="custom-list-view-field">Default view<select id="custom-list-view"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="habits">Habits</option><option value="overdue">Overdue</option><option value="all">All</option><option value="completed">Done</option></select></label><p id="custom-list-error" class="muted" role="alert" hidden></p><div class="todo-editor-actions"><button type="button" id="archive-list-button" class="danger" onclick="archiveCustomList()" hidden>Archive</button><button type="button" onclick="document.getElementById('custom-list-editor').close()">Cancel</button><button class="primary" type="submit">Save list</button></div></form></dialog>
+</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 3.0.2</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="navigateAppTab('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Weekly menu</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="custom-list-editor" aria-labelledby="custom-list-editor-title"><form id="custom-list-form"><div class="todo-editor-head"><h3 id="custom-list-editor-title">New list</h3><button type="button" aria-label="Close" onclick="document.getElementById('custom-list-editor').close()">×</button></div><label>Name<input id="custom-list-name" maxlength="80" required placeholder="Hardware, packing…"></label><label>Type<select id="custom-list-type"><option value="checklist">Checklist</option><option value="shopping">Shopping</option><option value="tasks">To-Dos</option><option value="habits">Habits</option></select></label><div class="todo-form-grid"><label>Icon<select id="custom-list-icon"><option value="list">List</option><option value="basket">Shopping</option><option value="tools">Hardware</option><option value="house">Household</option><option value="mountain">Outdoors</option><option value="calendar">Calendar</option></select></label><label>Color<select id="custom-list-color"><option value="slate">Slate</option><option value="forest">Forest</option><option value="sand">Sand</option><option value="blue">Blue</option><option value="plum">Plum</option></select></label></div><label id="custom-list-view-field">Default view<select id="custom-list-view"><option value="upcoming">Upcoming</option><option value="today">Today</option><option value="habits">Habits</option><option value="overdue">Overdue</option><option value="all">All</option><option value="completed">Done</option></select></label><p id="custom-list-error" class="muted" role="alert" hidden></p><div class="todo-editor-actions"><button type="button" id="archive-list-button" class="danger" onclick="archiveCustomList()" hidden>Archive</button><button type="button" onclick="document.getElementById('custom-list-editor').close()">Cancel</button><button class="primary" type="submit">Save list</button></div></form></dialog>
 <dialog id="custom-item-editor" aria-labelledby="custom-item-heading"><form id="custom-item-form"><div class="todo-editor-head"><h3 id="custom-item-heading">Edit item</h3><button type="button" aria-label="Close" onclick="document.getElementById('custom-item-editor').close()">×</button></div><label>Item<input id="custom-item-name" maxlength="150" required></label><div id="custom-item-shopping" class="todo-form-grid"><label>Quantity<input id="custom-item-qty" maxlength="60"></label><label>Category<input id="custom-item-category" maxlength="60"></label></div><div class="todo-editor-actions"><button type="button" class="danger" onclick="deleteCustomItem()">Delete</button><button type="button" onclick="document.getElementById('custom-item-editor').close()">Cancel</button><button type="submit" class="primary">Save</button></div></form></dialog><dialog id="todo-editor"><form id="todo-form"><div class="todo-editor-head"><h3 id="todo-editor-title">New item</h3><button type="button" aria-label="Close" onclick="document.getElementById('todo-editor').close()">×</button></div>
 <label>Title<input id="todo-title" required maxlength="150" placeholder="What needs doing?"></label><label>List<select id="todo-list-id" onchange="todoEditorListChanged()"></select></label>
 <div class="todo-form-grid"><label>Type<select id="todo-type" onchange="todoTypeChanged()"><option value="task">To-do</option><option value="recurring">Recurring</option><option value="habit">Habit</option></select></label><div class="todo-category-field"><label>Category<select id="todo-category" aria-label="Category" required></select></label><button type="button" class="category-manage-link" onclick="openTodoCategoryManager()">Manage categories</button></div>
-<label>Start / due date<input type="date" id="todo-date" min="1900-01-01" max="2199-12-31" required></label><label>Time (optional)<input id="todo-time" type="time"></label></div>
-<div id="todo-repeat-fields" hidden><div class="todo-form-grid"><label>Repeat every<input id="todo-interval" type="number" min="1" max="365" value="1"></label><label>Frequency<select id="todo-frequency" onchange="todoFrequencyChanged()"><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label></div><div id="todo-weekdays" hidden><span class="muted">On these weekdays (optional)</span><div class="todo-weekday-picker"><label><input type="checkbox" value="0" data-todo-weekday>Mon</label><label><input type="checkbox" value="1" data-todo-weekday>Tue</label><label><input type="checkbox" value="2" data-todo-weekday>Wed</label><label><input type="checkbox" value="3" data-todo-weekday>Thu</label><label><input type="checkbox" value="4" data-todo-weekday>Fri</label><label><input type="checkbox" value="5" data-todo-weekday>Sat</label><label><input type="checkbox" value="6" data-todo-weekday>Sun</label></div></div></div>
+<label>Start / due date<input type="date" id="todo-date" min="1900-01-01" max="2199-12-31" required onchange="refreshTodoRepeatSummary()"></label><label>Time (optional)<input id="todo-time" type="time"></label></div>
+<div id="todo-repeat-fields" hidden><label>Repeat<select id="todo-repeat-preset" onchange="applyTodoRepeatPreset(this.value)"><option value="daily">Daily</option><option value="weekly">Weekly (choose days)</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="weekdays">Every weekday (Mon–Fri)</option><option value="custom">Custom</option></select></label><div class="todo-form-grid" id="todo-repeat-custom"><label>Repeat every<input id="todo-interval" type="number" min="1" max="365" value="1" oninput="refreshTodoRepeatSummary()"></label><label>Frequency<select id="todo-frequency" onchange="todoFrequencyChanged()"><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label></div><div id="todo-weekdays" hidden><span class="muted">Repeat on</span><div class="todo-weekday-picker"><label><input type="checkbox" value="6" data-todo-weekday onchange="todoWeekdayChanged()"><span>Sun</span></label><label><input type="checkbox" value="0" data-todo-weekday onchange="todoWeekdayChanged()"><span>Mon</span></label><label><input type="checkbox" value="1" data-todo-weekday onchange="todoWeekdayChanged()"><span>Tue</span></label><label><input type="checkbox" value="2" data-todo-weekday onchange="todoWeekdayChanged()"><span>Wed</span></label><label><input type="checkbox" value="3" data-todo-weekday onchange="todoWeekdayChanged()"><span>Thu</span></label><label><input type="checkbox" value="4" data-todo-weekday onchange="todoWeekdayChanged()"><span>Fri</span></label><label><input type="checkbox" value="5" data-todo-weekday onchange="todoWeekdayChanged()"><span>Sat</span></label></div></div><p class="muted todo-repeat-summary" id="todo-repeat-summary"></p></div>
 <label>Priority<select id="todo-priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
 <label>Notes<textarea id="todo-notes" maxlength="2000" placeholder="Optional details"></textarea></label><small class="muted">Time is shown in the schedule. Push reminders are not enabled yet.</small>
 <div class="todo-editor-actions"><button type="button" class="danger" id="todo-delete" onclick="deleteTodo()" hidden>Delete</button><button type="button" onclick="document.getElementById('todo-editor').close()">Cancel</button><button type="submit" class="primary">Save item</button></div></form></dialog><dialog id="todo-category-manager" aria-labelledby="category-manager-title"><div class="todo-editor-head"><h3 id="category-manager-title">Categories</h3><button type="button" aria-label="Close categories" onclick="document.getElementById('todo-category-manager').close()">×</button></div><p class="muted category-help">Organize your to-dos and habits. Removing a category moves its items to Uncategorized.</p><form id="category-manager-form"><label for="category-manager-name" id="category-manager-label">New category</label><div class="category-add-row"><input id="category-manager-name" maxlength="60" required placeholder="Category name"><button type="submit" class="primary" id="category-manager-save">Add</button></div><button type="button" class="category-manage-link" id="category-manager-cancel" onclick="resetCategoryEditor()" hidden>Cancel rename</button><p id="category-manager-error" role="alert" hidden></p></form><div id="category-manager-list"></div><button type="button" class="primary category-manager-done" onclick="document.getElementById('todo-category-manager').close()">Done</button></dialog><dialog id="meal-editor" aria-labelledby="meal-editor-heading"><form id="meal-editor-form"><div class="todo-editor-head"><h3 id="meal-editor-heading">Edit meal</h3><button type="button" aria-label="Close" onclick="document.getElementById('meal-editor').close()">×</button></div><label for="meal-editor-value">Meal details</label><textarea id="meal-editor-value" rows="5" maxlength="5000" placeholder="What’s on the menu?"></textarea><div class="todo-editor-actions"><button type="button" class="danger" onclick="document.getElementById('meal-editor-value').value=''">Clear</button><button type="button" onclick="document.getElementById('meal-editor').close()">Cancel</button><button type="submit" class="primary">Save meal</button></div></form></dialog><section id="home" class="tab-panel" aria-label="Fitness dashboard" hidden><div id="home-dashboard"></div></section><section id="workouts" class="panel tab-panel" hidden>
@@ -1135,10 +1146,11 @@ function showTab(id,todoView=null){
  if(id==='todos'){
   const previous=document.querySelector('.tab-panel:not([hidden])')?.id;
   const requested=typeof todoView==='object'&&todoView?todoView.view:todoView;
-  if(todoView&&typeof todoView==='object')todoListScope=activeCustomList(state,todoView.listId)?.id||'';
+  if(todoView&&typeof todoView==='object')todoListScope=scheduledListDefinition(state,todoView.listId)?.id||'';
+  else if(requested==='habits')todoListScope='builtin-habits';
   else if(previous!=='todos'||requested)todoListScope='';
   const next=todoViewForEntry(previous,document.getElementById('todo-view').value,todoTabDefault,requested);
-  document.getElementById('todo-view').value=next;
+  document.getElementById('todo-view').value=next==='habits'&&todoListScope==='builtin-habits'?'today':next;
   renderTodos();
  }
  if(id==='history' && typeof renderWorkoutHistory==='function')renderWorkoutHistory();
@@ -1983,7 +1995,17 @@ function todoOccurrences(planner,today,view='upcoming',category=''){
  return out.sort((a,b)=>a.date.localeCompare(b.date)||(a.item.time||'99:99').localeCompare(b.item.time||'99:99')||a.item.title.localeCompare(b.item.title));
 }
 function todoTime(value){if(!/^\d{2}:\d{2}$/.test(value||''))return '';const [h,m]=value.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM')}
-function todoRepeatLabel(item){if(item.type==='task')return 'To-do';const n=Number(item.interval)||1,f=item.frequency||'days';return (item.type==='habit'?'Habit':'Recurring')+' · Every '+(n===1?f.replace(/s$/,''):n+' '+f)}
+const todoWeekdayNames=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function todoScheduleText(item){
+ const n=Number(item.interval)||1,f=item.frequency||'days';
+ const base='Every '+(n===1?f.replace(/s$/,''):n+' '+f);
+ if(f!=='weeks')return base;
+ const selected=Array.isArray(item.days)?[...new Set(item.days)].filter(x=>Number.isInteger(x)&&x>=0&&x<=6):[];
+ const date=todoDateValid(item.date)?new Date(item.date+'T00:00:00Z'):null;
+ const days=selected.length?selected:date?[(date.getUTCDay()+6)%7]:[];
+ return base+(days.length?' on '+[6,0,1,2,3,4,5].filter(x=>days.includes(x)).map(x=>todoWeekdayNames[x]).join(', '):'');
+}
+function todoRepeatLabel(item){return item.type==='task'?'To-do':(item.type==='habit'?'Habit':'Recurring')+' · '+todoScheduleText(item)}
 
 
 const todoTabDefaultKey='basecamp-todo-tab-default-v1';
@@ -2005,16 +2027,30 @@ let listsGroceries=false,activeListId='',todoListScope='',editingCustomList=null
 const listColors={slate:'#435469',forest:'#56816c',sand:'#9d805e',blue:'#657b98',plum:'#987a91'};
 const listIcons={list:'list',basket:'basket',tools:'tools',house:'house',mountain:'mountain',calendar:'history'};
 const listTypes={checklist:'Checklist',shopping:'Shopping',tasks:'To-Dos',habits:'Habits'};
+const builtinScheduledLists={
+ 'builtin-todos':{id:'builtin-todos',name:'To-Dos',type:'tasks',icon:'list',color:'slate',view:'upcoming'},
+ 'builtin-habits':{id:'builtin-habits',name:'Habits',type:'habits',icon:'calendar',color:'blue',view:'today'}
+};
+function scheduledListDefinition(planner,id){return builtinScheduledLists[id]||activeCustomList(planner,id)}
+function matchesScheduledScope(item,scope=''){
+ if(scope==='builtin-habits')return item.type==='habit';
+ if(scope==='builtin-todos'||!scope)return item.type!=='habit';
+ return item.listId===scope;
+}
+function scopedTodoOccurrences(planner,today,view,scope='',category=''){
+ const actualScope=view==='habits'&&!scope?'builtin-habits':scope;
+ return todoOccurrences(planner,today,view,category).filter(o=>matchesScheduledScope(o.item,actualScope));
+}
 function activeSectionGroup(id){return id==='groceries'&&listsGroceries?'lists':sectionGroup[id]}
 function activeCustomList(planner,id){const list=planner.customLists?.[id];return list&&list.id===id&&!list.archived&&Object.hasOwn(listTypes,list.type)?list:null}
 function customLists(planner){return Object.keys(planner.customLists||{}).map(id=>activeCustomList(planner,id)).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name))}
 function scheduledList(list){return list?.type==='tasks'||list?.type==='habits'}
 function listEntries(planner,id){return Object.values(planner.customListEntries||{}).filter(x=>x&&x.listId===id)}
-function listOccurrences(planner,id,today,view){return todoOccurrences(planner,today,view).filter(x=>x.item.listId===id)}
+function listOccurrences(planner,id,today,view){return scopedTodoOccurrences(planner,today,view,id)}
 function listViewOptions(list){return todoTabViews.map(v=>'<option value="'+v+'" '+(v===(list?.view||'upcoming')?'selected':'')+'>'+esc(todoViewLabel(v))+'</option>').join('')}
 function todoViewLabel(v){return ({today:'Today',upcoming:'Upcoming',habits:'Habits',overdue:'Overdue',all:'All',completed:'Done'})[v]||'Upcoming'}
 function listDefaultOptions(){
- const options=[['overview','Lists overview'],...todoTabViews.map(v=>[v,todoViewLabel(v)]),['groceries','Groceries'],...customLists(state).map(l=>['list:'+l.id,l.name])];
+ const options=[['overview','Lists overview'],...todoTabViews.filter(v=>v!=='habits').map(v=>[v,'To-Dos · '+todoViewLabel(v)]),['habits','Habits'],['groceries','Groceries'],...customLists(state).map(l=>['list:'+l.id,l.name])];
  return options.map(([v,label])=>'<option value="'+esc(v)+'" '+(todoTabDefault===v?'selected':'')+'>'+esc(label)+'</option>').join('');
 }
 function validListsDefault(v){return ['overview','groceries',...todoTabViews].includes(v)||typeof v==='string'&&v.startsWith('list:')?v:'upcoming'}
@@ -2031,12 +2067,13 @@ function openListsDefault(){
  const value=validListsDefault(todoTabDefault);
  if(value==='overview')openListsOverview();
  else if(value==='groceries')openListGroceries();
+ else if(value==='habits')openCustomList('builtin-habits');
  else if(value.startsWith('list:')&&activeCustomList(state,value.slice(5)))openCustomList(value.slice(5));
  else showTab('todos',validTodoTabView(value));
 }
 function openListGroceries(){showTab('groceries','lists');window.scrollTo({top:0,behavior:'auto'})}
 function openCustomList(id){
- const list=activeCustomList(state,id);if(!list){openListsOverview();return}
+ const list=scheduledListDefinition(state,id);if(!list){openListsOverview();return}
  if(scheduledList(list))showTab('todos',{listId:id,view:validTodoTabView(list.view)});
  else showTab('custom-list',id);
  window.scrollTo({top:0,behavior:'auto'});
@@ -2047,7 +2084,7 @@ function listIconMarkup(icon){
 }
 function isListPinned(id){return homeLayout.pinnedLists.includes(id)}
 function toggleListPin(id){
- if(id!=='groceries'&&!activeCustomList(state,id))return;
+ if(id!=='groceries'&&!scheduledListDefinition(state,id))return;
  homeLayout.pinnedLists=isListPinned(id)?homeLayout.pinnedLists.filter(x=>x!==id):[...homeLayout.pinnedLists,id];
  if(homeLayout.pinnedLists.length)homeLayout.hidden=homeLayout.hidden.filter(k=>k!=='pinned');
  try{localStorage.setItem(homeLayoutKey,JSON.stringify(homeLayout))}catch{}
@@ -2055,12 +2092,12 @@ function toggleListPin(id){
 }
 function renderListsOverview(){
  const smart=document.getElementById('smart-list-links'),root=document.getElementById('my-lists');if(!root||!smart)return;
- smart.innerHTML=['today','upcoming','habits','overdue','all','completed'].map(v=>'<button type="button" class="smart-list-button" data-smart-view="'+v+'">'+listIconMarkup(v==='habits'?'list':'calendar')+'<strong>'+todoViewLabel(v)+'</strong></button>').join('');
+ smart.innerHTML=['today','upcoming','overdue','all','completed'].map(v=>'<button type="button" class="smart-list-button" data-smart-view="'+v+'">'+listIconMarkup(v==='habits'?'list':'calendar')+'<strong>'+todoViewLabel(v)+'</strong></button>').join('');
  smart.querySelectorAll('[data-smart-view]').forEach(b=>b.onclick=()=>{document.getElementById('todo-search').value='';document.getElementById('todo-category-filter').value='';showTab('todos',b.dataset.smartView);window.scrollTo({top:0,behavior:'auto'})});
- const lists=[{id:'groceries',name:'Groceries',type:'shopping',icon:'basket',color:'forest'},...customLists(state)];
+ const lists=[builtinScheduledLists['builtin-todos'],builtinScheduledLists['builtin-habits'],{id:'groceries',name:'Groceries',type:'shopping',icon:'basket',color:'forest'},...customLists(state)];
  root.innerHTML=lists.map(l=>{
   const count=l.id==='groceries'?state.groceries.filter(x=>!x.checked).length:scheduledList(l)?listOccurrences(state,l.id,localDate(),'today').filter(x=>!x.completed).length:listEntries(state,l.id).filter(x=>!x.done).length;
-  return '<div class="my-list-row"><button class="my-list-open" type="button" data-open-list="'+esc(l.id)+'"><span class="my-list-icon" style="background:'+listColors[l.color]+'">'+listIconMarkup(l.icon)+'</span><span><strong>'+esc(l.name)+'</strong><small>'+esc(listTypes[l.type])+' · '+count+' '+(scheduledList(l)?'due':'left')+'</small></span><span aria-hidden="true">›</span></button><button type="button" class="list-pin" data-pin-list="'+esc(l.id)+'" aria-pressed="'+isListPinned(l.id)+'" aria-label="'+(isListPinned(l.id)?'Unpin ':'Pin ')+esc(l.name)+'">'+(isListPinned(l.id)?'★':'☆')+'</button>'+(l.id==='groceries'?'':'<button class="list-more" type="button" data-edit-list="'+esc(l.id)+'" aria-label="Edit '+esc(l.name)+'">•••</button>')+'</div>';
+  return '<div class="my-list-row"><button class="my-list-open" type="button" data-open-list="'+esc(l.id)+'"><span class="my-list-icon" style="background:'+listColors[l.color]+'">'+listIconMarkup(l.icon)+'</span><span><strong>'+esc(l.name)+'</strong><small>'+esc(listTypes[l.type])+' · '+count+' '+(scheduledList(l)?'due':'left')+'</small></span><span aria-hidden="true">›</span></button><button type="button" class="list-pin" data-pin-list="'+esc(l.id)+'" aria-pressed="'+isListPinned(l.id)+'" aria-label="'+(isListPinned(l.id)?'Unpin ':'Pin ')+esc(l.name)+'">'+(isListPinned(l.id)?'★':'☆')+'</button>'+(l.id==='groceries'||builtinScheduledLists[l.id]?'':'<button class="list-more" type="button" data-edit-list="'+esc(l.id)+'" aria-label="Edit '+esc(l.name)+'">•••</button>')+'</div>';
  }).join('');
  const archived=Object.values(state.customLists||{}).filter(l=>l?.archived);
  if(archived.length)root.innerHTML+='<details class="todo-done-group"><summary>Archived lists · '+archived.length+'</summary>'+archived.map(l=>'<div class="my-list-row"><span class="muted">'+esc(l.name)+'</span><button type="button" data-restore-list="'+esc(l.id)+'">Restore</button></div>').join('')+'</details>';
@@ -2074,7 +2111,7 @@ function openCustomListEditor(id=null){
  const list=id?activeCustomList(state,id):null;if(id&&!list)return;
  editingCustomList=id;const el=n=>document.getElementById('custom-list-'+n);
  el('editor-title').textContent=list?'Edit list':'New list';
- el('name').value=list?.name||'';el('type').value=list?.type||'checklist';el('type').disabled=!!list;
+ el('name').value=list?.name||'';el('type').value=list?.type||'checklist';el('type').disabled=!!list;el('type').querySelector('option[value="habits"]').hidden=list?.type!=='habits';
  el('icon').value=list?.icon||'list';el('color').value=list?.color||'slate';el('view').value=validTodoTabView(list?.view);
  el('error').hidden=true;document.getElementById('archive-list-button').hidden=!list;
  updateCustomListType();el('editor').showModal();
@@ -2086,7 +2123,7 @@ function archiveCustomList(){
 }
 function saveCustomList(e){
  e.preventDefault();const val=n=>document.getElementById('custom-list-'+n).value,name=val('name').trim(),old=activeCustomList(state,editingCustomList),type=old?.type||val('type');
- if(!name||!Object.hasOwn(listTypes,type)||customLists(state).some(l=>l.id!==editingCustomList&&l.name.toLowerCase()===name.toLowerCase())||name.toLowerCase()==='groceries'){
+ if(!name||!Object.hasOwn(listTypes,type)||customLists(state).some(l=>l.id!==editingCustomList&&l.name.toLowerCase()===name.toLowerCase())||['groceries','to-dos','habits'].includes(name.toLowerCase())){
   const error=document.getElementById('custom-list-error');error.textContent='Choose a unique list name.';error.hidden=false;return
  }
  const id=old?.id||crypto.randomUUID();
@@ -2134,17 +2171,19 @@ function deleteCustomItem(){
 }
 function refreshTodoListSelector(preferred){
  const el=document.getElementById('todo-list-id'),lists=customLists(state).filter(scheduledList);
- el.innerHTML='<option value="">General</option>'+lists.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
+ el.innerHTML='<option value="">To-Dos</option><option value="builtin-habits">Habits</option>'+lists.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>').join('');
  if(preferred&&!lists.some(l=>l.id===preferred)&&state.customLists?.[preferred]?.archived)el.innerHTML+='<option value="'+esc(preferred)+'">'+esc(state.customLists[preferred].name)+' (archived)</option>';
  el.value=preferred||'';if(!el.value)el.value='';
 }
 function todoEditorListChanged(){
- const list=activeCustomList(state,document.getElementById('todo-list-id').value),type=document.getElementById('todo-type');
- if(list?.type==='habits')type.value='habit';todoTypeChanged();
+ const list=scheduledListDefinition(state,document.getElementById('todo-list-id').value),type=document.getElementById('todo-type'),habit=list?.type==='habits';
+ type.value=habit?'habit':type.value==='habit'?'task':type.value;
+ type.disabled=habit;
+ todoTypeChanged();
 }
 function pinnedListsMarkup(){
  return homeLayout.pinnedLists.map(id=>{
-  const list=id==='groceries'?{id,name:'Groceries',type:'shopping'}:activeCustomList(state,id);if(!list)return '';
+  const list=id==='groceries'?{id,name:'Groceries',type:'shopping'}:scheduledListDefinition(state,id);if(!list)return '';
   let rows='';
   if(id==='groceries'){
    const groceryRow=g=>'<div class="todo-row '+(g.checked?'is-done':'')+'"><button type="button" class="todo-check" data-home-grocery="'+esc(g.id)+'" aria-pressed="'+!!g.checked+'" aria-label="'+esc((g.checked?'Undo ':'Purchase ')+g.name)+'"><span>'+(g.checked?'✓':'')+'</span></button><button type="button" class="todo-edit" onclick="openListGroceries()"><b>'+esc(g.name)+'</b><small>'+esc(g.category||'')+'</small></button><span class="todo-due">'+esc(g.qty||'')+'</span></div>';
@@ -2162,7 +2201,7 @@ document.getElementById('custom-list-type').onchange=updateCustomListType;
 document.getElementById('custom-list-form').onsubmit=saveCustomList;
 document.getElementById('custom-item-form').onsubmit=saveCustomItem;
 
-function setTodoView(view){document.getElementById('todo-view').value=validTodoTabView(view);renderTodos()}
+function setTodoView(view){if(view==='habits'){openCustomList('builtin-habits');return}document.getElementById('todo-view').value=validTodoTabView(view);renderTodos()}
 
 function todoRowMarkup(o,today,view='today'){
  const item=o.item,date=o.date;
@@ -2264,14 +2303,14 @@ function renderTodos(){
  const root=document.getElementById('todo-list');if(!root)return;
  const today=localDate(),view=document.getElementById('todo-view').value,filter=document.getElementById('todo-category-filter');
  refreshListsDefaultControls();
- const scoped=activeCustomList(state,todoListScope);document.getElementById('todo-list-heading').textContent=scoped?.name||'To-Dos';document.getElementById('todo-list-edit').hidden=!scoped;
- const selected=filter.value,items=Object.values(state.todoItems||{}),categories=listTodoCategories(state);
+ const scoped=scheduledListDefinition(state,todoListScope);document.getElementById('todo-list-heading').textContent=scoped?.name||'To-Dos';document.getElementById('todo-list-edit').hidden=!scoped||!!builtinScheduledLists[scoped.id];
+ const selected=filter.value,items=Object.values(state.todoItems||{}).filter(x=>matchesScheduledScope(x,todoListScope)),categories=listTodoCategories(state);
  filter.innerHTML='<option value="">All categories</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');filter.value=categories.includes(selected)?selected:'';
 
  const query=document.getElementById('todo-search').value.trim().toLowerCase();
- const all=todoOccurrences(state,today,view,filter.value).filter(o=>!scoped||o.item.listId===scoped.id).filter(o=>!query||[o.item.title,o.item.category,o.item.notes].some(v=>String(v||'').toLowerCase().includes(query)));
- document.querySelectorAll('#todo-view-chips [data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
- const todays=todoOccurrences(state,today,'today').filter(x=>x.date===today&&(!scoped||x.item.listId===scoped.id));
+ const all=scopedTodoOccurrences(state,today,view,todoListScope,filter.value).filter(o=>!query||[o.item.title,o.item.category,o.item.notes].some(v=>String(v||'').toLowerCase().includes(query)));
+ document.querySelectorAll('#todo-view-chips [data-view]').forEach(b=>{b.hidden=b.dataset.view==='habits'||(scoped?.type==='habits'&&b.dataset.view==='overdue');b.setAttribute('aria-pressed',String(b.dataset.view===view))});
+ const todays=scopedTodoOccurrences(state,today,'today',todoListScope).filter(x=>x.date===today);
  document.getElementById('todo-summary').textContent=todays.filter(x=>x.completed).length+' of '+todays.length+' today · '+items.length+' saved items';
  if(!all.length){root.innerHTML='<div class="todo-empty">'+(view==='completed'?'No completed items yet.':items.length?'Nothing in this view.':'Your Basecamp starts here. Add a to-do, recurring chore or habit.')+'</div>';return}
  const groups=new Map();
@@ -2279,15 +2318,47 @@ function renderTodos(){
  const opened=new Set([...root.querySelectorAll('.todo-done-group[open]')].map(x=>x.dataset.group));
  root.innerHTML=[...groups].map(([label,rows])=>{const complete=rows.filter(x=>x.completed),pending=rows.filter(x=>!x.completed),collapse=view!=='all'&&view!=='completed';return '<article class="todo-group"><h3>'+esc(label)+'<small class="muted">'+(collapse?complete.length+'/'+rows.length:rows.length)+'</small></h3>'+(collapse?pending.map(o=>todoRowMarkup(o,today,view)).join('')+(complete.length?'<details class="todo-done-group" data-group="'+esc(label)+'" '+(opened.has(label)?'open':'')+'><summary>'+complete.length+' completed</summary>'+complete.map(o=>todoRowMarkup(o,today,view)).join('')+'</details>':''):rows.map(o=>todoRowMarkup(o,today,view)).join(''))+'</article>'}).join('');
  bindTodoRows(root);
-}function todoTypeChanged(){const type=document.getElementById('todo-type').value;document.getElementById('todo-repeat-fields').hidden=type==='task';todoFrequencyChanged()}
-function todoFrequencyChanged(){document.getElementById('todo-weekdays').hidden=document.getElementById('todo-type').value==='task'||document.getElementById('todo-frequency').value!=='weeks'}
+}function todoTypeChanged(){const type=document.getElementById('todo-type');if(type.value==='habit'&&scheduledListDefinition(state,document.getElementById('todo-list-id').value)?.type!=='habits'){document.getElementById('todo-list-id').value='builtin-habits';type.disabled=true}document.getElementById('todo-repeat-fields').hidden=type.value==='task';todoFrequencyChanged()}
+function selectedTodoWeekdays(){return [...document.querySelectorAll('[data-todo-weekday]:checked')].map(x=>Number(x.value)).sort((a,b)=>a-b)}
+function refreshTodoRepeatSummary(){
+ const val=n=>document.getElementById('todo-'+n).value;
+ document.getElementById('todo-repeat-summary').textContent=todoScheduleText({date:val('date'),interval:val('interval'),frequency:val('frequency'),days:selectedTodoWeekdays()});
+}
+function todoFrequencyChanged(){
+ document.getElementById('todo-weekdays').hidden=document.getElementById('todo-type').value==='task'||document.getElementById('todo-frequency').value!=='weeks';
+ document.getElementById('todo-repeat-custom').hidden=document.getElementById('todo-repeat-preset').value!=='custom';
+ refreshTodoRepeatSummary();
+}
+function deriveTodoRepeatPreset(item){
+ if(Number(item?.interval||1)!==1)return 'custom';
+ const f=item?.frequency||'days',days=item?.days||[];
+ if(f==='weeks')return days.length===5&&[0,1,2,3,4].every(d=>days.includes(d))?'weekdays':'weekly';
+ return ({days:'daily',months:'monthly',years:'yearly'})[f]||'custom';
+}
+function todoWeekdayChanged(){
+ if(document.getElementById('todo-repeat-preset').value==='weekdays'&&selectedTodoWeekdays().join(',')!=='0,1,2,3,4')document.getElementById('todo-repeat-preset').value='weekly';
+ todoFrequencyChanged();
+}
+function applyTodoRepeatPreset(preset){
+ const interval=document.getElementById('todo-interval'),frequency=document.getElementById('todo-frequency');
+ if(preset!=='custom'){
+  interval.value='1';frequency.value=({daily:'days',weekly:'weeks',weekdays:'weeks',monthly:'months',yearly:'years'})[preset]||'days';
+  if(preset==='weekdays')document.querySelectorAll('[data-todo-weekday]').forEach(x=>x.checked=Number(x.value)<5);
+  if(preset==='weekly'&&!selectedTodoWeekdays().length){
+   const date=document.getElementById('todo-date').value;
+   if(todoDateValid(date)){const day=(new Date(date+'T00:00:00Z').getUTCDay()+6)%7;document.querySelectorAll('[data-todo-weekday]').forEach(x=>x.checked=Number(x.value)===day)}
+  }
+ }
+ todoFrequencyChanged();
+}
 function openTodoEditor(id=null){
  const item=id?state.todoItems?.[id]:null;if(id&&!item)return;editingTodoId=id;const el=n=>document.getElementById('todo-'+n);
  el('editor-title').textContent=item?'Edit item':'New item';
  refreshTodoCategorySelect(item?todoCategoryName(item):'Personal');
  for(const [name,val] of Object.entries({title:item?.title||'',type:item?.type||'task',category:el('category').value,date:item?.date||localDate(),time:item?.time||'',interval:item?.interval||1,frequency:item?.frequency||'days',priority:item?.priority||'normal',notes:item?.notes||''}))el(name).value=val;
  document.querySelectorAll('[data-todo-weekday]').forEach(x=>x.checked=(item?.days||[]).includes(Number(x.value)));
- refreshTodoListSelector(item?item.listId:document.getElementById('todos').hidden?'':todoListScope);if(!item)todoEditorListChanged();
+ el('repeat-preset').value=deriveTodoRepeatPreset(item);
+ refreshTodoListSelector(item?(item.type==='habit'?(activeCustomList(state,item.listId)?.type==='habits'?item.listId:'builtin-habits'):item.listId):document.getElementById('todos').hidden?(homeLayout.todoView==='habits'?'builtin-habits':''):todoListScope==='builtin-todos'?'':todoListScope);todoEditorListChanged();
  el('delete').hidden=!item;todoTypeChanged();el('editor').showModal();
 }
 function saveTodo(event){
@@ -2295,7 +2366,7 @@ function saveTodo(event){
  if(!title||!todoDateValid(date)||!['task','recurring','habit'].includes(type)||type!=='task'&&(!Number.isInteger(interval)||interval<1||interval>365)){alert('Enter a title, valid date and repeat interval.');return}
  const id=editingTodoId||crypto.randomUUID();
  if(editingTodoId&&!state.todoItems?.[id]){alert('This item no longer exists.');return}
- const item={id,title,type:activeCustomList(state,val('list-id'))?.type==='habits'?'habit':type,listId:val('list-id')||'',category:val('category').trim()||uncategorizedTodo,date,time:val('time'),interval:type==='task'?1:interval,frequency:val('frequency'),days:[...document.querySelectorAll('[data-todo-weekday]:checked')].map(x=>Number(x.value)),priority:val('priority'),notes:val('notes').trim()};
+ const item={id,title,type:scheduledListDefinition(state,val('list-id'))?.type==='habits'?'habit':type,listId:val('list-id')||'',category:val('category').trim()||uncategorizedTodo,date,time:val('time'),interval:type==='task'?1:interval,frequency:val('frequency'),days:val('frequency')==='weeks'?selectedTodoWeekdays():[],priority:val('priority'),notes:val('notes').trim()};
  state.todoItems={...(state.todoItems||{}),[id]:item};save();document.getElementById('todo-editor').close();renderTodos();renderHomeDashboard();
 }
 function deleteTodo(){
@@ -2327,7 +2398,7 @@ function openHomeTodoFullView(){
  navigateAppTab('todos',homeLayout.todoView);
 }
 function homeTodoGroups(planner,today,view){
- const items=todoOccurrences(planner,today,validHomeTodoView(view)),groups=new Map();
+ const items=scopedTodoOccurrences(planner,today,validHomeTodoView(view),view==='habits'?'builtin-habits':''),groups=new Map();
  for(const o of items){
   const key=o.date<today?'overdue':o.date;
   if(!groups.has(key))groups.set(key,[]);
