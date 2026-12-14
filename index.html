@@ -5309,6 +5309,7 @@ async function refreshDeferred(){
 document.addEventListener('focusout',()=>setTimeout(refreshDeferred,100));
 document.addEventListener('home-reorder-finished',()=>setTimeout(refreshDeferred,100));
 document.getElementById('set-log-dialog').addEventListener('close',()=>setTimeout(refreshDeferred,100));
+document.getElementById('b533-dialog').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('exercise-editor-dialog').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('todo-editor').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('meal-editor').addEventListener('close',()=>setTimeout(refreshDeferred,100));
