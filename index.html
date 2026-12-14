@@ -1506,6 +1506,23 @@ input[type=checkbox]{accent-color:var(--accent)}
 .insight-period{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .integration-row{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--border-soft)}
 .integration-row b{font-size:14px}.integration-row small{font-size:12px;color:var(--muted);line-height:1.4}
+/* 5.0.0 — draggable Home cards */
+.home-reorder-card{display:grid;gap:var(--app-page-gap,10px);min-width:0;position:relative}
+.home-layout-row{position:relative}
+.home-drag-handle{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;flex:0 0 30px;width:30px;height:40px;min-height:40px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--muted);font-size:21px!important;line-height:1}
+.home-drag-handle:active{cursor:grabbing}
+.home-drag-handle:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.home-draggable-heading.home-card-head{gap:4px!important}
+.home-draggable-heading.home-card-head h3{flex:1;min-width:0}
+.home-kicker.home-draggable-heading{display:flex;align-items:center;gap:3px}
+.home-kicker.home-draggable-heading .home-drag-handle{color:inherit;height:32px;min-height:32px;width:24px;flex-basis:24px}
+.home-layout-row .home-drag-handle{flex-basis:28px;width:28px}
+.home-layout-row b{min-width:80px}
+.home-drag-source{opacity:.4}
+.home-drop-before::before,.home-drop-after::after{content:"";position:absolute;left:0;right:0;height:3px;border-radius:3px;background:var(--accent);z-index:5;pointer-events:none}
+.home-drop-before::before{top:-3px}.home-drop-after::after{bottom:-3px}
+.home-drag-ghost{max-width:min(220px,70vw)}
+@media print{.home-drag-handle,.home-drag-ghost{display:none!important}}
 </style></head><body><header class="hub-header"><div class="hub-brand"><img src="./icons/basecamp-mountain-192.png" alt="" width="36" height="36"><div><h1>Basecamp</h1><p>Training, nutrition &amp; everyday life</p></div></div><div class="hub-header-actions"><button type="button" id="app-sync-indicator" class="app-sync-indicator" data-state="attention" aria-label="Cloud sync: connecting" title="Cloud sync" aria-controls="cloud-panel" onclick="openAppSyncDetails()"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17H6a4 4 0 1 1 .6-7.95A6 6 0 0 1 18 8a4.5 4.5 0 0 1 .5 9H17"/><path class="sync-symbol sync-symbol-check" d="m9 15 2.2 2.2L15.5 13"/><path class="sync-symbol sync-symbol-busy" d="M12 12v3l2 1"/><path class="sync-symbol sync-symbol-attention" d="M12 11.5v3.5m0 2.5h.01"/></svg></button><button type="button" id="app-settings-toggle" class="app-settings-toggle" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="cloud-panel" onclick="toggleAppSettings()"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/></svg></button></div></header><main class="wrap"><section class="panel" id="cloud-panel"><div class="sync-bar"><div class="sync-heading"><span class="sync-dot" aria-hidden="true"></span><div><strong>Cloud sync</strong><p class="muted" id="sync-status">Sign in to link your planner to Firebase.</p><button type="button" id="sync-retry" hidden>Retry sync</button><div id="sync-conflict-review" hidden><p><strong>Review conflicting edit</strong></p><p id="sync-conflict-title"></p><div class="sync-conflict-values"><div><b>On this device</b><pre id="sync-conflict-local"></pre><button type="button" id="sync-conflict-keep-local">Keep this device’s edit</button></div><div><b>In the cloud</b><pre id="sync-conflict-cloud"></pre><button type="button" id="sync-conflict-keep-cloud">Keep cloud edit</button></div></div><p class="muted">Only the conflicting field is replaced. Other changes are preserved.</p></div></div></div><div class="sync-actions"><button class="primary" id="sign-in">Sign in with Google</button><details id="theme-picker" class="theme-picker"><summary aria-label="Choose color theme">◐ Theme</summary><div class="theme-menu"><h3>Appearance</h3><p>Choose your Health & Fitness Hub color theme.</p><div class="theme-grid">
 <button type="button" class="theme-option" data-theme-choice="slate" onclick="chooseFitnessTheme('slate')"><span class="theme-swatch" style="--swatch:#435469"></span>Slate</button>
 <button type="button" class="theme-option" data-theme-choice="ocean" onclick="chooseFitnessTheme('ocean')"><span class="theme-swatch" style="--swatch:#245c9c"></span>Ocean</button>
@@ -1513,7 +1530,7 @@ input[type=checkbox]{accent-color:var(--accent)}
 <button type="button" class="theme-option" data-theme-choice="clay" onclick="chooseFitnessTheme('clay')"><span class="theme-swatch" style="--swatch:#a14b38"></span>Clay</button>
 <button type="button" class="theme-option" data-theme-choice="forest" onclick="chooseFitnessTheme('forest')"><span class="theme-swatch" style="--swatch:#23664d"></span>Forest</button>
 <button type="button" class="theme-option" data-theme-choice="midnight" onclick="chooseFitnessTheme('midnight')"><span class="theme-swatch" style="--swatch:#172438"></span>Midnight</button>
-</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 3.0.51</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openGoalEditor()">My goals</button><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openIntegrationStatus()">Integration status</button></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="navigateAppTab('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Planner</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="lists-quick-add-dialog" aria-labelledby="lists-quick-add-heading"><div class="todo-editor-head"><h3 id="lists-quick-add-heading">Add to Lists</h3><button type="button" aria-label="Close" onclick="document.getElementById('lists-quick-add-dialog').close()">×</button></div><div id="lists-quick-add-options"></div></dialog><dialog id="grocery-add-dialog" aria-labelledby="grocery-add-heading"><form id="groceryadd" onsubmit="event.preventDefault();addGrocery()">
+</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 5.0.0</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openGoalEditor()">My goals</button><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openIntegrationStatus()">Integration status</button></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="navigateAppTab('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="navigateAppTab('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="navigateAppTab('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="navigateAppTab('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Planner</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="lists-quick-add-dialog" aria-labelledby="lists-quick-add-heading"><div class="todo-editor-head"><h3 id="lists-quick-add-heading">Add to Lists</h3><button type="button" aria-label="Close" onclick="document.getElementById('lists-quick-add-dialog').close()">×</button></div><div id="lists-quick-add-options"></div></dialog><dialog id="grocery-add-dialog" aria-labelledby="grocery-add-heading"><form id="groceryadd" onsubmit="event.preventDefault();addGrocery()">
 <div class="todo-editor-head"><h3 id="grocery-add-heading">Add grocery item</h3><button type="button" aria-label="Close" onclick="document.getElementById('grocery-add-dialog').close()">×</button></div>
 <label>Item<input id="newGName" placeholder="e.g. Apples" required autofocus enterkeyhint="done"></label>
 <label>Quantity (optional)<input id="newGQty" placeholder="e.g. 6"></label>
@@ -1771,6 +1788,7 @@ function showMain(group){
  showTab(target);
 }
 function showTab(id,todoView=null){
+ if(activeHomeDrag)finishHomeDrag(false);
  if(id==='groceries')listsGroceries=todoView==='lists';
  if(id==='schedule')id='todos';
  if(!sectionGroup[id])id='home';
@@ -3907,11 +3925,113 @@ function changeHomeLayout(key,action){
  renderHomeDashboard();
 }
 function toggleHomeLayoutEditor(){homeLayoutEditing=!homeLayoutEditing;renderHomeDashboard()}
+let activeHomeDrag=null;
+function homeReorder(order,visible,source,target,after){
+ if(source===target||!visible.includes(source)||!visible.includes(target))return order.slice();
+ const next=visible.filter(k=>k!==source);
+ next.splice(next.indexOf(target)+(after?1:0),0,source);
+ const included=new Set(visible);let i=0;
+ return order.map(k=>included.has(k)?next[i++]:k);
+}
+function homeDragHandle(key,scope){
+ return '<button type="button" class="home-drag-handle" data-home-drag="'+esc(key)+'" data-home-drag-scope="'+scope+'" aria-label="'+esc('Reorder '+homeCardNames[key]+'. Drag or use up and down arrow keys.')+'" title="Drag to reorder">⠿</button>';
+}
+function homeDragRows(root,scope){
+ return [...root.querySelectorAll('[data-home-reorder="'+scope+'"]')];
+}
+function homeApplyOrder(root,scope,source,target,after){
+ const visible=homeDragRows(root,scope).map(el=>el.dataset.homeKey);
+ const next=homeReorder(homeLayout.order,visible,source,target,after);
+ if(next.every((k,i)=>k===homeLayout.order[i]))return false;
+ homeLayout.order=next;
+ try{localStorage.setItem(homeLayoutKey,JSON.stringify(homeLayout))}catch{}
+ return true;
+}
+function homeDragFocus(key,scope){
+ const root=document.getElementById('home-dashboard');
+ [...root.querySelectorAll('[data-home-drag]')].find(el=>el.dataset.homeDrag===key&&el.dataset.homeDragScope===scope)?.focus({preventScroll:true});
+}
+function beginHomeDrag(event,root){
+ if(activeHomeDrag||event.button!==0||event.isPrimary===false)return;
+ const handle=event.currentTarget,scope=handle.dataset.homeDragScope,key=handle.dataset.homeDrag,source=handle.closest('[data-home-reorder]');
+ if(!source)return;
+ event.preventDefault();
+ activeHomeDrag={root,source,handle,scope,key,pointerId:event.pointerId,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,started:false,target:null,after:false,ghost:null,raf:0};
+ try{handle.setPointerCapture(event.pointerId)}catch{}
+ window.addEventListener('pointermove',moveHomeDrag,{passive:false});window.addEventListener('pointerup',endHomeDrag);window.addEventListener('pointercancel',cancelHomeDrag);
+ handle.addEventListener('lostpointercapture',cancelHomeDrag);window.addEventListener('blur',abortHomeDrag);window.addEventListener('keydown',escapeHomeDrag);
+}
+function updateHomeDrop(d){
+ homeDragRows(d.root,d.scope).forEach(el=>el.classList.remove('home-drop-before','home-drop-after'));
+ d.target=null;
+ if(!d.source.isConnected||document.getElementById('home').hidden)return;
+ const rows=homeDragRows(d.root,d.scope),candidates=rows.filter(el=>el!==d.source);
+ if(!candidates.length)return;
+ const first=rows[0].getBoundingClientRect(),last=rows[rows.length-1].getBoundingClientRect(),area=d.root.getBoundingClientRect();
+ if(d.x<area.left-24||d.x>area.right+24||d.y<first.top-18||d.y>last.bottom+18)return;
+ const source=d.source.getBoundingClientRect();
+ if(d.y>=source.top&&d.y<=source.bottom)return;
+ const hit=candidates.find(el=>{const r=el.getBoundingClientRect();return d.y<r.top+r.height/2});
+ d.target=hit||candidates[candidates.length-1];d.after=!hit;
+ d.target.classList.add(d.after?'home-drop-after':'home-drop-before');
+}
+function moveHomeDrag(event){
+ const d=activeHomeDrag;if(!d||event.pointerId!==d.pointerId)return;
+ d.x=event.clientX;d.y=event.clientY;
+ if(!d.started&&Math.hypot(d.x-d.startX,d.y-d.startY)>6){
+  d.started=true;d.source.classList.add('home-drag-source');d.ghost=document.createElement('div');d.ghost.className='habit-drag-ghost home-drag-ghost';d.ghost.setAttribute('aria-hidden','true');d.ghost.textContent='⠿  '+homeCardNames[d.key];document.body.appendChild(d.ghost);d.raf=requestAnimationFrame(autoScrollHomeDrag);
+ }
+ if(!d.started)return;event.preventDefault();
+ d.ghost.style.left=Math.max(8,Math.min(innerWidth-d.ghost.offsetWidth-8,d.x+12))+'px';
+ d.ghost.style.top=Math.max(8,Math.min(innerHeight-d.ghost.offsetHeight-8,d.y-24))+'px';
+ updateHomeDrop(d);
+}
+function autoScrollHomeDrag(){
+ const d=activeHomeDrag;if(!d||!d.started)return;
+ if(!d.source.isConnected||document.getElementById('home').hidden){finishHomeDrag(false);return}
+ const edge=85,speed=d.y<edge?-Math.min(18,(edge-d.y)/3):d.y>innerHeight-edge?Math.min(18,(d.y-(innerHeight-edge))/3):0;
+ if(speed){window.scrollBy(0,speed);updateHomeDrop(d)}
+ d.raf=requestAnimationFrame(autoScrollHomeDrag);
+}
+function finishHomeDrag(commit){
+ const d=activeHomeDrag;if(!d)return;activeHomeDrag=null;
+ window.removeEventListener('pointermove',moveHomeDrag);window.removeEventListener('pointerup',endHomeDrag);window.removeEventListener('pointercancel',cancelHomeDrag);window.removeEventListener('blur',abortHomeDrag);window.removeEventListener('keydown',escapeHomeDrag);d.handle.removeEventListener('lostpointercapture',cancelHomeDrag);
+ if(d.raf)cancelAnimationFrame(d.raf);d.ghost?.remove();d.source.classList.remove('home-drag-source');
+ homeDragRows(d.root,d.scope).forEach(el=>el.classList.remove('home-drop-before','home-drop-after'));
+ try{if(d.handle.hasPointerCapture(d.pointerId))d.handle.releasePointerCapture(d.pointerId)}catch{}
+ if(commit&&d.started&&d.target?.isConnected&&!document.getElementById('home').hidden)homeApplyOrder(d.root,d.scope,d.key,d.target.dataset.homeKey,d.after);
+ renderHomeDashboard();
+ if(d.started&&commit)homeDragFocus(d.key,d.scope);
+ document.dispatchEvent(new Event('home-reorder-finished'));
+}
+function endHomeDrag(event){const d=activeHomeDrag;if(d?.pointerId===event.pointerId){d.x=event.clientX;d.y=event.clientY;if(d.started)updateHomeDrop(d);finishHomeDrag(true)}}
+function cancelHomeDrag(event){if(activeHomeDrag?.pointerId===event.pointerId)finishHomeDrag(false)}
+function abortHomeDrag(){finishHomeDrag(false)}
+function escapeHomeDrag(event){if(event.key==='Escape'&&activeHomeDrag){event.preventDefault();finishHomeDrag(false)}}
+function bindHomeDrag(root){
+ root.querySelectorAll('[data-home-drag]').forEach(handle=>{
+  handle.onpointerdown=e=>beginHomeDrag(e,root);
+  handle.onkeydown=e=>{
+   if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+   const key=handle.dataset.homeDrag,scope=handle.dataset.homeDragScope,rows=homeDragRows(root,scope),i=rows.findIndex(el=>el.dataset.homeKey===key),next=rows[i+(e.key==='ArrowUp'?-1:1)];
+   if(next&&homeApplyOrder(root,scope,key,next.dataset.homeKey,e.key==='ArrowDown')){renderHomeDashboard();homeDragFocus(key,scope)}
+  };
+ });
+}
 function renderHomeLayout(root,parts){
  const cards=Object.fromEntries(homeCardKeys.map((k,i)=>[k,parts[i+1]||'']));
  const intro=parts[0].replace('</div></div>','</div><button type="button" class="home-link" onclick="toggleHomeLayoutEditor()">'+(homeLayoutEditing?'Done':'Customize')+'</button></div>');
- const editor=homeLayoutEditing?'<article class="home-card"><div class="home-card-head"><h3>Customize Home</h3><button type="button" class="home-link" onclick="changeHomeLayout(\'\',\'reset\')">Reset</button></div><p class="muted">Reorder, hide or collapse cards on this device.</p><div class="home-todo-view-row"><label for="customize-todo-view">To-Dos view</label><select id="customize-todo-view" onchange="setHomeTodoView(this.value)">'+homeTodoViewOptions()+'</select></div>'+homeLayout.order.map((k,i)=>'<div class="home-layout-row"><b>'+esc(homeCardNames[k])+'</b><button type="button" aria-label="Move '+esc(homeCardNames[k])+' up" '+(!i?'disabled':'')+' onclick="changeHomeLayout(\''+k+'\',\'up\')">↑</button><button type="button" aria-label="Move '+esc(homeCardNames[k])+' down" '+(i===homeLayout.order.length-1?'disabled':'')+' onclick="changeHomeLayout(\''+k+'\',\'down\')">↓</button><button type="button" onclick="changeHomeLayout(\''+k+'\',\'collapse\')">'+(homeLayout.collapsed.includes(k)?'Expand':'Collapse')+'</button><button type="button" onclick="changeHomeLayout(\''+k+'\',\'hide\')">'+(homeLayout.hidden.includes(k)?'Show':'Hide')+'</button></div>').join('')+'</article>':'';
- root.innerHTML=intro+editor+homeLayout.order.filter(k=>!homeLayout.hidden.includes(k)).map(k=>homeLayout.collapsed.includes(k)?'<article class="home-card"><div class="home-card-head" style="margin:0"><h3>'+esc(homeCardNames[k])+'</h3><button class="home-link" type="button" onclick="changeHomeLayout(\''+k+'\',\'collapse\')">Expand ↓</button></div></article>':cards[k]).join('');
+ const editor=homeLayoutEditing?'<article class="home-card"><div class="home-card-head"><h3>Customize Home</h3><button type="button" class="home-link" onclick="changeHomeLayout(\'\',\'reset\')">Reset</button></div><p class="muted">Drag handles to reorder cards here or directly on Home. Hide or collapse cards on this device.</p><div class="home-todo-view-row"><label for="customize-todo-view">To-Dos view</label><select id="customize-todo-view" onchange="setHomeTodoView(this.value)">'+homeTodoViewOptions()+'</select></div>'+homeLayout.order.map((k,i)=>'<div class="home-layout-row" data-home-reorder="manager" data-home-key="'+esc(k)+'">'+homeDragHandle(k,'manager')+'<b>'+esc(homeCardNames[k])+'</b><button type="button" aria-label="Move '+esc(homeCardNames[k])+' up" '+(!i?'disabled':'')+' onclick="changeHomeLayout(\''+k+'\',\'up\')">↑</button><button type="button" aria-label="Move '+esc(homeCardNames[k])+' down" '+(i===homeLayout.order.length-1?'disabled':'')+' onclick="changeHomeLayout(\''+k+'\',\'down\')">↓</button><button type="button" onclick="changeHomeLayout(\''+k+'\',\'collapse\')">'+(homeLayout.collapsed.includes(k)?'Expand':'Collapse')+'</button><button type="button" onclick="changeHomeLayout(\''+k+'\',\'hide\')">'+(homeLayout.hidden.includes(k)?'Show':'Hide')+'</button></div>').join('')+'</article>':'';
+ root.innerHTML=intro+editor+homeLayout.order.filter(k=>!homeLayout.hidden.includes(k)).map(k=>{
+  const markup=homeLayout.collapsed.includes(k)?'<article class="home-card"><div class="home-card-head" style="margin:0"><h3>'+esc(homeCardNames[k])+'</h3><button class="home-link" type="button" onclick="changeHomeLayout(\''+k+'\',\'collapse\')">Expand ↓</button></div></article>':cards[k];
+  return markup?'<div class="home-reorder-card" data-home-reorder="screen" data-home-key="'+esc(k)+'">'+markup+'</div>':'';
+ }).join('');
+ homeDragRows(root,'screen').forEach(el=>{
+  const header=el.querySelector('.home-card-head')||el.querySelector('.home-kicker');
+  if(header){header.classList.add('home-draggable-heading');header.insertAdjacentHTML('afterbegin',homeDragHandle(el.dataset.homeKey,'screen'))}
+  else el.insertAdjacentHTML('afterbegin',homeDragHandle(el.dataset.homeKey,'screen'));
+ });
+ bindHomeDrag(root);
  root.querySelectorAll('[data-home-action]').forEach(b=>b.onclick=()=>runHomeAction(b.dataset.homeAction));
  bindTodoRows(root);bindCustomListRows(root);bindDatedListRows(root);root.querySelectorAll('[data-home-open-list]').forEach(b=>b.onclick=()=>b.dataset.homeOpenList==='groceries'?openListGroceries():openCustomList(b.dataset.homeOpenList));
 }
@@ -4022,7 +4142,7 @@ function openIntegrationStatus(){
  document.getElementById('integration-dialog').showModal();
 }
 function renderHomeDashboard(){
- const root=document.getElementById('home-dashboard');if(!root)return;
+ const root=document.getElementById('home-dashboard');if(!root||activeHomeDrag)return;
  const today=localDate(),now=new Date(),log=homeWorkoutFor(state,today),stats=homeWorkoutStats(log);
  const week=homeWeek(state,today),elapsed=week.filter(d=>d.date<=today),finished=elapsed.filter(d=>d.status==='finished').length,active=elapsed.filter(d=>d.status==='progress').length,rest=elapsed.filter(d=>d.status==='rest'||d.status==='activity').length,sets=elapsed.reduce((n,d)=>n+d.done,0);
  const labels={empty:'No record',planned:'Planned',progress:'In progress',finished:'Finished',rest:'Rest day',activity:'Activity'};
@@ -4306,7 +4426,7 @@ function readJournal(){
 }
 function editingInProgress(){
  const active=document.activeElement;
- return !!activeHabitDrag||document.getElementById('goals-dialog').open||document.getElementById('lists-quick-add-dialog').open||document.getElementById('grocery-add-dialog').open||document.getElementById('habit-reorder-dialog').open||document.getElementById('custom-list-editor').open||document.getElementById('custom-item-editor').open||document.getElementById('todo-category-manager').open||document.getElementById('meal-library-organizer').open||document.getElementById('meal-reorder-dialog').open||document.getElementById('meal-editor').open||document.getElementById('todo-editor').open||document.getElementById('exercise-editor-dialog').open||document.getElementById('set-log-dialog').open||!!(active&&content.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]'));
+ return !!activeHabitDrag||!!activeHomeDrag||document.getElementById('goals-dialog').open||document.getElementById('lists-quick-add-dialog').open||document.getElementById('grocery-add-dialog').open||document.getElementById('habit-reorder-dialog').open||document.getElementById('custom-list-editor').open||document.getElementById('custom-item-editor').open||document.getElementById('todo-category-manager').open||document.getElementById('meal-library-organizer').open||document.getElementById('meal-reorder-dialog').open||document.getElementById('meal-editor').open||document.getElementById('todo-editor').open||document.getElementById('exercise-editor-dialog').open||document.getElementById('set-log-dialog').open||!!(active&&content.contains(active)&&active.matches('input,textarea,select,[contenteditable="true"]'));
 }
 
 /* A repair release must remain reachable during a paused sync, but only if the
@@ -4398,6 +4518,7 @@ async function refreshDeferred(){
  }catch(e){console.warn('Deferred refresh unavailable',e)}
 }
 document.addEventListener('focusout',()=>setTimeout(refreshDeferred,100));
+document.addEventListener('home-reorder-finished',()=>setTimeout(refreshDeferred,100));
 document.getElementById('set-log-dialog').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('exercise-editor-dialog').addEventListener('close',()=>setTimeout(refreshDeferred,100));
 document.getElementById('todo-editor').addEventListener('close',()=>setTimeout(refreshDeferred,100));
