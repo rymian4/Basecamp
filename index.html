@@ -3209,7 +3209,8 @@ function removeChecked(){const n=state.groceries.filter(g=>g.checked).length;if(
 function groceryText(){return [...new Set(state.groceries.map(g=>g.category))].map(cat=>cat+'\n'+state.groceries.filter(g=>g.category===cat).map(g=>(g.checked?'[x] ':'[ ] ')+g.name+' — '+g.qty).join('\n')).join('\n\n')}function copyGroceries(){copy(groceryText())}function downloadGroceries(){download('meal-planner-groceries.txt',groceryText())}function clearChecks(){state.groceries.forEach(g=>g.checked=false);save();renderGroceries()}function resetGroceries(){if(confirm('Reset all grocery list changes?')){state.groceries=defaultState().groceries;save();renderGroceries()}}
 let b53162PrepDate='',b53162PrepDays=3;
 function b53162PrepSignature(rec){
- const s=JSON.stringify([rec.name,rec.notes||'',rec.mealType||'',rec.recipe||null]);
+ const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
+ const s=JSON.stringify(stable([rec.name,rec.notes||'',rec.mealType||'',rec.recipe||null]));
  let a=2166136261,b=5381;for(let i=0;i<s.length;i++){a=Math.imul(a^s.charCodeAt(i),16777619);b=Math.imul(b,33)^s.charCodeAt(i)}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
 }
 function b53162PrepRows(planner,start,days){
