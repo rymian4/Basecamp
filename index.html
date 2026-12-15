@@ -3162,7 +3162,7 @@ html[data-theme=midnight]{--b533-green:#92d2ac;--b533-blue:#93bce9;--b533-amber:
 <button type="button" class="theme-option" data-theme-choice="clay" onclick="chooseFitnessTheme('clay')"><span class="theme-swatch" style="--swatch:#a14b38"></span>Clay</button>
 <button type="button" class="theme-option" data-theme-choice="forest" onclick="chooseFitnessTheme('forest')"><span class="theme-swatch" style="--swatch:#23664d"></span>Forest</button>
 <button type="button" class="theme-option" data-theme-choice="midnight" onclick="chooseFitnessTheme('midnight')"><span class="theme-swatch" style="--swatch:#172438"></span>Midnight</button>
-</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 5.3.18.9</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openGoalEditor()">My goals</button><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openIntegrationStatus()">Integration status</button></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="b533BottomNav('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="b533BottomNav('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="b533BottomNav('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="b533BottomNav('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button><button type="button" data-app-tab="progress" onclick="b533BottomNav('progress')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-5 4 3 6-8"/></svg><span>Progress</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button><button type="button" data-main="progress" onclick="showMain('progress')">Progress</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Food log</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="lists-quick-add-dialog" aria-labelledby="lists-quick-add-heading"><div class="todo-editor-head"><h3 id="lists-quick-add-heading">Add to Lists</h3><button type="button" aria-label="Close" onclick="document.getElementById('lists-quick-add-dialog').close()">×</button></div><div id="lists-quick-add-options"></div></dialog><dialog id="grocery-add-dialog" aria-labelledby="grocery-add-heading"><form id="groceryadd" onsubmit="event.preventDefault();addGrocery()">
+</div></div></details><details id="account-details" class="hidden"><summary>Account</summary><div class="sync-details"><div id="uid-panel" class="hidden"><div class="sync-uid"><span>Firebase UID</span><code id="uid-value"></code><button id="copy-uid">Copy</button></div></div><p class="muted">Your planner is private to your Google account.</p><button type="button" class="account-backup" onclick="exportFitnessBackup()">Download data backup (.json)</button><button type="button" class="account-backup" onclick="downloadPreSyncBackup()">Download pre-update local backup</button><p class="account-backup-note">Includes workouts, notes, meals and groceries. Keep the file private.</p><button type="button" id="sign-out" class="hidden">Sign out</button></div></details></div></div><div id="import-panel" class="hidden"><p class="muted">Upload this browser's meal plan to initialize or repair cloud data. This replaces the cloud copy.</p><button id="import-local">Upload / repair cloud planner</button></div><p class="muted" id="sync-warning">Sync is not active yet. Your changes will not appear on other devices until connected.</p><div class="app-install-help" id="app-install-help"><strong>Install Fitness Hub</strong><p>On iPhone, open in Safari, tap Share, then Add to Home Screen and enable Open as Web App. Sign in with the same Google account after opening the icon. Internet access is currently required for reliable sync.</p><button id="app-install-button" type="button" hidden>Install app</button></div><div id="hub-update-notice" class="hub-update-notice" role="status" hidden><div><strong id="hub-update-title">Update available</strong><small id="hub-update-detail">Apply when you’re ready.</small></div><button type="button" id="hub-apply-update" class="primary">Update now</button></div><div class="hub-update-controls"><p class="app-build">App build 5.3.18.10</p><button type="button" id="hub-check-update">Check for updates</button><p id="hub-update-result" class="muted" role="status"></p><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openGoalEditor()">My goals</button><button type="button" onclick="if(!document.getElementById('planner-content').classList.contains('locked'))openIntegrationStatus()">Integration status</button></div></section><div id="planner-content" class="locked"><div id="list-undo" class="list-undo no-print" role="status" hidden><span></span><button type="button" onclick="performListUndo()">Undo</button><button type="button" aria-label="Dismiss" onclick="dismissListUndo()">×</button></div><nav id="app-bottom-nav" class="app-bottom-nav no-print" aria-label="Mobile navigation"><button type="button" data-app-tab="home" onclick="b533BottomNav('home')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button type="button" data-app-tab="workouts" onclick="b533BottomNav('workouts')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16M3 8v8M21 8v8M18 4v16M6 12h12"/></svg><span>Train</span></button><button type="button" data-app-tab="meals" onclick="b533BottomNav('meals')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a4 4 0 0 0 8 0V3M8 3v18M19 3c-3 3-4 6-4 9h5M20 3v18"/></svg><span>Meals</span></button><button type="button" data-app-tab="lists" onclick="b533BottomNav('lists')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-4m2 3h10M3 13l2 2 4-4m2 3h10M3 20h6m2 0h10"/></svg><span>Lists</span></button><button type="button" data-app-tab="progress" onclick="b533BottomNav('progress')"><svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-5 4 3 6-8"/></svg><span>Progress</span></button></nav><nav class="tabs main-tabs" role="tablist" aria-label="Health & Fitness Hub sections"><button type="button" data-main="home" onclick="showMain('home')">Home</button><button type="button" class="active" data-main="workouts" onclick="showMain('workouts')">Workouts</button><button type="button" data-main="meals" onclick="showMain('meals')">Meals</button><button type="button" data-main="lists" onclick="showMain('lists')">Lists</button><button type="button" data-main="progress" onclick="showMain('progress')">Progress</button></nav><nav class="tabs sub-tabs" id="workout-subtabs" aria-label="Workout views"><button data-tab="workouts" onclick="showTab('workouts')">Today's workout</button><button data-tab="history" onclick="showTab('history')">History</button></nav><nav class="tabs sub-tabs" id="meal-subtabs" hidden aria-label="Meal views"><button data-tab="menu" onclick="showTab('menu')">Food log</button><button data-tab="groceries" onclick="showTab('groceries')">Groceries</button><button data-tab="prep" onclick="showTab('prep')">Meal prep</button></nav><dialog id="lists-quick-add-dialog" aria-labelledby="lists-quick-add-heading"><div class="todo-editor-head"><h3 id="lists-quick-add-heading">Add to Lists</h3><button type="button" aria-label="Close" onclick="document.getElementById('lists-quick-add-dialog').close()">×</button></div><div id="lists-quick-add-options"></div></dialog><dialog id="grocery-add-dialog" aria-labelledby="grocery-add-heading"><form id="groceryadd" onsubmit="event.preventDefault();addGrocery()">
 <div class="todo-editor-head"><h3 id="grocery-add-heading">Add grocery item</h3><button type="button" aria-label="Close" onclick="document.getElementById('grocery-add-dialog').close()">×</button></div>
 <label>Item<input id="newGName" placeholder="e.g. Apples" required autofocus enterkeyhint="done"></label>
 <label>Quantity (optional)<input id="newGQty" placeholder="e.g. 6"></label>
@@ -5215,8 +5215,8 @@ function undoHabitLogModel(planner,id,change){
 function setHabitLog(id,date,status){
  if(date>localDate())return;
  const change=setHabitLogModel(state,id,date,status,new Date().toISOString());if(!change)return;
- save();renderTodos();renderHomeDashboard();renderListsOverview();
- showListUndo(status==='missed'?'Habit marked not done':status==='done'?'Habit completed':'Habit reset',()=>{if(undoHabitLogModel(state,id,change)){save();renderTodos();renderHomeDashboard();renderListsOverview()}});
+ save(true);renderTodos();renderHomeDashboard();renderListsOverview();
+ showListUndo(status==='missed'?'Habit marked not done':status==='done'?'Habit completed':'Habit reset',()=>{if(undoHabitLogModel(state,id,change)){save(true);renderTodos();renderHomeDashboard();renderListsOverview()}});
 }
 
 function habitRowCompletion(o,today,view){
@@ -6771,7 +6771,7 @@ const config={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-
 const app=initializeApp(config),auth=getAuth(app),db=getFirestore(app),provider=new GoogleAuthProvider();
 const status=document.getElementById("sync-status"),content=document.getElementById("planner-content");
 let unsubscribe=null,cloudRef=null,connected=false,uploadTimer=null,pending=null,applying=false,saving=false,baseline=null,saveBlocked=false,journalKey=null,inFlight=null,deferredRemote=false;
-let activeTodoConflict=null, syncRevision=0, pendingUrgent=false;const todoConflictChoices=new Map();
+let activeTodoConflict=null, syncRevision=0, pendingUrgent=false, remoteNotice=0;const todoConflictChoices=new Map();
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const same=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
 const copyPlanner=v=>JSON.parse(JSON.stringify(v));
@@ -6966,17 +6966,9 @@ async function flushCloudSave(){
    tx.update(ref,{data:merged,updatedAt:serverTimestamp()});
   });
   if(ref!==cloudRef)return;
+  // Keep the optimistic local state. Reconcile through the single guarded server-read path.
   baseline=desired;inFlight=null;todoConflictChoices.clear();storeJournal();
-  if(!pending){
-   const latest=await getDocFromServer(ref);
-   if(ref!==cloudRef)return;
-   if(!pending){
-    if(!latest.exists())throw Error('Cloud planner no longer exists');
-    const remote=latest.data().data;
-    if(editingInProgress()&&!same(remote,window.getLocalPlanner()))deferredRemote=true;
-    else{applyRemotePlanner(remote);deferredRemote=false}
-   }
-  }
+  b531810QueueRemote();
   setStatus(pending?"Saving changes...":"Connected · changes saved");
  }catch(e){
   if(ref!==cloudRef)return;
@@ -6989,7 +6981,7 @@ async function flushCloudSave(){
   document.getElementById('sync-retry').hidden=false;
   showTodoSyncConflict(e.todoConflict||null);
  }finally{
-  if(ref===cloudRef){saving=false;if(pending&&connected&&!saveBlocked){clearTimeout(uploadTimer);uploadTimer=setTimeout(flushCloudSave,pendingUrgent?0:650)}}
+  if(ref===cloudRef){saving=false;if(pending&&connected&&!saveBlocked){clearTimeout(uploadTimer);uploadTimer=setTimeout(flushCloudSave,pendingUrgent?0:650)}else if(deferredRemote&&!saveBlocked)b53189ScheduleRefresh()}
  }
 }
 function showTodoSyncConflict(conflict){
@@ -7012,21 +7004,35 @@ document.getElementById('sync-conflict-keep-cloud').onclick=()=>chooseTodoSyncCo
 const setStatus=(message,error=false)=>{status.textContent=message;status.className=error?"muted sync-error":"muted sync-good";if(!error){document.getElementById('sync-retry').hidden=true;showTodoSyncConflict(null)}};
 let b53189RefreshBusy=false,b53189RefreshTimer=null;
 function b53189ScheduleRefresh(){clearTimeout(b53189RefreshTimer);b53189RefreshTimer=setTimeout(refreshDeferred,120)}
+function b531810QueueRemote(){deferredRemote=true;remoteNotice++;b53189ScheduleRefresh()}
+function b531810ConnectedSnapshot(snapshot){
+ // A listener callback may have been queued before the latest local commit.
+ // Treat it as an invalidation, never as the state to render.
+ if(snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return;
+ if(!snapshot.exists()||pending||saving||deferredRemote||!same(snapshot.data().data,baseline))b531810QueueRemote();
+}
 async function refreshDeferred(){
  if(b53189RefreshBusy||!connected||!cloudRef||pending||saving||saveBlocked||editingInProgress()||!deferredRemote)return;
- const ref=cloudRef,revision=syncRevision;b53189RefreshBusy=true;
+ const ref=cloudRef,revision=syncRevision,notice=remoteNotice;b53189RefreshBusy=true;
  try{
   const snap=await getDocFromServer(ref);
   if(ref===cloudRef&&revision===syncRevision&&!pending&&!saving&&!saveBlocked&&!editingInProgress()){
    if(!snap.exists())throw Error('Cloud planner no longer exists');
+   if(snap.metadata?.hasPendingWrites||snap.metadata?.fromCache)throw Error('Cloud state is not yet confirmed');
    const remote=snap.data().data;
    if(!remote||typeof remote!=='object'||!Array.isArray(remote.groceries)||!remote.menu)throw Error('Cloud planner data is incomplete');
+   // A newer listener notification arrived while this read was running.
+   // Do not render a possibly superseded read; fetch again.
+   if(notice!==remoteNotice)return;
    applyRemotePlanner(remote);deferredRemote=false;setStatus("Connected · syncing across devices");
   }
  }catch(e){
   if(ref===cloudRef&&revision===syncRevision&&deferredRemote&&!pending&&!saving){setStatus("Cloud refresh delayed. Your local planner is retained. Retry sync when connected.",true);document.getElementById('sync-retry').hidden=false}
   console.warn('Deferred refresh unavailable',e);
- }finally{b53189RefreshBusy=false}
+ }finally{
+  b53189RefreshBusy=false;
+  if(deferredRemote&&(ref!==cloudRef||notice!==remoteNotice||revision!==syncRevision)&&connected&&!pending&&!saving&&!saveBlocked&&!editingInProgress())b53189ScheduleRefresh();
+ }
 }
 document.addEventListener('focusout',b53189ScheduleRefresh);
 document.addEventListener('home-reorder-finished',b53189ScheduleRefresh);
@@ -7067,7 +7073,7 @@ document.getElementById("import-local").onclick=async()=>{
 };
 try{await getRedirectResult(auth)}catch(e){setStatus("Sign-in failed: "+e.message,true)}
 onAuthStateChanged(auth,user=>{
- clearTimeout(uploadTimer);syncRevision++;pendingUrgent=false;todoConflictChoices.clear();showTodoSyncConflict(null);pending=null;inFlight=null;baseline=null;journalKey=null;deferredRemote=false;saving=false;saveBlocked=false;connected=false;cloudRef=null;if(unsubscribe){unsubscribe();unsubscribe=null}
+ clearTimeout(uploadTimer);clearTimeout(b53189RefreshTimer);syncRevision++;remoteNotice++;pendingUrgent=false;todoConflictChoices.clear();showTodoSyncConflict(null);pending=null;inFlight=null;baseline=null;journalKey=null;deferredRemote=false;saving=false;saveBlocked=false;connected=false;cloudRef=null;if(unsubscribe){unsubscribe();unsubscribe=null}
  document.getElementById("sign-in").classList.toggle("hidden",!!user);
  document.getElementById("sign-out").classList.toggle("hidden",!user);
  document.getElementById("uid-panel").classList.toggle("hidden",!user);document.getElementById("account-details").classList.toggle("hidden",!user);
@@ -7078,9 +7084,13 @@ onAuthStateChanged(auth,user=>{
  setStatus("Signed in as "+(user.email||"Google user")+". Checking Firestore access...");
  journalKey="fitness-hub-pending-v1:"+user.uid;
  cloudRef=doc(db,"users",user.uid,"planner","main");
- unsubscribe=onSnapshot(cloudRef,snapshot=>{
+ const listenerRef=cloudRef;
+ unsubscribe=onSnapshot(cloudRef,{includeMetadataChanges:true},snapshot=>{
+  if(listenerRef!==cloudRef||snapshot.metadata.hasPendingWrites)return;
+  if(connected){b531810ConnectedSnapshot(snapshot);return}
+  if(!snapshot.exists()&&snapshot.metadata.fromCache)return;
   if(!snapshot.exists()){setStatus("Signed in · no cloud planner yet. Upload your local planner to start.");document.getElementById("import-panel").classList.remove("hidden");content.classList.add("locked");connected=false;return}
-  if(pending||saving||saveBlocked||snapshot.metadata.hasPendingWrites||(connected&&snapshot.metadata.fromCache))return; // preserve unsaved edits and ignore local or stale cache echoes
+  if(pending||saving||saveBlocked)return; // preserve unsaved edits during initial connection
   const remote=snapshot.data().data;
   if(!remote||typeof remote!=="object"||!Array.isArray(remote.groceries)||!remote.menu){connected=false;content.classList.add("locked");document.getElementById("import-panel").classList.remove("hidden");setStatus("The cloud planner contains incomplete data. You can replace it with this browser’s meal plan below.",true);return}
   if(!connected){
@@ -7092,9 +7102,8 @@ onAuthStateChanged(auth,user=>{
     setStatus("Recovering unsynced edits...");flushCloudSave();return;
    }
   }
-  if(connected&&editingInProgress()&&!same(remote,window.getLocalPlanner())){deferredRemote=true;return}
   applyRemotePlanner(remote);deferredRemote=false;
   setStatus("Connected · syncing across devices");
- },e=>{connected=false;content.classList.add("locked");document.getElementById("import-panel").classList.add("hidden");setStatus("Firestore access blocked. Publish your UID-based rules, then refresh. ("+e.code+")",true)});
+ },e=>{if(listenerRef!==cloudRef)return;connected=false;content.classList.add("locked");document.getElementById("import-panel").classList.add("hidden");setStatus("Firestore access blocked. Publish your UID-based rules, then refresh. ("+e.code+")",true)});
 });
 </script></body></html>
