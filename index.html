@@ -3193,7 +3193,7 @@ function workoutExerciseDisplayName(ex){
 }
 function workoutSupersetLabel(ex){
  const explicit=typeof ex.superset==='string'?ex.superset.trim():'';
- if(explicit)return /^superset\b/i.test(explicit)?explicit:'Superset '+explicit;
+ if(explicit)return /^(?:superset|circuit|giant set|tri-set)\b/i.test(explicit)?explicit:'Superset '+explicit;
  const name=String(ex.name||'');
  let match=name.match(/^\s*(Superset|Circuit|Giant Set|Tri-set)\s+([A-Za-z]+)(?:[1-9]\d*)?\s*[—–:-]\s*.+$/i);
  if(match)return match[1]+' '+match[2].toUpperCase();
@@ -3464,7 +3464,7 @@ function priorExercisePerformance(planner,selectedDate,exerciseName,index=null){
    if(record?.done&&(hasPerformanceValue(record.weight)||hasPerformanceValue(record.actualReps)))records.push({index:i,weight:hasPerformanceValue(record.weight)?Number(record.weight):null,reps:hasPerformanceValue(record.actualReps)?Number(record.actualReps):null});
   }
   if(!records.length)continue;
-  return {date,records,record:index===null?null:records.find(r=>r.index===index)||null};
+  return {date,records,record:index===null?null:records.find(r=>r.index===index)||records[records.length-1]};
  }
  return null;
 }
@@ -3482,7 +3482,7 @@ function refreshHistoricalSetValues(ex,index){
  const prior=priorExercisePerformance(state,workoutDate,ex.name,index),panel=document.getElementById('set-log-history');
  panel.hidden=!prior;
  if(!prior)return;
- document.getElementById('set-log-history-label').textContent='Last logged · '+formatWorkoutDate(prior.date)+(prior.record?' · Set '+(index+1)+': '+historicalSetLabel(prior.record):' · No recorded values for this set');
+ document.getElementById('set-log-history-label').textContent='Last logged · '+formatWorkoutDate(prior.date)+(prior.record?' · Set '+(prior.record.index+1)+': '+historicalSetLabel(prior.record):' · No recorded values for this set');
  document.getElementById('set-log-history-use').hidden=!prior.record;
 }
 function priorExerciseSummary(ex){
