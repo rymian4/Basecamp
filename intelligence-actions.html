@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.7.4</title>
+<title>Basecamp Intelligence · Alpha 10.7.5</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -30,7 +30,7 @@
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.7.4 · Workout modifications.</strong> Log or modify workouts, track meals, ask about your day, or manage your planner. Review changes before saving.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.7.5 · Workout prescriptions.</strong> Log or modify workouts, track meals, ask about your day, or manage your planner. Review changes before saving.</span></div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Follow-ups can share only approved, unchanged data plus recent chat. Clear to revoke access in this session.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>I had a chicken sandwich and fries</button><button data-starter disabled>How many steps today?</button><button data-starter disabled>Complete my morning habits</button></div></div></div>
@@ -54,6 +54,16 @@
 </div><button type="button" class="describe-clear-values" id="describe-clear-values">Clear nutrition values</button><label class="describe-check"><input id="describe-save-library" type="checkbox"> Save a copy to my meal library</label><label class="describe-check"><input id="describe-keep-planned" type="checkbox"> Keep other planned meals (add separately)</label></details>
 <p id="describe-feedback" class="feedback" role="status" hidden></p><div class="review-actions"><button type="button" id="describe-cancel">Cancel</button><button class="primary" id="describe-review" type="button" disabled>Review meal</button></div>
 </div>
+<div id="exercise-panel" class="action-review describe-panel" hidden aria-labelledby="exercise-heading">
+<h2 id="exercise-heading">Exercise details</h2>
+<label class="field">Exercise name *<input id="exercise-name" maxlength="120" placeholder="Exercise name"></label>
+<div class="describe-grid"><label class="field">Section *<select id="exercise-section"><option value="">Choose section</option></select></label><label class="field">Date *<input type="date" id="exercise-date"></label></div>
+<div class="describe-grid"><label class="field">Completion *<select id="exercise-mode"><option value="">Choose completion</option><option value="sets">Sets</option><option value="single">Single completion</option></select></label><label id="exercise-sets-label" class="field">Sets *<input type="number" id="exercise-sets" min="1" max="20" step="1" placeholder="—"></label></div>
+<label class="field">Tracking type *<select id="exercise-tracking"><option value="">Choose tracking</option></select></label>
+<div class="describe-grid"><label class="field">Target *<input id="exercise-target" maxlength="80" placeholder="e.g. 10–12 reps"></label><label class="field">Rest<input id="exercise-rest" maxlength="80" placeholder="e.g. 60 sec or none"></label></div>
+<p class="share-copy">Adds an independent exercise to the selected section. A blank rest means no prescribed rest; no sets are logged.</p>
+<div class="review-actions"><button type="button" id="exercise-cancel">Cancel</button><button type="button" class="primary" id="exercise-review" disabled>Review exercise</button></div>
+</div>
 <div id="intent-panel" class="action-review" hidden aria-labelledby="intent-heading">
 <h2 id="intent-heading">Interpret your request</h2><p class="review-question" id="intent-question"></p>
 <p class="share-copy">Allow OpenAI to interpret unfamiliar phrasing in this chat. Only your typed message and local date are sent, not your planner or chat history. Review any proposed change before saving.</p>
@@ -62,7 +72,7 @@
 <div id="action-panel" class="action-review" hidden aria-labelledby="action-heading">
 <h2 id="action-heading">Review action</h2><p class="review-question" id="action-question"></p>
 <div id="action-card" class="action-card" hidden><span id="action-kind" class="action-kind"></span><strong id="action-title" class="action-title"></strong><span id="action-detail" class="action-detail"></span><ul id="action-targets" class="action-targets" aria-label="Habits to complete" hidden></ul><dl id="action-details" class="action-details" aria-label="Action details" hidden></dl></div>
-<div id="describe-tools" class="describe-tools" hidden><div><button id="describe-edit" type="button">Edit details</button><button id="describe-estimate" type="button">Estimate nutrition</button></div><p class="share-copy">Estimating sends only the food description to OpenAI. AI values are approximate, not verified restaurant labels.</p></div><p id="action-feedback" class="feedback" role="status" hidden></p><p class="share-copy">Updates your real, synchronized Basecamp planner only when you confirm.</p>
+<div id="exercise-tools" class="describe-tools" hidden><button id="exercise-edit" type="button">Edit details</button></div><div id="describe-tools" class="describe-tools" hidden><div><button id="describe-edit" type="button">Edit details</button><button id="describe-estimate" type="button">Estimate nutrition</button></div><p class="share-copy">Estimating sends only the food description to OpenAI. AI values are approximate, not verified restaurant labels.</p></div><p id="action-feedback" class="feedback" role="status" hidden></p><p class="share-copy">Updates your real, synchronized Basecamp planner only when you confirm.</p>
 <div class="review-actions"><button id="action-cancel" type="button">Cancel</button><button class="primary" id="action-confirm" type="button" disabled>Confirm change</button></div>
 </div>
 <div class="composer-area"><form class="compose" id="composer"><textarea id="question" placeholder="Ask Intelligence…" aria-label="Message Intelligence" rows="1" maxlength="800" disabled></textarea><button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form><div class="composer-caption"><span id="composer-caption">Review changes before saving</span><span id="chars">0/800</span></div><p id="feedback" class="feedback" role="status" hidden></p></div>
@@ -206,10 +216,37 @@ function mealUndoCommand(q,today,lastMeal){
 
 
 // WORKOUT_ROUTER_START
+const EXERCISE_SECTIONS={Warmup:'Warm-up & mobility',Activation:'Activation / prehab',MobilityWork:'Mobility work',Cardio:'Main cardio',Skill:'Skill / technique',Power:'Power / plyometrics',Lift:'Main workout',Accessories:'Accessory work',Core:'Core',Conditioning:'Conditioning / finisher',Cooldown:'Cool-down',Stretching:'Stretching / flexibility',Recovery:'Recovery'};
+const EXERCISE_TRACKING={completion:'Completion only',reps:'Reps',weight_reps:'Weight & reps',duration:'Duration',weight_duration:'Weight & duration',distance:'Distance',distance_duration:'Distance & duration'};
+function exerciseSection(value){
+ const key=value.trim().toLowerCase().replace(/^(?:my|the)\s+/,'').replace(/\s+section$/,'');
+ return Object.keys(EXERCISE_SECTIONS).find(k=>k.toLowerCase()===key||EXERCISE_SECTIONS[k].toLowerCase()===key)||({'warm up':'Warmup','warmup':'Warmup','mobility':'Warmup','warm-up':'Warmup','main':'Lift','lift':'Lift','main workout':'Lift','accessory':'Accessories','cardio':'Cardio','finisher':'Conditioning','cooldown':'Cooldown'})[key]||null;
+}
 function workoutCommand(q,today){
  let body=q,date=today;
  const suffix=body.match(/\s+(?:on\s+)?(today|yesterday|tomorrow|\d{4}-\d{2}-\d{2})$/i);
  if(suffix){date=mealCommandDate(suffix[1],today);body=body.slice(0,suffix.index).trim();}
+ let addition=body.match(/^add\s+(\d+)\s+sets?\s+of\s+(.+?)\s+for\s+(\d+(?:\s*[–-]\s*\d+)?\s*reps?)(?:\s+(?:to|in)\s+(.+))?$/i);
+ if(addition){
+  const section=addition[4]?exerciseSection(addition[4]):null;
+  if(addition[4]&&!section)return {interpret:true};
+  return {exerciseDraft:{exercise:addition[2],section,completionMode:'sets',sets:Number(addition[1]),target:addition[3],rest:null,trackingType:null,date}};
+ }
+ addition=body.match(/^add\s+(?:an?\s+)?exercise\s+(.+)$/i);
+ if(addition){
+  let exercise=addition[1].trim(),section=null,sets=null,target=null,completionMode=null;
+  const sectionMatch=exercise.match(/^(.+?)\s+(?:to|in)\s+(.+)$/i);
+  if(sectionMatch){section=exerciseSection(sectionMatch[2]);if(!section)return {interpret:true};exercise=sectionMatch[1];}
+  const prescription=exercise.match(/^(.+?)\s+(?:for\s+)?(\d+)\s+sets?(?:\s+of\s+(\d+(?:\s*[–-]\s*\d+)?\s*reps?))?$/i);
+  if(prescription){exercise=prescription[1];sets=Number(prescription[2]);completionMode='sets';target=prescription[3]||null;}
+  return {exerciseDraft:{exercise,section,completionMode,sets,target,rest:null,trackingType:null,date}};
+ }
+ let edit=body.match(/^(?:change|update|edit)\s+(?:my\s+)?exercise\s+(.+?)\s+to\s+(\d+)\s+sets?(?:\s+of\s+(\d+(?:\s*[–-]\s*\d+)?\s*reps?))?$/i);
+ if(edit)return {command:{type:'edit_exercise_prescription',exercise:edit[1],changes:{sets:Number(edit[2]),...(edit[3]?{target:edit[3]}:{})},date,today}};
+ edit=body.match(/^(?:change|update|edit)\s+(?:my\s+)?exercise\s+(.+?)\s+to\s+(\d+(?:\s*[–-]\s*\d+)?\s*reps?)$/i);
+ if(edit)return {command:{type:'edit_exercise_prescription',exercise:edit[1],changes:{target:edit[2]},date,today}};
+ edit=body.match(/^(?:change|update|edit)\s+(?:my\s+)?exercise\s+(.+?)\s+rest\s+to\s+((?:\d+(?:\.\d+)?\s*(?:seconds?|secs?|minutes?|mins?))|none|no rest)$/i);
+ if(edit)return {command:{type:'edit_exercise_prescription',exercise:edit[1],changes:{rest:/^(?:none|no rest)$/i.test(edit[2])?'—':edit[2]},date,today}};
  let session=body.match(/^(?:i\s+)?(?:just\s+)?(finish(?:ed)?|complete(?:d)?|reopen(?:ed)?)\s+(?:my\s+|the\s+)?(?:(today|yesterday|tomorrow)'s\s+)?workout$/i);
  if(session){
   if(session[2]){const next=mealCommandDate(session[2],today);if(suffix&&next!==date)return {error:'Choose one workout date.'};date=next;}
@@ -257,7 +294,7 @@ function workoutCommand(q,today){
   return {command:{type:check?'complete_exercise':'unlog_exercise',exercise,date,today}};
  }
  // Explicit set/exercise language must not be mistaken for a meal or to-do.
- if(/^(?:log|record|unlog|uncheck|complete|check off|mark|swap|replace|skip|restore|unskip|finish|reopen)\b.*\b(?:set\s+\d+|next set|exercise|workout)\b/i.test(body)&&!/\b(?:habit|to-do|task|list|meal)\b/i.test(body))return {interpret:true};
+ if(/^(?:log|record|unlog|uncheck|complete|check off|mark|swap|replace|skip|restore|unskip|finish|reopen|add|edit|update|change)\b.*\b(?:set\s+\d+|next set|exercise|workout)\b/i.test(body)&&!/\b(?:habit|to-do|task|list|meal)\b/i.test(body))return {interpret:true};
  return null;
 }
 // WORKOUT_ROUTER_END
@@ -327,7 +364,7 @@ function actionCommand(question,today=localDay(new Date()),lastMeal=null,lastSet
 
 
 const choices=[...document.querySelectorAll('#scope-choice input')],starters=[...document.querySelectorAll('[data-starter]')];
-let user=null,authReady=false,pending=false,generation=0,verified=false,approved=null,proposal=null,previewed=null,actionProposal=null,mealDraft=null,intentProposal=null,intentAllowed=false,lastMealReceipt=null,lastSetReceipt=null,history=[],lastScopes=[],lastDate='',failedNodes=[];
+let user=null,authReady=false,pending=false,generation=0,verified=false,approved=null,proposal=null,previewed=null,actionProposal=null,mealDraft=null,exerciseDraft=null,intentProposal=null,intentAllowed=false,lastMealReceipt=null,lastSetReceipt=null,history=[],lastScopes=[],lastDate='',failedNodes=[];
 const MACRO_FIELDS=['calories','protein','carbs','fat'];
 for(const type of MEAL_COMMAND_TYPES){const option=document.createElement('option');option.value=type;option.textContent=type;$('describe-type').append(option);}
 const today=localDay(new Date()),min=new Date(today+'T12:00:00');min.setDate(min.getDate()-7);
@@ -335,7 +372,7 @@ $('review-date').min=localDay(min);$('review-date').max=today;$('review-date').v
 function status(text,kind=''){$('status').dataset.kind=kind;$('status-label').textContent=text;}
 function feedback(text=''){ $('feedback').textContent=text;$('feedback').hidden=!text;}
 function reviewFeedback(text=''){ $('review-feedback').textContent=text;$('review-feedback').hidden=!text;}
-function ready(){return !!user&&!pending&&!proposal&&!actionProposal&&!mealDraft&&!intentProposal;}
+function ready(){return !!user&&!pending&&!proposal&&!actionProposal&&!mealDraft&&!intentProposal&&!exerciseDraft;}
 function selected(){return SCOPES_ORDER.filter(s=>choices.find(c=>c.value===s)?.checked);}
 function sameSelection(a,b){return a&&b&&a.date===b.date&&a.scopes.join('|')===b.scopes.join('|');}
 function controls(){
@@ -345,9 +382,11 @@ function controls(){
  $('chars').textContent=$('question').value.length+'/800';starters.forEach(b=>b.disabled=!ready());
  $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
  if(approved){$('approved-label').textContent=approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
- $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal;
+ $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal||!!exerciseDraft;
+ $('exercise-panel').hidden=!exerciseDraft;$('exercise-cancel').disabled=pending;$('exercise-review').disabled=pending||!exerciseDraft||!exerciseReady();$('exercise-sets-label').hidden=$('exercise-mode').value==='single';$('exercise-sets').disabled=$('exercise-mode').value==='single';
  $('intent-panel').hidden=!intentProposal;$('intent-cancel').disabled=pending;$('intent-allow').disabled=pending;
  $('describe-panel').hidden=!mealDraft;$('describe-cancel').disabled=pending;$('describe-review').disabled=pending||!mealDraft||!descriptionReady();
+ $('exercise-tools').hidden=!(actionProposal?.command.type==='add_exercise'&&actionProposal.reviewId);$('exercise-edit').disabled=pending||!!actionProposal?.uncertain;
  $('describe-tools').hidden=!(actionProposal?.command.type==='log_described_meal'&&actionProposal.reviewId);$('describe-edit').disabled=pending||!!actionProposal?.uncertain;$('describe-estimate').disabled=pending||!!actionProposal?.uncertain||!!actionProposal?.command.nutrition&&actionProposal.command.nutrition.source==='estimated';
  $('action-panel').hidden=!actionProposal;$('action-card').hidden=!actionProposal?.reviewId;$('action-cancel').disabled=pending;$('action-cancel').textContent=actionProposal?.uncertain?'Close':'Cancel';$('action-confirm').disabled=pending||!actionProposal?.reviewId;$('action-confirm').textContent=actionProposal?.summary?.items?'Confirm '+actionProposal.summary.items.length+' habit'+(actionProposal.summary.items.length===1?'':'s'):'Confirm change';
  choices.forEach(c=>c.disabled=pending);$('review-date').disabled=pending;
@@ -392,7 +431,7 @@ function renderReply(target,text){
 function add(text,kind){const el=document.createElement('div');el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
 function initialStatus(){status(!user?'Sign in to test':approved?(verified?'Live AI · Context approved':'Context approved'):'Signed in · Ask a question',approved&&verified?'live':user?'ready':'');}
 function resetAll(){
- approved=null;proposal=null;previewed=null;actionProposal=null;mealDraft=null;intentProposal=null;intentAllowed=false;lastMealReceipt=null;lastSetReceipt=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
+ approved=null;proposal=null;previewed=null;actionProposal=null;mealDraft=null;exerciseDraft=null;clearExerciseFields();intentProposal=null;intentAllowed=false;lastMealReceipt=null;lastSetReceipt=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
  $('question').value='';$('context-list').replaceChildren();$('context-list').hidden=true;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
  [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;feedback();reviewFeedback();actionFeedback();$('action-title').textContent='';$('action-detail').textContent='';$('action-kind').textContent='';$('action-question').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;clearMealDraftFields();controls();
 }
@@ -417,7 +456,7 @@ async function loadReview(){
 }
 function invalidateReview(){previewed=null;$('context-list').replaceChildren();$('context-list').hidden=true;reviewFeedback('Review the updated selection before sending.');controls();}
 async function beginReview(question,plan){
- if(!user||pending||actionProposal||mealDraft||intentProposal)return;
+ if(!user||pending||actionProposal||mealDraft||intentProposal||exerciseDraft)return;
  proposal={question};previewed=null;$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');$('review-question').textContent='Question: '+question;
  choices.forEach(c=>c.checked=plan.scopes.includes(c.value));$('review-date').value=plan.date;
  $('context-list').replaceChildren();$('context-list').hidden=true;controls();
@@ -446,15 +485,41 @@ async function sendApproved(question,scopes,date){
  if(stale&&generation===ticket)await beginReview(question,{scopes,date,unsupported:false});
 }
 function actionFeedback(message=''){$('action-feedback').textContent=message;$('action-feedback').hidden=!message;}
-const ACTION_NAMES={add_task:'Add to-do',complete_task:'Complete to-do',add_grocery:'Add grocery item',complete_habit:'Complete habit',miss_habit:'Mark habit not done',complete_habit_category:'Complete habits',add_custom_item:'Add item',complete_custom_item:'Complete item',log_meal:'Log meal',unlog_meal:'Mark planned',remove_planned_meal:'Remove planned meal',swap_planned_meal:'Swap planned meal',schedule_library_meal:'Plan saved meal',log_described_meal:'Log described meal',log_workout_set:'Log set',unlog_workout_set:'Unlog set',complete_exercise:'Complete exercise',unlog_exercise:'Unlog exercise',skip_exercise:'Skip exercise',restore_exercise:'Restore exercise',swap_exercise:'Swap exercise',finish_workout:'Finish workout',reopen_workout:'Reopen workout'};
-const WORKOUT_ACTIONS=new Set(['log_workout_set','unlog_workout_set','complete_exercise','unlog_exercise','skip_exercise','restore_exercise','swap_exercise','finish_workout','reopen_workout']);
+const ACTION_NAMES={add_task:'Add to-do',complete_task:'Complete to-do',add_grocery:'Add grocery item',complete_habit:'Complete habit',miss_habit:'Mark habit not done',complete_habit_category:'Complete habits',add_custom_item:'Add item',complete_custom_item:'Complete item',log_meal:'Log meal',unlog_meal:'Mark planned',remove_planned_meal:'Remove planned meal',swap_planned_meal:'Swap planned meal',schedule_library_meal:'Plan saved meal',log_described_meal:'Log described meal',log_workout_set:'Log set',unlog_workout_set:'Unlog set',complete_exercise:'Complete exercise',unlog_exercise:'Unlog exercise',skip_exercise:'Skip exercise',restore_exercise:'Restore exercise',swap_exercise:'Swap exercise',finish_workout:'Finish workout',reopen_workout:'Reopen workout',add_exercise:'Add exercise',edit_exercise_prescription:'Edit prescription'};
+const WORKOUT_ACTIONS=new Set(['log_workout_set','unlog_workout_set','complete_exercise','unlog_exercise','skip_exercise','restore_exercise','swap_exercise','finish_workout','reopen_workout','add_exercise','edit_exercise_prescription']);
 const MEAL_ACTIONS=new Set(['log_meal','unlog_meal','remove_planned_meal','swap_planned_meal','schedule_library_meal','log_described_meal']);
 const ACTION_MESSAGES=new Set(['An item with that name is already on your grocery list. Edit it in Basecamp instead.','A to-do with that name and due date already exists.','More than one open to-do matches. Complete it in Basecamp instead.','No unique open, due one-time to-do matched that name.','This action review is no longer current. Ask again.','This action review expired. Ask again.','The target changed after review. Ask again before confirming.','No synchronized Basecamp planner was found for this account.','The grocery list is unavailable or too large. No change was made.','The saved planner format is not supported. No change was made.','Choose a current or upcoming task date.','Use a short item name without links, credentials or contact details.','The habit check-in is unavailable. Edit it in Basecamp instead.','No pending habits are due in that category today.','Too many habits match. Complete a smaller set individually.','More than one due habit matched. Choose its exact unique name in Basecamp.','No unique habit with that name is due today.','That habit is already complete today.','That habit is already marked not done today.','No unique active custom list matches that name.','Only custom checklist and shopping lists support these item actions.','An item with that name already exists in the selected list.','More than one open item matches in that list. Complete it in Basecamp instead.','No unique open item matches in that list.','Use a short meal or saved-meal name without links, credentials or contact details.','Choose a valid meal date.','Choose a meal date within seven days of today.','Future meals cannot be logged as eaten.','Plan a saved meal for today or a future date.','Choose a specific meal type, such as Breakfast, Lunch or Afternoon snack.','This meal has an unsupported status. Edit it in Basecamp instead.','The saved meal recipe is unsupported. Use the Basecamp meal editor.','The saved meal details are unsupported. Use the Basecamp meal editor.','The saved meal nutrition is unsupported. Use the Basecamp meal editor.','The recorded meal nutrition is unsupported. Use the Basecamp meal editor.','The saved meal nutrition source is unsupported. Use the Basecamp meal editor.','More than one saved meal has that name. Choose a unique meal in Basecamp.','No saved meal matches that exact name. Choose one from your meal library.','A meal of that type already exists on this date. Swap the planned meal or use the Basecamp editor.','Multiple meals match that type or name. Specify the exact meal name.','No dated meal matches that type or exact name. Check your meal plan.','That meal is already logged as eaten.','That meal is already marked planned.','This meal is already logged as eaten. Logged meals cannot be removed or swapped here.','That saved meal is already planned in this slot.','Choose how to record this meal.','Enter valid nutrition values or leave them blank.','That meal is already logged as eaten for this meal type and date.','Multiple matching planned meals exist. Choose one in the meal editor.','This meal was already saved.']);
 for(const message of ['No saved workout is available for that date. Open Train to select or import a workout.','This workout is finished. Reopen it in Train before changing sets.','No unique exercise matched that exact name in the saved workout.','This exercise is marked skipped. Restore it in Train before logging sets.','The saved workout format is not supported. No change was made.','Choose a set number that exists in this exercise.','That set is already checked. Unlog it before recording it again.','Every set in this exercise is already checked.','There are no checked sets to unlog in this exercise.','That set is not checked.','Those actuals do not match the exercise’s tracking type. Check the exercise in Train.','Choose today or one of the last seven days for workout logging.','Enter valid nonnegative workout actuals.','Use only supported workout actuals.','Specify a weight unit: lb, kg, oz or g.','Specify a distance unit: mi, km, m, yd or ft.'])ACTION_MESSAGES.add(message);
 for(const message of ['Choose a workout date within seven days of today.','This exercise has recorded sets or actuals. Keep it and add a new exercise in Train.','That exercise is already in this workout. Choose a different replacement.','Choose a different replacement exercise.','That exercise is already skipped.','That exercise is not skipped.','This workout is already finished.','This workout is not finished.','Review this exercise in Train to change its configuration before swapping.'])ACTION_MESSAGES.add(message);
+for(const message of ['Choose valid exercise settings: section, tracking, completion, 1–20 sets, target and rest.','That change would hide a logged set or recorded actuals. Keep the set count or edit it in Train.','This exercise has recorded sets or actuals. Keep its existing tracking type.','This exercise has individual set targets. Edit those targets in Train before changing the overall target.','Those prescription settings are already saved.','That exercise is already in the workout. Edit the existing exercise or choose another name.','This exercise has unsupported prescription settings. Review it in Train.'])ACTION_MESSAGES.add(message);
 function actionError(error){const message=String(error?.message||'');return ACTION_MESSAGES.has(message)?message:errorMessage(error);}
 function clearActionPanel(){actionProposal=null;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;actionFeedback();controls();}
 function describeFeedback(message=''){$('describe-feedback').textContent=message;$('describe-feedback').hidden=!message;}
+const EXERCISE_FIELDS=['name','section','date','mode','sets','target','rest','tracking'];
+for(const [key,label] of Object.entries(EXERCISE_SECTIONS)){const option=document.createElement('option');option.value=key;option.textContent=label;$('exercise-section').append(option);}
+for(const [key,label] of Object.entries(EXERCISE_TRACKING)){const option=document.createElement('option');option.value=key;option.textContent=label;$('exercise-tracking').append(option);}
+function clearExerciseFields(){for(const id of EXERCISE_FIELDS)$('exercise-'+id).value='';}
+function exerciseReady(){
+ const val=k=>$('exercise-'+k).value.trim(),date=val('date'),name=val('name'),mode=val('mode'),count=mode==='single'?1:Number(val('sets')),tracking=val('tracking'),target=val('target');
+ return !!exerciseDraft&&!!name&&name.length<=120&&!checkSensitive(name)&&Object.hasOwn(EXERCISE_SECTIONS,val('section'))&&Object.hasOwn(EXERCISE_TRACKING,tracking)&&['sets','single'].includes(mode)&&Number.isInteger(count)&&count>=1&&count<=20&&!!date&&$('exercise-date').validity.valid&&(!!target||tracking==='completion')&&target.length<=80&&val('rest').length<=80&&!checkSensitive(target)&&!checkSensitive(val('rest'));
+}
+function openExerciseDraft(question,draft){
+ if(!ready())return;clearExerciseFields();exerciseDraft={question};
+ const today=localDay(new Date()),earliest=new Date(today+'T12:00:00'),latestDate=new Date(today+'T12:00:00');earliest.setDate(earliest.getDate()-7);latestDate.setDate(latestDate.getDate()+7);
+ $('exercise-date').min=localDay(earliest);$('exercise-date').max=localDay(latestDate);
+ for(const [key,value] of Object.entries({name:draft.exercise,section:draft.section,date:draft.date,mode:draft.completionMode,sets:draft.sets,target:draft.target,rest:draft.rest,tracking:draft.trackingType}))$('exercise-'+key).value=value==null?'':String(value);
+ if($('exercise-mode').value==='single')$('exercise-sets').value='1';
+ $('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');status('Choose exercise details','ready');controls();
+}
+for(const id of EXERCISE_FIELDS){const field=$('exercise-'+id);field.addEventListener('input',controls);field.addEventListener('change',()=>{if(id==='mode'&&field.value==='single')$('exercise-sets').value='1';if(id==='tracking'&&field.value==='completion'&&!$('exercise-target').value.trim())$('exercise-target').value='Complete';controls();});}
+$('exercise-cancel').addEventListener('click',()=>{if(pending||!exerciseDraft)return;$('question').value=exerciseDraft.question;exerciseDraft=null;clearExerciseFields();initialStatus();controls();});
+$('exercise-edit').addEventListener('click',()=>{if(pending||actionProposal?.uncertain||actionProposal?.command.type!=='add_exercise')return;const {question,command}=actionProposal;clearActionPanel();openExerciseDraft(question,command);});
+$('exercise-review').addEventListener('click',async()=>{
+ if(pending||!exerciseReady())return;
+ const val=k=>$('exercise-'+k).value.trim(),question=exerciseDraft.question,mode=val('mode'),tracking=val('tracking');
+ const command={type:'add_exercise',exercise:val('name'),section:val('section'),completionMode:mode,sets:mode==='single'?1:Number(val('sets')),target:val('target')||(tracking==='completion'?'Complete':''),rest:val('rest')||'—',trackingType:tracking,date:val('date'),today:localDay(new Date())};
+ exerciseDraft=null;clearExerciseFields();await beginAction(question,command);
+});
 function clearMealDraftFields(){
  $('describe-name').value='';$('describe-type').value='';$('describe-date').value='';$('describe-save-library').checked=false;$('describe-keep-planned').checked=false;
  for(const key of MACRO_FIELDS)$('describe-'+key).value='';
@@ -471,7 +536,7 @@ function updateDescribeSource(){
  $('describe-source').textContent=mealDraft?.nutritionSource==='estimated'?'AI-estimated values, not verified nutrition. Editing keeps the estimate label. Clear values to enter your own.':'Leave values blank to use an exact saved library match if available. Otherwise nutrition stays unknown. Enter your own values here if you know them.';
 }
 function openMealDraft(question,command,showOptions=false){
- if(!user||pending||proposal||mealDraft||intentProposal)return;
+ if(!user||pending||proposal||mealDraft||intentProposal||exerciseDraft)return;
  clearMealDraftFields();mealDraft={question,command,nutritionSource:command.nutrition?.source||'user-provided',estimateName:command.nutrition?.source==='estimated'?command.name:''};
  clearActionPanel();$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');
  $('describe-name').value=command.name;$('describe-type').value=command.mealType||'';$('describe-date').value=command.date;
@@ -513,7 +578,7 @@ $('describe-estimate').addEventListener('click',async()=>{
 });
 async function beginAction(question,command){
  if(!ready())return;
- const ticket=generation;actionProposal={question,command,reviewId:null,summary:null,uncertain:false};pending=true;
+ const ticket=generation;let restoreDraft=false;actionProposal={question,command,reviewId:null,summary:null,uncertain:false};pending=true;
  $('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');$('action-question').textContent=question;controls();
  status('Preparing action · No change yet','ready');actionFeedback('Checking your planner…');
  try{
@@ -533,8 +598,9 @@ async function beginAction(question,command){
   if(batch){for(const item of summary.items){const li=document.createElement('li'),name=document.createElement('span'),time=document.createElement('span');name.textContent=item.title;time.textContent=item.detail;li.append(name,time);$('action-targets').append(li);}}
   actionProposal.reviewId=data.reviewId;actionProposal.summary=summary;
   $('action-kind').textContent=ACTION_NAMES[command.type]+' · '+summary.list;$('action-title').textContent=summary.title;$('action-detail').textContent=summary.detail;actionFeedback();status('Action ready · Review before saving','ready');
- }catch(e){if(generation===ticket){clearActionPanel();$('question').value=question;feedback(actionError(e));status('Action not prepared','error');}}
+ }catch(e){if(generation===ticket){clearActionPanel();$('question').value=question;feedback(actionError(e));status('Action not prepared','error');restoreDraft=command.type==='add_exercise';}}
  finally{if(generation===ticket){pending=false;controls();}}
+ if(generation===ticket&&restoreDraft){openExerciseDraft(question,command);status('Exercise not prepared · Review details','error');}
 }
 $('action-cancel').addEventListener('click',()=>{if(pending||!actionProposal)return;const original=actionProposal;clearActionPanel();$('question').value=original.question;initialStatus();if(original.uncertain)feedback('Confirmation was interrupted. Check Basecamp for the result before trying a new action.');controls();});
 $('action-confirm').addEventListener('click',async()=>{
@@ -563,6 +629,8 @@ $('action-confirm').addEventListener('click',async()=>{
   else if(type==='swap_exercise')receipt='Swapped '+original.command.exercise+' for '+title+' · '+original.command.date+'.';
   else if(type==='finish_workout')receipt='Workout finished: '+title+' · '+original.command.date+'.';
   else if(type==='reopen_workout')receipt='Workout reopened: '+title+' · '+original.command.date+'.';
+  else if(type==='add_exercise')receipt='Added exercise: '+title+' · '+original.command.date+'.';
+  else if(type==='edit_exercise_prescription')receipt='Updated prescription: '+title+' · '+original.command.date+'.';
   else if(WORKOUT_ACTIONS.has(type))receipt=(['log_workout_set','complete_exercise'].includes(type)?'Checked: ':'Unchecked: ')+title+' · '+original.summary.detail+'.';
   else receipt=type==='complete_task'?'Completed: '+title+'.':type==='add_task'?'Added to To-Dos: '+title+' · '+original.command.date+'.':type==='add_grocery'?'Added to Groceries: '+title+'.':type==='complete_habit'?'Habit completed: '+title+'.':type==='miss_habit'?'Habit marked not done: '+title+'.':type==='complete_habit_category'?'Completed '+original.summary.items.length+' '+title+'.':type==='add_custom_item'?'Added to '+original.summary.list+': '+title+'.':'Completed in '+original.summary.list+': '+title+'.';
   add(receipt,'assistant');
@@ -578,7 +646,7 @@ $('action-confirm').addEventListener('click',async()=>{
  }finally{if(generation===ticket){pending=false;controls();}}
 });
 const INTENT_CLARIFICATIONS={meal_name:'What food did you eat?',target:'Which item or meal should I change? Include its name.',replacement:'Which saved meal should replace it?',list_name:'Which list should I use?',habit_or_todo:'Is that a habit or a to-do? Please include its exact name.',date:'Which date should I use?',multiple_actions:'One independent change at a time. Ask for the first one.',other:'Tell me what you want to change and which item.'};
-const INTENT_UNSUPPORTED={fitness:'Workout check-ins, exercise swaps, skip/restore, and finish/reopen are supported. For other workout changes, use Train.',nutrition:'That nutrition change is not available in Intelligence yet. You can log, unlog, remove a planned meal, or swap a saved meal.',lists:'That list change is not available yet. I can add items or complete supported checklist items.',habits:'That habit change is not available yet. I can mark a habit done or not done today.',other:'That change is not available in Intelligence yet. No changes were made.'};
+const INTENT_UNSUPPORTED={fitness:'Workout check-ins, exercise additions and prescription edits, swaps, skip/restore, and finish/reopen are supported. For other workout changes, use Train.',nutrition:'That nutrition change is not available in Intelligence yet. You can log, unlog, remove a planned meal, or swap a saved meal.',lists:'That list change is not available yet. I can add items or complete supported checklist items.',habits:'That habit change is not available yet. I can mark a habit done or not done today.',other:'That change is not available in Intelligence yet. No changes were made.'};
 async function askContext(question){
  const current=localDay(new Date()),plan=planContext(question,{today:current,lastScopes,lastDate:lastDate||current});
  if(!plan.unsupported&&plan.scopes.length&&approved&&plan.date===approved.date&&plan.scopes.every(s=>approved.scopes.includes(s)))await sendApproved(question,plan.scopes,plan.date);
@@ -597,6 +665,7 @@ async function interpretNow(){
  }catch(e){if(ticket===generation){feedback(errorMessage(e)+' No change was made.');status('Request not interpreted','error');}}
  finally{if(ticket===generation){pending=false;intentProposal=null;controls();}}
  if(ticket!==generation||!result)return;
+ if(result.kind==='exercise_draft'&&result.draft)return openExerciseDraft(question,result.draft);
  if(result.kind==='action'&&result.command&&Object.hasOwn(ACTION_NAMES,result.command.type)&&result.command.type!=='log_described_meal')return beginAction(question,result.command);
  if(result.kind==='described_meal'&&result.command?.type==='log_described_meal'){
   if(result.command.mealType)return beginAction(question,result.command);
@@ -622,7 +691,7 @@ $('intent-cancel').addEventListener('click',()=>{if(!intentProposal||pending)ret
 async function ask(value){
  if(!ready())return;const question=value.trim();if(!question)return;if(question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
  feedback();
- const action=actionCommand(question,localDay(new Date()),lastMealReceipt,lastSetReceipt);if(action){if(action.error){feedback(action.error);return;}if(action.interpret)return startInterpret(question);if(action.described){openMealDraft(question,action.described);return;}await beginAction(question,action.command);return;}
+ const action=actionCommand(question,localDay(new Date()),lastMealReceipt,lastSetReceipt);if(action){if(action.error){feedback(action.error);return;}if(action.interpret)return startInterpret(question);if(action.exerciseDraft)return openExerciseDraft(question,action.exerciseDraft);if(action.described){openMealDraft(question,action.described);return;}await beginAction(question,action.command);return;}
  await askContext(question);
 }
 $('approve').addEventListener('click',async()=>{
@@ -635,7 +704,7 @@ $('approve').addEventListener('click',async()=>{
 $('cancel-review').addEventListener('click',()=>{if(pending||!proposal)return;$('question').value=proposal.question;proposal=null;previewed=null;$('context-list').replaceChildren();reviewFeedback();initialStatus();controls();});
 $('refresh-review').addEventListener('click',loadReview);
 choices.forEach(c=>c.addEventListener('change',invalidateReview));$('review-date').addEventListener('change',invalidateReview);
-$('view-context').addEventListener('click',()=>{if(!approved||pending||proposal||actionProposal||mealDraft||intentProposal)return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));});
+$('view-context').addEventListener('click',()=>{if(!approved||pending||proposal||actionProposal||mealDraft||intentProposal||exerciseDraft)return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));});
 $('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
 $('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
 $('clear').addEventListener('click',()=>{if(!pending){resetAll();initialStatus();}});
