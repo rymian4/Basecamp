@@ -321,3 +321,18 @@ test('conversation handoff callable rejects unconsented or non-action messages a
  assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global']);
  assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
 });
+
+test('receipt chat and draft revision validate before touching anything and only reserve shared quota',async()=>{
+ const h=makeHarness(),cases=[
+  [h.exports.basecampIntelligenceContinueChat,{consent:'receipt-chat-v1',receipt:'Planned workout: Push',messages:[{role:'user',text:'Why this plan?'}]}],
+  [h.exports.basecampIntelligenceRefinePlan,{consent:'refine-plan-v1',message:'Use dumbbells instead',originalRequest:'Plan a push workout',draft:{type:'plan_workout',today:h.day,date:h.day,mode:'create',title:'Push',exercises:[{name:'Bench press',block:'Lift',sets:3,reps:'10 reps',rest:'60 sec',trackingType:'weight_reps',completionMode:'sets',superset:''}]}}]
+ ];
+ for(const [call,payload] of cases){
+  await assert.rejects(call({auth:null,data:payload}),{code:'unauthenticated'});
+  await assert.rejects(call({auth,data:{...payload,planner:{}}}),{code:'failed-precondition'});
+ }
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ for(const [call,payload] of cases)await assert.rejects(call({auth,data:payload}),{code:'unavailable'});
+ assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global','basecampIntelligenceAlphaUsage/global']);
+ assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
+});

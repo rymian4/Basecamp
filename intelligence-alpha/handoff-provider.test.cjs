@@ -56,3 +56,13 @@ test('resolver makes one provider request and returns only a validated proposed 
  }});
  assert.equal(count,1);assert.equal(result.mode,'conversation-handoff');assert.equal(result.result.command.type,'swap_exercise');
 });
+
+test('consented receipt continuation grounds a new proposed change without treating receipt as live data or consent',()=>{
+ const input={...data,lane:'continuation',receipt:'Planned workout: Bench press · '+today,messages:[{role:'user',text:'What would you swap that for?'},{role:'assistant',text:'Dumbbell bench press would be an option.'},{role:'user',text:"Let's make that change"}]};
+ const p=authorizeHandoff(auth,input,email,now);
+ assert.equal(JSON.parse(buildHandoffRequest(p).input).priorConfirmedChange,input.receipt);
+ assert.equal(parseHandoff(JSON.stringify(swap),p,now).kind,'action');
+ assert.throws(()=>authorizeHandoff(auth,{...input,lane:'general'},email,now));
+ assert.throws(()=>authorizeHandoff(auth,{...input,receipt:'private@example.invalid'},email,now));
+ assert.throws(()=>authorizeHandoff(auth,{...input,messages:[...input.messages.slice(0,2),{role:'user',text:'Sounds good'}]},email,now));
+});

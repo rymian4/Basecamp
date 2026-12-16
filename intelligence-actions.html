@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.9.2</title>
+<title>Basecamp Intelligence · Alpha 10.9.3</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -30,11 +30,12 @@
 #grocery-review .grocery-check{display:flex;align-items:flex-start;gap:9px;text-align:left;color:var(--ink);font-size:13px;padding:5px 0}#grocery-review .grocery-check input{margin-top:4px;flex:0 0 auto;accent-color:var(--accent)}#grocery-review .grocery-check span{display:grid;gap:2px}#grocery-review .grocery-category{margin:7px 0 2px;color:var(--muted);font-size:11px;font-weight:600}#grocery-review .grocery-keep{font-size:12px;padding:5px 0;color:var(--muted)}#grocery-review .grocery-check small{color:var(--muted);font-size:12px}
 #mealplan-review>details{border-top:1px solid var(--border);padding:8px 0}#mealplan-review>details>summary{font-size:13px;font-weight:650;cursor:pointer;color:var(--ink)}
 .composer-caption{gap:7px;align-items:center}.composer-caption #composer-caption{flex:1;min-width:0}.data-link{padding:2px 4px;font-size:11px;background:transparent;border:0;color:var(--accent);white-space:nowrap;text-decoration:underline;text-underline-offset:2px}.data-link:disabled{opacity:.5;text-decoration:none}.turn.assistant{overflow-wrap:anywhere}.turn.assistant pre{white-space:pre-wrap;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px;margin:6px 0;overflow:auto}.turn.assistant p{line-height:1.5}
+#continue-receipt,#continue-history{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}#continue-receipt{padding:9px 10px;border:1px solid var(--border);border-radius:9px}#continue-history{max-height:20dvh;overflow:auto;margin:6px 0}#continue-prior{width:auto;min-height:0;vertical-align:middle;margin-right:6px}#continue-details,#refine-tools{font-size:13px;margin:8px 0}#continue-details summary,#refine-tools summary{cursor:pointer;font-weight:600;color:var(--ink)}#refine-message{width:100%;min-height:60px;resize:vertical;font:inherit;font-size:14px;padding:9px 10px;color:var(--ink);border:1px solid var(--border);border-radius:9px;background:var(--card)}
 </style></head><body><main class="outer">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.2 · Conversational actions.</strong> Talk through ideas, then ask Intelligence to make a change. Nothing changes before you review and confirm.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.3 · Conversational continuity.</strong> Discuss confirmed changes and refine drafts before saving. Nothing changes before you review and confirm.</span></div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Only related follow-ups can share approved, unchanged records and their related chat. General conversations never include these records. Clear to revoke access.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>What makes a good recovery day?</button><button data-starter disabled>Should I use dumbbells or a barbell?</button></div></div></div>
@@ -42,6 +43,14 @@
 <h2 id="chat-consent-heading">Chat with Intelligence</h2><p class="review-question" id="chat-consent-question"></p>
 <p class="share-copy">Send your message and recent general chat to OpenAI, including when you ask to apply a discussed change. No Basecamp records are included. Conversations aren't saved by Basecamp; OpenAI may retain request data. Avoid entering private details.</p>
 <div class="review-actions"><button id="chat-cancel" type="button">Cancel</button><button id="chat-enable" class="primary" type="button">Enable chat &amp; send</button></div>
+</div>
+<div id="continue-consent" class="review-flow" hidden aria-labelledby="continue-heading">
+<h2 id="continue-heading">Continue from your change</h2><p class="review-question" id="continue-question"></p>
+<p class="share-copy">Share this previous confirmation and related follow-ups with OpenAI, including requests to apply a discussed change. It is not a fresh read of your planner. Conversations are not saved by Basecamp; OpenAI may retain request data.</p>
+<div class="context-list" id="continue-receipt"></div>
+<label class="field"><span><input id="continue-prior" type="checkbox"> Include recent discussion</span></label>
+<details id="continue-details"><summary>View recent discussion</summary><p id="continue-history"></p></details>
+<div class="review-actions"><button id="continue-cancel" type="button">Cancel</button><button id="continue-enable" class="primary" type="button">Continue &amp; send</button></div>
 </div>
 <div id="review-flow" class="review-flow" hidden>
 <h2>Review relevant data</h2><p class="review-question" id="review-question"></p>
@@ -115,6 +124,11 @@
 <div id="grocery-tools" class="describe-tools" hidden><button type="button" id="grocery-rereview">Review selected items</button></div>
 <div id="mealplan-review" class="mealplan-list" aria-label="Proposed meals" hidden></div><div id="mealplan-tools" class="describe-tools" hidden><button type="button" id="mealplan-edit">Change date or save mode</button></div>
 <div id="plan-tools" class="describe-tools" hidden><button type="button" id="plan-edit">Edit date or save mode</button></div><div id="exercise-tools" class="describe-tools" hidden><button id="exercise-edit" type="button">Edit details</button></div><div id="describe-tools" class="describe-tools" hidden><div><button id="describe-edit" type="button">Edit details</button><button id="describe-estimate" type="button">Estimate nutrition</button></div><p class="share-copy">Estimating sends only the food description to OpenAI. AI values are approximate, not verified restaurant labels.</p></div><p id="action-feedback" class="feedback" role="status" hidden></p><p class="share-copy">Updates your real, synchronized Basecamp planner only when you confirm.</p>
+<details id="refine-tools" hidden><summary>Refine this draft</summary>
+<p class="share-copy">Send the unsaved draft, original request and your revision to OpenAI. Only selected saved meal names are included, not their stored recipes or notes. Review the entire revised plan before saving.</p>
+<label class="field">What would you change?<textarea id="refine-message" rows="2" maxlength="800" placeholder="e.g. Swap dinner for a quick pasta dish"></textarea></label>
+<div class="describe-tools"><button id="refine-submit" type="button">Revise draft</button></div>
+</details>
 <div class="review-actions"><button id="action-cancel" type="button">Cancel</button><button class="primary" id="action-confirm" type="button" disabled>Confirm change</button></div>
 </div>
 <div class="composer-area"><form class="compose" id="composer"><textarea id="question" placeholder="Ask Intelligence…" aria-label="Message Intelligence" rows="1" maxlength="800" disabled></textarea><button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form><div class="composer-caption"><span id="composer-caption">Review changes before saving</span><button type="button" id="use-my-data" class="data-link">Use my data</button><span id="chars">0/800</span></div><p id="feedback" class="feedback" role="status" hidden></p></div>
@@ -127,6 +141,7 @@ const app=initializeApp(config,'basecamp-intelligence-alpha');
 const auth=getAuth(app);
 const functions=getFunctions(app,'us-central1'),previewCall=httpsCallable(functions,'basecampIntelligenceContextGroup',{timeout:35000}),contextCall=httpsCallable(functions,'basecampIntelligenceContextual',{timeout:65000}),chatCall=httpsCallable(functions,'basecampIntelligenceChat',{timeout:65000}),handoffCall=httpsCallable(functions,'basecampIntelligenceHandoff',{timeout:50000});
 const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlanContext',{timeout:35000}),mealPlanCall=httpsCallable(functions,'basecampIntelligenceMealPlan',{timeout:125000}),mealContextCall=httpsCallable(functions,'basecampIntelligenceMealPlanContext',{timeout:35000});
+const continueCall=httpsCallable(functions,'basecampIntelligenceContinueChat',{timeout:65000}),refineCall=httpsCallable(functions,'basecampIntelligenceRefinePlan',{timeout:125000});
 const $=id=>document.getElementById(id);
 // ROUTER_START
 const SCOPES_ORDER=['fitness','nutrition','activity','life','goals'];
@@ -545,6 +560,8 @@ function actionCommand(question,today=localDay(new Date()),lastMeal=null,lastSet
 
 
 const choices=[...document.querySelectorAll('#scope-choice input')],starters=[...document.querySelectorAll('[data-starter]')];
+let lastChange=null,continuationProposal=null,continuationAllowed=false,continuationHistory=[];
+const REFINABLE=new Set(['plan_workout','plan_meals','replace_planned_meals','plan_weekly_meals']);
 let user=null,authReady=false,pending=false,generation=0,verified=false,approved=null,proposal=null,previewed=null,actionProposal=null,mealDraft=null,exerciseDraft=null,planRequest=null,mealPlanRequest=null,intentProposal=null,intentAllowed=false,chatAllowed=false,chatProposal=null,generalHistory=[],activeLane='general',lastMealReceipt=null,lastSetReceipt=null,history=[],lastScopes=[],lastDate='',failedNodes=[];
 const MACRO_FIELDS=['calories','protein','carbs','fat'];
 for(const type of MEAL_COMMAND_TYPES){const option=document.createElement('option');option.value=type;option.textContent=type;$('describe-type').append(option);}
@@ -553,7 +570,7 @@ $('review-date').min=localDay(min);$('review-date').max=today;$('review-date').v
 function status(text,kind=''){$('status').dataset.kind=kind;$('status-label').textContent=text;}
 function feedback(text=''){ $('feedback').textContent=text;$('feedback').hidden=!text;}
 function reviewFeedback(text=''){ $('review-feedback').textContent=text;$('review-feedback').hidden=!text;}
-function ready(){return !!user&&!pending&&!proposal&&!actionProposal&&!mealDraft&&!intentProposal&&!chatProposal&&!exerciseDraft&&!planRequest&&!mealPlanRequest;}
+function ready(){return !!user&&!pending&&!proposal&&!actionProposal&&!mealDraft&&!intentProposal&&!chatProposal&&!continuationProposal&&!exerciseDraft&&!planRequest&&!mealPlanRequest;}
 function selected(){return SCOPES_ORDER.filter(s=>choices.find(c=>c.value===s)?.checked);}
 function sameSelection(a,b){return a&&b&&a.date===b.date&&a.scopes.join('|')===b.scopes.join('|');}
 function controls(){
@@ -561,10 +578,12 @@ function controls(){
  $('sign-out').hidden=!user;$('sign-out').disabled=pending;$('clear').hidden=!user;$('clear').disabled=pending;
  $('question').disabled=!ready();$('send').disabled=!ready()||!$('question').value.trim();
  $('chars').textContent=$('question').value.length+'/800';starters.forEach(b=>b.disabled=!ready());
+ $('continue-consent').hidden=!continuationProposal;$('continue-enable').disabled=pending||!continuationProposal;$('continue-cancel').disabled=pending;$('continue-prior').disabled=pending||!lastChange?.prior.length;
+ $('refine-tools').hidden=!(actionProposal?.reviewId&&REFINABLE.has(actionProposal.command.type));$('refine-message').disabled=pending||!!actionProposal?.uncertain;$('refine-submit').disabled=pending||!!actionProposal?.uncertain||!$('refine-message').value.trim();
  $('chat-consent').hidden=!chatProposal;$('chat-enable').disabled=pending||!chatProposal;$('chat-cancel').disabled=pending;$('use-my-data').disabled=!ready()||!$('question').value.trim();
  $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
  if(approved){$('approved-label').textContent='Reviewed: '+approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
- $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal||!!chatProposal||!!exerciseDraft||!!planRequest||!!mealPlanRequest;
+ $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal||!!chatProposal||!!continuationProposal||!!exerciseDraft||!!planRequest||!!mealPlanRequest;
  $('mealplan-panel').hidden=!mealPlanRequest;$('mealplan-date').disabled=pending||!!mealPlanRequest?.draft?.end;$('mealplan-end').disabled=pending||!!mealPlanRequest?.draft?.end;$('mealplan-end-label').hidden=!mealPlanRequest?.weekly;$('mealplan-heading').textContent=mealPlanRequest?.weekly?'Plan meals for multiple days':'Plan meals';$('mealplan-mode').disabled=pending;$('mealplan-cancel').disabled=pending;$('mealplan-go').disabled=pending||!mealPlanRequest||!mealPlanReady();$('mealplan-go').textContent=mealPlanRequest?.draft?'Review meals':mealPlanScopes().length?(mealPlanContextCurrent()?'Approve & generate':'Review meal context'):'Generate meals';$('mealplan-types').hidden=!!mealPlanRequest?.draft;for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).disabled=pending;$('mealplan-context-options').hidden=!!mealPlanRequest?.draft;for(const scope of MEAL_PLAN_SCOPES)$('mealplan-'+scope).disabled=pending;
  $('mealplan-tools').hidden=!(['plan_meals','replace_planned_meals','plan_weekly_meals'].includes(actionProposal?.command.type)&&actionProposal.reviewId);$('mealplan-edit').disabled=pending||!!actionProposal?.uncertain;$('mealplan-edit').textContent=actionProposal?.command.type==='plan_weekly_meals'?'Change save mode':'Change date or save mode';
  $('plan-panel').hidden=!planRequest;$('plan-timer-notice').hidden=$('plan-mode').value!=='replace';$('plan-cancel').disabled=pending;$('plan-go').disabled=pending||!planRequest||!planReady();$('plan-go').textContent=planRequest?.draft?'Review workout':planScopes().length?(planContextReviewCurrent()?'Approve & generate':'Review workout context'):'Generate workout';$('plan-title-label').hidden=!planRequest?.draft;$('plan-date').disabled=pending;$('plan-mode').disabled=pending;$('plan-title').disabled=pending;$('plan-context-options').hidden=!!planRequest?.draft;$('plan-history').disabled=pending;$('plan-schedule').disabled=pending;
@@ -587,7 +606,7 @@ function controls(){
  $('refresh-review').disabled=!proposal||pending||!valid;
  $('cancel-review').disabled=pending;
  $('approve').disabled=!proposal||pending||!previewed||!sameSelection(previewed,{scopes:selected(),date:$('review-date').value});
- $('composer-caption').textContent=activeLane==='context'&&approved?'Related follow-ups use reviewed data':chatAllowed?'Chat enabled · No records by default':'General chat or use reviewed data';
+ $('composer-caption').textContent=activeLane==='continuation'&&continuationAllowed?'Related follow-ups use the previous change':activeLane==='context'&&approved?'Related follow-ups use reviewed data':chatAllowed?'Chat enabled · No records by default':'General chat or use reviewed data';
 }
 function latest(){$('log').scrollTop=$('log').scrollHeight;}
 function appendInline(target,value){
@@ -624,8 +643,9 @@ function renderReply(target,text){
 
 
 function add(text,kind){const el=document.createElement('div');el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
-function initialStatus(){status(!user?'Sign in to test':activeLane==='context'&&approved?(verified?'Live AI · Reviewed data':'Context approved'):chatAllowed?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
+function initialStatus(){status(!user?'Sign in to test':activeLane==='continuation'&&continuationAllowed?'Live AI · Previous change':activeLane==='context'&&approved?(verified?'Live AI · Reviewed data':'Context approved'):chatAllowed?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
 function resetAll(){
+ lastChange=null;continuationProposal=null;continuationAllowed=false;continuationHistory=[];$('continue-receipt').textContent='';$('continue-question').textContent='';$('continue-history').textContent='';$('continue-prior').checked=false;$('refine-message').value='';$('refine-tools').open=false;
  approved=null;proposal=null;previewed=null;actionProposal=null;mealDraft=null;exerciseDraft=null;clearExerciseFields();planRequest=null;clearPlanFields();mealPlanRequest=null;clearMealPlanFields();intentProposal=null;intentAllowed=false;chatProposal=null;chatAllowed=false;generalHistory=[];activeLane='general';$('chat-consent-question').textContent='';lastMealReceipt=null;lastSetReceipt=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
  $('question').value='';$('context-list').replaceChildren();$('context-list').hidden=true;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
  [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;feedback();reviewFeedback();actionFeedback();$('action-title').textContent='';$('action-detail').textContent='';$('action-kind').textContent='';$('action-question').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;$('action-plan-exercises').replaceChildren();$('action-plan-exercises').hidden=true;$('grocery-start').value='';$('grocery-end').value='';$('grocery-dates').hidden=true;$('grocery-review').replaceChildren();$('grocery-review').hidden=true;$('mealplan-review').replaceChildren();$('mealplan-review').hidden=true;clearMealDraftFields();controls();
@@ -691,7 +711,7 @@ for(const message of ['Plan a workout for today or one of the next seven days.',
 for(const message of ['Plan meals for today or one of the next seven days.','Choose one or more meal types to plan.','The meal plan is not valid. Review the meal details and try again.','All selected meal types already have meals. Choose a different date or edit them in Nutrition.','Some dated meal records are unsupported. Review them in Nutrition first.','Meal planning supports general recipe ideas, not restrictive or medically prescribed diets.'])ACTION_MESSAGES.add(message);
 for(const message of ['No selected meal can be replaced. Logged, prepared, multiple, missing or unchanged meals stay as they are.','Choose how to save the meal plan.'])ACTION_MESSAGES.add(message);
 function actionError(error){const message=String(error?.message||'');return ACTION_MESSAGES.has(message)?message:errorMessage(error);}
-function clearActionPanel(){actionProposal=null;$('grocery-start').value='';$('grocery-end').value='';$('grocery-dates').hidden=true;$('grocery-review').replaceChildren();$('grocery-review').hidden=true;$('mealplan-review').replaceChildren();$('mealplan-review').hidden=true;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;$('action-plan-exercises').replaceChildren();$('action-plan-exercises').hidden=true;actionFeedback();controls();}
+function clearActionPanel(){actionProposal=null;$('refine-message').value='';$('refine-tools').open=false;$('grocery-start').value='';$('grocery-end').value='';$('grocery-dates').hidden=true;$('grocery-review').replaceChildren();$('grocery-review').hidden=true;$('mealplan-review').replaceChildren();$('mealplan-review').hidden=true;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;$('action-plan-exercises').replaceChildren();$('action-plan-exercises').hidden=true;actionFeedback();controls();}
 const MEAL_PLAN_SCOPES=['library','history','schedule'];
 const MEAL_PLAN_SCOPE_LABELS={library:'Saved meals',history:'Recent logged meals',schedule:'Meals on selected date'};
 function mealPlanScopes(){return MEAL_PLAN_SCOPES.filter(k=>$('mealplan-'+k).checked);}
@@ -1012,6 +1032,32 @@ async function beginAction(question,command){
  if(generation===ticket&&restoreMealPlan){openMealPlanRequest(question,command,command);status('Meal plan not prepared · Review date','error');}
  if(generation===ticket&&restorePlan){openPlanRequest(question,command,command);status('Workout not prepared · Review details','error');}
 }
+$('refine-message').addEventListener('input',controls);
+$('refine-submit').addEventListener('click',async()=>{
+ if(!user||pending||!actionProposal?.reviewId||actionProposal.uncertain||!REFINABLE.has(actionProposal.command.type))return;
+ const message=$('refine-message').value.trim();
+ if(!message||message.length>800||checkSensitive(message)){actionFeedback('Remove private details or shorten your revision.');return;}
+ const original=actionProposal,ticket=generation;pending=true;controls();actionFeedback('Revising this draft… Nothing saved.');
+ let revised=null;
+ try{
+  const response=await refineCall({consent:'refine-plan-v1',message,originalRequest:original.question,draft:original.command});
+  if(ticket!==generation)return;
+  const data=response.data,result=data?.result;
+  if(data?.mode!=='refined-plan-draft')throw Error('Invalid revision');
+  if(result?.kind==='clarify'){actionFeedback('I need a more specific or supported revision. Your original draft is still available.');return;}
+  const c=result?.command,b=original.command;
+  if(result?.kind!=='plan'||!c||['type','date','today','end','mode'].some(k=>c[k]!==b[k]))throw Error('Invalid revision');
+  const slots=d=>JSON.stringify((d.days||[{date:d.date,meals:d.meals||[]}]).map(day=>[day.date,day.meals.map(m=>m.mealType)]));
+  if(b.type!=='plan_workout'&&slots(c)!==slots(b))throw Error('Invalid selection');
+  revised=c;
+ }catch(e){if(ticket===generation)actionFeedback(errorMessage(e)+' Your original draft is unchanged.');}
+ finally{if(ticket===generation){pending=false;controls();}}
+ if(ticket===generation&&revised){
+  clearActionPanel();
+  await beginAction(original.question,revised);
+  if(actionProposal?.reviewId)actionFeedback('Revised: '+message+' · Review the full draft before saving.');
+ }
+});
 $('action-cancel').addEventListener('click',()=>{if(pending||!actionProposal)return;const original=actionProposal;clearActionPanel();$('question').value=original.question;initialStatus();if(original.uncertain)feedback('Confirmation was interrupted. Check Basecamp for the result before trying a new action.');controls();});
 $('action-confirm').addEventListener('click',async()=>{
  if(!user||pending||!actionProposal?.reviewId||$('action-confirm').disabled)return;
@@ -1021,6 +1067,7 @@ $('action-confirm').addEventListener('click',async()=>{
   if(result.data?.mode!=='action-committed')throw Error('Unverified result');
   // An action receipt is local UI feedback, not model history. Force a fresh
   // context review after any real record change; prior chat remains on screen.
+  const prior=(activeLane==='context'?history:activeLane==='continuation'?continuationHistory:generalHistory).slice(-2);
   approved=null;previewed=null;history=[];lastScopes=[];lastDate='';activeLane='action';verified=false;
   $('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
   clearActionPanel();$('intro').hidden=true;$('question').value='';add(original.question,'user');
@@ -1048,6 +1095,12 @@ $('action-confirm').addEventListener('click',async()=>{
   else if(type==='plan_workout')receipt=(original.command.mode==='replace'?'Replaced workout: ':'Planned workout: ')+title+' · '+original.command.date+'.';
   else if(WORKOUT_ACTIONS.has(type))receipt=(['log_workout_set','complete_exercise'].includes(type)?'Checked: ':'Unchecked: ')+title+' · '+original.summary.detail+'.';
   else receipt=type==='complete_task'?'Completed: '+title+'.':type==='add_task'?'Added to To-Dos: '+title+' · '+original.command.date+'.':type==='add_grocery'?'Added to Groceries: '+title+'.':type==='complete_habit'?'Habit completed: '+title+'.':type==='miss_habit'?'Habit marked not done: '+title+'.':type==='complete_habit_category'?'Completed '+original.summary.items.length+' '+title+'.':type==='add_custom_item'?'Added to '+original.summary.list+': '+title+'.':'Completed in '+original.summary.list+': '+title+'.';
+  // Only confirmed receipt and bounded, visible names. Never serialize the review
+  // summary (which can include private notes, recipes or metrics).
+  const planNames=type==='plan_workout'?original.summary.exercises.map(e=>e.title).join(', '):['plan_meals','replace_planned_meals','plan_weekly_meals'].includes(type)?(type==='plan_weekly_meals'?original.summary.days:[{date:original.command.date,meals:original.summary.meals}]).map(day=>day.date+': '+day.meals.filter(m=>m.kind!=='keep').map(m=>m.mealType+' – '+m.name).join(', ')).join('\n'):'';
+  const shareReceipt=(receipt+(planNames?'\n'+planNames:'')).slice(0,4000);
+  lastChange={receipt:shareReceipt,prior:prior.length===2&&prior[0].role==='user'&&prior[1].role==='assistant'&&!prior.some(m=>checkSensitive(m.text))?prior:[],range:['plan_meals','replace_planned_meals','plan_weekly_meals'].includes(type)?{start:original.command.date,end:original.command.end||original.command.date}:null};
+  continuationAllowed=false;continuationHistory=[];continuationProposal=null;
   add(receipt,'assistant');
   status('Action saved to Basecamp','live');feedback();
  }catch(e){
@@ -1087,8 +1140,41 @@ async function startGeneral(question){
 }
 $('chat-enable').addEventListener('click',async()=>{if(!chatProposal||pending||!user)return;const question=chatProposal.question;chatAllowed=true;chatProposal=null;$('chat-consent-question').textContent='';controls();await sendGeneral(question);});
 $('chat-cancel').addEventListener('click',()=>{if(!chatProposal||pending)return;$('question').value=chatProposal.question;chatProposal=null;$('chat-consent-question').textContent='';initialStatus();controls();});
+function relatedChange(question){
+ return !!lastChange&&['action','continuation'].includes(activeLane)&&(/^(?:what about\b|how about\b|what if\b|can you explain(?: more)?[.!?]*$|why[.!?]*$|and (?:why|how|what|would|could)\b)/i.test(question)||/\b(?:that|those|this|the (?:change|swap|plan|recommendation|replacement)|instead|same one)\b/i.test(question)||/^(?:is|would|was|could|why is|why was|how does) it\b/i.test(question));
+}
+function continuationMessages(question){
+ const recent=continuationHistory.slice(-14);while(recent.length&&recent.reduce((sum,m)=>sum+m.text.length,question.length)>24000)recent.splice(0,2);
+ return [...recent,{role:'user',text:question}];
+}
+async function sendContinuation(question){
+ if(!user||pending||!continuationAllowed||!lastChange)return;
+ const messages=continuationMessages(question);
+ if(checkSensitive(lastChange.receipt)||messages.some(m=>checkSensitive(m.text))){feedback('Private-looking details were detected. Ask a standalone question instead.');return;}
+ const ticket=generation;pending=true;failedNodes.forEach(n=>n.remove());failedNodes=[];feedback();$('intro').hidden=true;$('question').value='';
+ const bubble=add(question,'user'),wait=add('Intelligence is thinking…','pending');status('Thinking · Previous change','ready');controls();
+ try{
+  const reply=await continueCall({consent:'receipt-chat-v1',receipt:lastChange.receipt,messages});if(ticket!==generation)return;
+  const d=reply.data;if(d?.mode!=='live-receipt-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid reply');
+  wait.remove();add(d.text,'assistant');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';verified=true;status('Live AI · Previous change','live');
+ }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
+ finally{if(ticket===generation){pending=false;controls();}}
+}
+function startContinuation(question){
+ if(!ready()||!lastChange)return;
+ if(continuationAllowed)return sendContinuation(question);
+ if(checkSensitive(lastChange.receipt)){feedback('Private-looking details were detected. Ask a standalone question instead.');return;}
+ continuationProposal={question};$('continue-question').textContent=question;$('continue-receipt').textContent=lastChange.receipt;$('continue-prior').checked=false;$('continue-details').hidden=!lastChange.prior.length;
+ $('continue-history').textContent=lastChange.prior.map(m=>(m.role==='user'?'You: ':'Intelligence: ')+m.text).join('\n\n');$('continue-details').open=false;status('Review previous change before sharing','ready');controls();
+}
+$('continue-enable').addEventListener('click',async()=>{
+ if(!continuationProposal||pending||!user||!lastChange)return;
+ const question=continuationProposal.question;continuationHistory=$('continue-prior').checked?[...lastChange.prior]:[];continuationProposal=null;continuationAllowed=true;controls();await sendContinuation(question);
+});
+$('continue-cancel').addEventListener('click',()=>{if(!continuationProposal||pending)return;$('question').value=continuationProposal.question;continuationProposal=null;initialStatus();controls();});
 async function askConversation(question,force=false){
  const current=localDay(new Date()),route=conversationRoute(question,{today:current,lastScopes,lastDate:lastDate||current,lane:activeLane,force});
+ if(!force&&route.kind==='general'&&relatedChange(question))return startContinuation(question);
  if(route.kind==='general')return startGeneral(question);
  return askContext(question,route.plan,force);
 }
@@ -1145,6 +1231,11 @@ const HANDOFF_CLARIFY={target:'Which specific exercise, meal or item should I ch
 function handoffSource(question){
  const context=activeLane==='context'&&approved&&history.length;
  const general=activeLane==='general'&&chatAllowed&&generalHistory.length;
+ if(activeLane==='continuation'&&continuationAllowed&&lastChange&&continuationHistory.length){
+  const messages=continuationMessages(question);
+  if(messages.length<3||!handoffTopic(messages.slice(0,-1),lastChange.receipt+' '+question))return null;
+  return {lane:'continuation',anchorDate:null,messages,receipt:lastChange.receipt};
+ }
  if(!context&&!general)return null;
  // Only the active conversation lane; never combine reviewed record chat with general chat.
  const messages=context?contextHistory(question):generalMessages(question);
@@ -1154,17 +1245,18 @@ function handoffSource(question){
 function handoffClarification(question,text,source){
  $('intro').hidden=true;$('question').value='';add(question,'user');add(text,'assistant');
  if(source?.lane==='context')history=[...source.messages,{role:'assistant',text}].slice(-8);
+ else if(source?.lane==='continuation')continuationHistory=[...source.messages,{role:'assistant',text}].slice(-14);
  else if(source?.lane==='general')generalHistory=[...source.messages,{role:'assistant',text}].slice(-14);
  status('No change made · Clarify the action','ready');controls();
 }
 async function resolveHandoff(question,source){
  if(!ready()||!source)return;
- if(source.messages.some(m=>checkSensitive(m.text))){feedback('Private-looking details were detected. Clear the chat or specify the change directly.');return;}
+ if(source.receipt&&checkSensitive(source.receipt)||source.messages.some(m=>checkSensitive(m.text))){feedback('Private-looking details were detected. Clear the chat or specify the change directly.');return;}
  const ticket=generation;pending=true;feedback();$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');
  const wait=add('Resolving the discussed change…','pending');status('Preparing a proposal · Nothing saved','ready');controls();
  let result;
  try{
-  const reply=await handoffCall({consent:'conversation-handoff-v1',today:localDay(new Date()),lane:source.lane,anchorDate:source.anchorDate,messages:source.messages});
+  const reply=await handoffCall({consent:'conversation-handoff-v1',today:localDay(new Date()),lane:source.lane,anchorDate:source.anchorDate,messages:source.messages,...(source.receipt?{receipt:source.receipt}:{})});
   if(ticket!==generation)return;
   if(reply.data?.mode!=='conversation-handoff'||!reply.data.result?.kind)throw Error('Invalid handoff');
   result=reply.data.result;
@@ -1184,6 +1276,12 @@ async function resolveHandoff(question,source){
 async function ask(value){
  if(!ready())return;const question=value.trim();if(!question)return;if(question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
  feedback();
+ const groceryLink=/^(?:please\s+)?(?:make|build|generate|create|plan|add)\s+(?:(?:me|us)\s+)?(?:a\s+|the\s+|my\s+)?(?:grocery list|groceries)\s+(?:for|from|using)\s+(?:that|this|those)\s+(?:meal plan|meals|plan|week)[.!?]*$/i.test(question);
+ if(groceryLink&&lastChange?.range&&['action','continuation'].includes(activeLane)){
+  const current=localDay(new Date()),{start,end}=lastChange.range;
+  if(start<current||Date.parse(end)-Date.parse(current)>13*86400000){feedback('Choose a new grocery list date range.');return;}
+  return beginAction(question,{type:'plan_groceries',start,end,today:current,exclude:[]});
+ }
  if(advisoryQuestion(question))return askConversation(question);
  if(explicitHandoff(question)){
   const source=handoffSource(question);

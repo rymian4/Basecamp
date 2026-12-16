@@ -150,10 +150,21 @@ class El{
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
  const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',handoffName='basecampIntelligenceHandoff',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
- const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===mealPlanName?125000:n===handoffName?50000:[planName,chatName,modelName].includes(n)?65000:35000);return async payload=>{
+ const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false;
+ const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName,continueName,refineName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,[mealPlanName,refineName].includes(n)?125000:n===handoffName?50000:[planName,chatName,modelName,continueName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(n===continueName){assert.deepEqual(Object.keys(payload).sort(),['consent','messages','receipt']);assert.equal(payload.consent,'receipt-chat-v1');return {data:{mode:'live-receipt-chat',text:'We can compare the confirmed option and another one.'}};}
+  if(n===refineName){
+   assert.deepEqual(Object.keys(payload).sort(),['consent','draft','message','originalRequest']);assert.equal(payload.consent,'refine-plan-v1');
+   if(refineFails){refineFails=false;throw {code:'functions/unavailable'};}
+   const c=structuredClone(payload.draft);
+   if(c.type==='plan_workout')c.exercises[0].name='Easy stationary bike';
+   else if(c.type==='plan_weekly_meals')c.days[0].meals[0].name='Revised meal';
+   else c.meals[0].name='Revised meal';
+   return {data:{mode:'refined-plan-draft',result:{kind:'plan',command:c}}};
+  }
   if(n===handoffName){
-   assert.deepEqual(Object.keys(payload).sort(),['anchorDate','consent','lane','messages','today']);assert.equal(payload.consent,'conversation-handoff-v1');assert.ok(payload.messages.length>=3);
+   assert.deepEqual(Object.keys(payload).sort(),['anchorDate','consent','lane','messages',...(payload.lane==='continuation'?['receipt']:[]),'today']);assert.equal(payload.consent,'conversation-handoff-v1');assert.ok(payload.messages.length>=3);
    const final=payload.messages.at(-1).text;
    if(final==='Go with that option')return {data:{mode:'conversation-handoff',result:{kind:'clarify',reason:'replacement'}}};
    if(final==="Let's plan that")return {data:{mode:'conversation-handoff',result:{kind:'workout_plan_request',date:payload.today,mode:'create',request:'Generate a 45-minute push workout with dumbbells'}}};
@@ -420,7 +431,24 @@ class El{
  await ask('Should I swap Bench press for Dumbbell bench press in my workout?');
  const priorGeneralCount=general().length;await ask("Let's make that change");assert.equal(handoffs().length,h0+5);assert.equal(handoffs().at(-1).payload.lane,'context');assert.ok(handoffs().at(-1).payload.anchorDate);assert.ok(!JSON.stringify(handoffs().at(-1).payload.messages).includes('45-minute push workout'));assert.equal(general().length,priorGeneralCount);assert.equal(ac().length,ac0);await click('action-confirm');assert.equal(ac().length,ac0+1);
  await click('clear');await ask('Tell me a joke');await click('chat-enable');await ask("Let's do it");assert.equal(handoffs().length,h0+5);assert.equal(els['action-panel'].hidden,true);
- await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
+ // Revise repeatedly before saving; provider failure keeps original review.
+ await click('clear');const refineRequests=()=>requests.filter(r=>r.name===refineName),continuations=()=>requests.filter(r=>r.name===continueName),saveBefore=ac().length;
+ await ask('Generate a workout for tomorrow');await click('plan-go');assert.equal(els['refine-tools'].hidden,false);
+ const originalReview=ap().at(-1).payload.command;
+ els['refine-message'].value='Use a stationary bike instead';els['refine-message'].handlers.input();refineFails=true;await click('refine-submit');
+ assert.equal(els['action-panel'].hidden,false);assert.deepEqual(ap().at(-1).payload.command,originalReview);assert.equal(ac().length,saveBefore);
+ await click('refine-submit');assert.equal(refineRequests().length,2);assert.equal(ap().at(-1).payload.command.exercises[0].name,'Easy stationary bike');assert.ok(els['action-plan-exercises'].textContent.includes('Easy stationary bike'));assert.equal(ac().length,saveBefore);
+ await click('action-confirm');assert.equal(ac().length,saveBefore+1);
+ await ask('Why is that better?');assert.equal(els['continue-consent'].hidden,false);assert.ok(els['continue-receipt'].textContent.includes('Easy stationary bike'));assert.equal(continuations().length,0);
+ await click('continue-enable');assert.equal(continuations().length,1);assert.equal(continuations().at(-1).payload.messages.length,1);assert.ok(continuations().at(-1).payload.receipt.includes('Easy stationary bike'));
+ await ask('What about that alternative?');assert.equal(continuations().length,2);assert.equal(continuations().at(-1).payload.messages.length,3);
+ await ask("Let's make that change");assert.equal(handoffs().at(-1).payload.lane,'continuation');assert.ok(handoffs().at(-1).payload.receipt.includes('Easy stationary bike'));assert.equal(ac().length,saveBefore+1);await click('action-cancel');
+ await ask('What is my workout today?');assert.equal(els['review-flow'].hidden,false);await click('cancel-review');
+ await ask('What is the capital of France?');assert.equal(els['chat-consent'].hidden,false);await click('chat-enable');assert.equal(general().at(-1).payload.messages.length,1);
+ await click('clear');await ask('Generate a dinner for tomorrow');await click('mealplan-go');assert.equal(els['refine-tools'].hidden,false);
+ els['refine-message'].value='Make dinner different';els['refine-message'].handlers.input();await click('refine-submit');assert.ok(els['mealplan-review'].textContent.includes('Revised meal'));assert.equal(ac().length,saveBefore+1);await click('action-confirm');
+ const mealDate=ac().at(-1).payload.command.date;await ask('Build a grocery list for that meal plan');assert.deepEqual(ap().at(-1).payload.command,{type:'plan_groceries',start:mealDate,end:mealDate,today:ac().at(-1).payload.command.today,exclude:[]});assert.equal(ac().length,saveBefore+2);await click('action-cancel');
+ await click('clear');await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
  console.log('PASS: previous actions; described foods, meal type selection, direct log, optional estimate/manual macros, library opt-in, unlog-it follow-up, explicit confirmation, stale/retry/sign-out.');
 })().catch(e=>{console.error(e);process.exit(1)});

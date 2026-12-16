@@ -8,6 +8,7 @@ const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cj
 const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
 const {authorizeGeneralChat,requestGeneralChat}=require('./general-chat-provider.cjs');
 const {authorizeHandoff,requestHandoff}=require('./handoff-provider.cjs');
+const {authorizeContinue,requestContinue,authorizeRefine,requestRefine}=require('./continuity-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
@@ -67,6 +68,14 @@ exports.basecampIntelligenceSample = onCall(options, makeHandler({
 exports.basecampIntelligenceHandoff = onCall({...options,timeoutSeconds:45},makeHandler({
  validate:authorizeHandoff,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
  callProvider:payload=>requestHandoff(payload,{apiKey:apiKey.value()})
+}));
+exports.basecampIntelligenceContinueChat=onCall({...options,timeoutSeconds:60},makeHandler({
+ validate:authorizeContinue,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:payload=>requestContinue(payload,{apiKey:apiKey.value()})
+}));
+exports.basecampIntelligenceRefinePlan=onCall({...options,timeoutSeconds:120},makeHandler({
+ validate:authorizeRefine,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:payload=>requestRefine(payload,{apiKey:apiKey.value()})
 }));
 exports.basecampIntelligenceChat = onCall({...options,timeoutSeconds:60},makeHandler({
  validate:authorizeGeneralChat,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
