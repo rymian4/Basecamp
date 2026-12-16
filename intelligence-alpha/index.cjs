@@ -72,6 +72,8 @@ const reserveGlobalQuota=auth=>reserveCounter('global',undefined,auth);
 const reserveReviewQuota=auth=>reserveCounter('awareness-review',{minute:25,day:250,month:2500},auth);
 const options = {
   region: 'us-central1',
+  // Beta runtime is deliberately separate from the private GitHub sync jobs.
+  serviceAccount: 'basecamp-ai-runtime@basecamp-app-beta.iam.gserviceaccount.com',
   secrets: [apiKey],
   cors: ['https://rymian4.github.io'],
   minInstances: 0,

@@ -20,3 +20,6 @@ Live test: https://rymian4.github.io/Basecamp/intelligence-conversation.html
 Preset test: https://rymian4.github.io/Basecamp/intelligence-alpha.html
 
 Tests are simulated, not a live deployment or model call. The separate conversation UI test uses a mocked DOM/auth/callable; mobile browser layout and actual Firebase/OpenAI responses need live verification.
+
+## Private beta (new Firebase project)
+The dedicated beta runtime account is `basecamp-ai-runtime@basecamp-app-beta.iam.gserviceaccount.com`. Grant it `roles/datastore.user` in the new project and `roles/secretmanager.secretAccessor` only on `OPENAI_API_KEY`. Do not grant the beta AI runtime access to the private GitHub sync token. Deploy this branch only against `basecamp-app-beta`, with the owner email as `BASECAMP_ALPHA_TESTER_EMAIL` and no additional emails until approved. Do not deploy it against the original project.
