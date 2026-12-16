@@ -42,6 +42,24 @@ test('real Firestore rules: owner compatibility, independent invited accounts an
    await assertFails(updateDoc(ref(one,TWO),{'data.groceries':[],updatedAt:serverTimestamp()}));
    await assertFails(updateDoc(ref(two,OWNER),{'data.groceries':[],updatedAt:serverTimestamp()}));
   });
+  await t.test('valid multi-section app transaction saves atomically',async()=>{
+   await assertSucceeds(runTransaction(one,async tx=>{
+    await tx.get(ref(one,ONE));
+    tx.update(ref(one,ONE),{
+     'data.mealEntries':{'2026-12-16':{items:[]}},
+     'data.mealOrder':{'2026-12-16':[]},
+     'data.workoutLogs':{'2026-12-16':{exercises:[]}},
+     'data.workoutRemovedDates':{},
+     'data.trainingRestDays':{'2026-12-17':true},
+     'data.todoCompletions':{'sample':true},
+     'data.alphaStorage.basecamp-v6-nav-order':'["home"]',
+     updatedAt:serverTimestamp()
+    });
+   }));
+   const saved=await getDoc(ref(one,ONE));
+   assert.equal(saved.data().data.trainingRestDays['2026-12-17'],true);
+   assert.equal(saved.data().data.todoCompletions.sample,true);
+  });
   await t.test('unknown and signed-out users denied, even if a planner exists',async()=>{
    for(const actor of [unknown,guest]){
     await assertFails(getDoc(ref(actor,UNKNOWN)));
