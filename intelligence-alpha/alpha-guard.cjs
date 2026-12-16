@@ -1,0 +1,43 @@
+'use strict';
+const { PROMPTS } = require('./openai-provider.cjs');
+const LIMITS = Object.freeze({ minute: 3, day: 20, month: 200 });
+class GuardError extends Error {
+  constructor(code, message) { super(message); this.name = 'GuardError'; this.code = code; }
+}
+function guard(code, message) { throw new GuardError(code, message); }
+function authorizedPrompt(auth, data, testerEmail) {
+  if (!auth?.uid) guard('unauthenticated', 'Sign in with your Google account to test Intelligence.');
+  const expected = typeof testerEmail === 'string' ? testerEmail.trim().toLowerCase() : '';
+  if (!expected || !expected.includes('@')) guard('failed-precondition', 'Alpha access is not configured yet.');
+  const token = auth.token || {};
+  const actual = typeof token.email === 'string' ? token.email.trim().toLowerCase() : '';
+  if (!actual || actual !== expected || token.email_verified !== true || token.firebase?.sign_in_provider !== 'google.com') {
+    guard('permission-denied', 'This account is not authorized for the live Alpha test.');
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      Object.keys(data).length !== 1 || !Object.hasOwn(data, 'promptId') ||
+      typeof data.promptId !== 'string' || !Object.hasOwn(PROMPTS, data.promptId)) {
+    guard('invalid-argument', 'Select one of the four sample questions.');
+  }
+  return data.promptId;
+}
+function reserveQuota(previous, now = Date.now()) {
+  const date = new Date(now);
+  if (!Number.isFinite(date.getTime())) guard('internal', 'Usage limits are unavailable.');
+  const iso = date.toISOString();
+  const buckets = { minute: iso.slice(0, 16), day: iso.slice(0, 10), month: iso.slice(0, 7) };
+  const next = { schema: 1 };
+  if (previous !== null && (!previous || previous.schema !== 1)) guard('internal', 'Usage limits are unavailable.');
+  for (const period of Object.keys(LIMITS)) {
+    const old = previous?.[period];
+    if (previous !== null && (!old || typeof old.bucket !== 'string' ||
+        old.bucket > buckets[period] || !Number.isSafeInteger(old.count) || old.count < 0)) {
+      guard('internal', 'Usage limits are unavailable.');
+    }
+    const count = old?.bucket === buckets[period] ? old.count : 0;
+    if (count >= LIMITS[period]) guard('resource-exhausted', 'The live Alpha usage limit has been reached. Try again later.');
+    next[period] = { bucket: buckets[period], count: count + 1 };
+  }
+  return next;
+}
+module.exports = { LIMITS, GuardError, authorizedPrompt, reserveQuota };
