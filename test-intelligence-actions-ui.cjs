@@ -4,7 +4,20 @@ const html=fs.readFileSync('intelligence-actions.html','utf8');
 const code=html.split('<script type="module">')[1].split('</script>')[0].replace(/^import .*;$/gm,'');
 const router=code.split('// ROUTER_START')[1].split('// ROUTER_END')[0];
 const plan=new Function(router+';return planContext;')();
+const chatRoute=new Function(router+';return conversationRoute;')();
 const today='2026-12-15',opts={today};
+assert.equal(chatRoute('Should I swap barbell bench for dumbbells?',opts).kind,'general');
+assert.equal(chatRoute('Explain progressive overload',opts).kind,'general');
+assert.equal(chatRoute('What is the capital of France?',opts).kind,'general');
+assert.equal(chatRoute('What is a healthy breakfast?',opts).kind,'general');
+assert.equal(chatRoute('What is my workout today?',opts).kind,'context');
+assert.equal(chatRoute('What meals are planned today?',opts).kind,'context');
+assert.equal(chatRoute('How many steps today?',opts).kind,'context');
+assert.equal(chatRoute('Should I swap that for something else?',{...opts,lane:'context',lastScopes:['nutrition']}).kind,'context');
+assert.equal(chatRoute('What is the capital of France?',{...opts,lane:'context',lastScopes:['nutrition']}).kind,'general');
+assert.equal(chatRoute('What about dumbbells?',{...opts,lane:'general',lastScopes:['nutrition']}).kind,'general');
+assert.equal(chatRoute('Compare two breakfast options',{...opts,force:true}).kind,'context');
+
 const actionRoute=new Function(router+code.split('// ACTION_ROUTER_START')[1].split('// ACTION_ROUTER_END')[0]+';return actionCommand;')();
 assert.deepEqual(actionRoute('Add a to-do to call dentist tomorrow',today),{command:{type:'add_task',title:'call dentist',date:'2026-12-16'}});
 assert.deepEqual(actionRoute('Please add call dentist to my to-do list today',today),{command:{type:'add_task',title:'call dentist',date:today}});
@@ -133,9 +146,11 @@ class El{
  const starters=['How am I doing today?','What is my workout today?'].map(s=>{const b=new El('','button');b.textContent=s;return b;});
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
- const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
- const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===mealPlanName?125000:n===planName?65000:35000);return async payload=>{
+ const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
+ const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===mealPlanName?125000:[planName,chatName,modelName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(n===chatName){assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:'**General advice** <img src=x>\n- A useful comparison'}};}
+
   if(n===mealContextName){
    assert.deepEqual(Object.keys(payload).sort(),['date',...(payload.end?['end']:[]),'mealTypes',...(payload.mode?['mode']:[]),'review','scopes','today']);assert.equal(payload.review,true);
    return {data:{mode:'meal-context-review',digest:'b'.repeat(64),context:{schema:'basecamp-meal-context-v1',date:payload.date,today:payload.today,mealTypes:payload.mealTypes,...(payload.end?{end:payload.end}:{}),...(payload.mode?{mode:payload.mode}:{}),groups:payload.scopes.map(scope=>({category:{library:'Saved meals',history:'Recent logged meals',schedule:payload.end?'Meals on selected dates':'Meals on selected date'}[scope],rows:[{label:'Saved meal <img src=x>',value:'Greek yogurt · Ingredients: berries'},...(scope==='library'?[{label:'Greek yogurt',value:'Ingredients: berries',reuse:true}]:[])],limitations:['No nutrition totals']}))}}};
@@ -364,6 +379,21 @@ class El{
  await click('action-confirm');assert.equal(ac().length,weeklySaves+1);assert.ok(els.log.textContent.includes('Weekly meal plan saved: 2 meal changes'));
  // Clearing/reopening must not silently approve or persist meal context.
  await ask('Generate a meal plan for tomorrow');assert.equal(els['mealplan-library'].checked,false);assert.equal(els['mealplan-history'].checked,false);assert.equal(els['mealplan-go'].textContent,'Generate meals');await click('mealplan-cancel');
+ // General advice is a separate explicitly consented conversation, even with reviewed records available.
+ await ask('How many steps today?');await click('approve');
+ const general=()=>requests.filter(r=>r.name===chatName);
+ const beforeChat=general().length,contextBefore=models().length,reviewChatBefore=reviews().length,actionChatBefore=ap().length;
+ await ask('Should I swap barbell bench for dumbbells?');assert.equal(els['chat-consent'].hidden,false);assert.equal(general().length,beforeChat);assert.equal(reviews().length,reviewChatBefore);assert.equal(ap().length,actionChatBefore);
+ await click('chat-enable');assert.equal(general().length,beforeChat+1);assert.equal(general().at(-1).payload.messages.length,1);assert.ok(els.log.textContent.includes('General advice'));
+ await ask('What about incline dumbbells?');assert.equal(general().length,beforeChat+2);assert.equal(general().at(-1).payload.messages.length,3);assert.equal(general().at(-1).payload.messages[0].text,'Should I swap barbell bench for dumbbells?');assert.equal(models().length,contextBefore);assert.equal(reviews().length,reviewChatBefore);
+ await ask('What is the capital of France?');assert.equal(general().length,beforeChat+3);assert.equal(reviews().length,reviewChatBefore);
+ // Explicitly requesting reviewed records preserves the record lane and does not send general turns.
+ await ask('How many steps today?');assert.equal(models().length,contextBefore+1);assert.ok(!JSON.stringify(models().at(-1).payload.messages).includes('dumbbells'));
+ await ask('How many more until I hit my goal?');assert.equal(models().length,contextBefore+2);
+ await ask('Compare two breakfast options');assert.equal(general().length,beforeChat+4);assert.ok(!JSON.stringify(general().at(-1).payload.messages).includes('How many steps'));
+ els.question.value='Compare two breakfast options';els.question.handlers.input();await click('use-my-data');assert.equal(els['review-flow'].hidden,false);assert.equal(reviews().length,reviewChatBefore+1);await click('cancel-review');
+ await ask('Create a packing list for a trip');assert.equal(general().length,beforeChat+5);assert.equal(els['intent-panel'].hidden,true);
+ await click('clear');await ask('Tell me a joke');assert.equal(els['chat-consent'].hidden,false);assert.equal(general().length,beforeChat+5);await click('chat-cancel');
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);

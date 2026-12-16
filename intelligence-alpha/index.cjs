@@ -6,6 +6,7 @@ const { defineSecret, defineString } = require('firebase-functions/params');
 const { requestSample, ProviderError } = require('./openai-provider.cjs');
 const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cjs');
 const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
+const {authorizeGeneralChat,requestGeneralChat}=require('./general-chat-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
@@ -62,6 +63,10 @@ exports.basecampIntelligenceSample = onCall(options, makeHandler({
   validate: authorizedPrompt, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
   callProvider: promptId => requestSample(promptId, { apiKey: apiKey.value() })
 }));
+exports.basecampIntelligenceChat = onCall({...options,timeoutSeconds:60},makeHandler({
+ validate:authorizeGeneralChat,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:messages=>requestGeneralChat(messages,{apiKey:apiKey.value()})
+}));
 exports.basecampIntelligenceConversation = onCall(options, makeHandler({
   validate: authorizedConversation, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
   callProvider: messages => requestConversation(messages, { apiKey: apiKey.value() })
@@ -108,7 +113,7 @@ exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async re
   return {contexts,date:selection.date,mode:'context-review-only'};
  }catch(error){throw safeError(error);}
 });
-exports.basecampIntelligenceContextual=onCall(options,async request=>{
+exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},async request=>{
  try{
   const approved=authorizedContextChat(request.auth,request.data,authorizeEmail());
   await reserveReviewQuota();

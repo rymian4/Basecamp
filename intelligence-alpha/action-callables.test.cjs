@@ -299,3 +299,15 @@ test('weekly meal reviews commit all selected dates atomically and feed the reci
  await h.confirm({command:groceries,reviewId:g.reviewId,confirm:true});
  assert.equal(h.docs.get(h.plannerPath).data.groceries.at(-1).qty,'300 g');
 });
+
+test('general chat callable authorizes before any read and reserves only the shared model quota, not planner records',async()=>{
+ const h=makeHarness(),call=h.exports.basecampIntelligenceChat,payload={consent:'general-chat-v1',messages:[{role:'user',text:'Explain the difference between dumbbells and barbells.'}]};
+ assert.ok(call);
+ await assert.rejects(call({auth:null,data:payload}),{code:'unauthenticated'});
+ await assert.rejects(call({auth,data:{...payload,scopes:['fitness']}}),{code:'failed-precondition'});
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ // Mock provider is unavailable; the callable must still never touch the planner.
+ await assert.rejects(call({auth,data:payload}),{code:'unavailable'});
+ assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global']);
+ assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
+});
