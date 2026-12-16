@@ -148,7 +148,7 @@ class El{
  scrollIntoView(options){this.scrolls.push(options);}
  remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent.reflow();}}
  replaceChildren(...nodes){this.children=[];this._text='';this.append(...nodes);}
- setAttribute(k,v){this.attributes[k]=v;}
+ setAttribute(k,v){this.attributes[k]=v;}removeAttribute(k){delete this.attributes[k];delete this[k];}
  querySelectorAll(s){return s==='.turn'?this.children.filter(n=>n.className.split(' ').includes('turn')):[];}
  set textContent(v){this._text=String(v);this.children=[];}get textContent(){return this._text+this.children.map(x=>x.textContent).join('');}
 }
@@ -273,7 +273,7 @@ class El{
  const ask=async q=>{els.question.value=q;els.question.handlers.input();els.composer.handlers.submit({preventDefault(){}});await new Promise(r=>setImmediate(r));};
  const reviews=()=>requests.filter(r=>r.name===previewName);
  const models=()=>requests.filter(r=>r.name===modelName);
- assert.equal(els.question.disabled,true);assert.equal(els['intro-heading'].textContent,'How can I help with your training?');assert.equal(els['return-alpha'].textContent,'Back to Fitness');assert.equal(els['return-alpha'].href,'./alpha.html?build=10.10&section=fitness');assert.equal(starters[0].textContent,'What is my workout today?');assert.equal(requests.length,0);
+ assert.equal(els.question.disabled,true);assert.equal(els['intro-heading'].textContent,'How can I help with your training?');assert.equal(els['return-alpha'].textContent,'Back to Fitness');assert.equal(els['return-alpha'].href,'./alpha.html?build=10.10.1&section=fitness');assert.equal(starters[0].textContent,'What is my workout today?');assert.equal(requests.length,0);
  let preventedReturn=false;els['return-alpha'].handlers.click({button:0,preventDefault:()=>{preventedReturn=true;}});assert.equal(returnBack,1);assert.equal(preventedReturn,true);
  doc.referrer='https://outside.test/alpha.html?section=fitness';els['return-alpha'].handlers.click({button:0,preventDefault:()=>{throw Error('Unexpected history navigation');}});assert.equal(returnBack,1);
  await ask('How am I doing today?');assert.equal(requests.length,0);
@@ -680,5 +680,22 @@ class El{
  // An actual click on a section-specific starter follows the existing review gate.
  await click('sign-in');const entryRequests=requests.length;assert.equal(starters[0].disabled,false);
  await starters[0].handlers.click();assert.equal(requests.length,entryRequests+1);assert.equal(requests.at(-1).name,previewName);assert.deepEqual(requests.at(-1).payload.scopes,['fitness']);assert.equal(els['review-flow'].hidden,false);await click('cancel-review');await click('sign-out');
- console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables, scroll anchoring and section-aware entry.');
+ // Direct planner navigation comes only from verified scopes or a confirmed action type.
+ await click('sign-in');assert.equal(els['planner-links'].hidden,true);await ask('How am I doing today?');assert.equal(els['planner-links'].hidden,true);await click('approve');
+ assert.equal(els['planner-links'].hidden,false);assert.equal(els['planner-multiple'].hidden,false);assert.equal(els['planner-single'].hidden,true);
+ const plannerTargets=els['planner-destinations'].children;
+ assert.deepEqual(plannerTargets.map(a=>a.href),['train','nutrition','health','life','goals'].map(key=>'./index.html?bc-open='+key+'&build=5.3.18.18'));
+ assert.ok(plannerTargets.every(a=>a.target==='_blank'&&a.rel==='noopener noreferrer'));
+ await ask('How many steps today?');assert.equal(els['planner-single'].hidden,false);assert.equal(els['planner-single'].href,'./index.html?bc-open=health&build=5.3.18.18');
+ await ask('Why is the sky blue?');if(!els['chat-consent'].hidden)await click('chat-enable');assert.equal(els['planner-links'].hidden,true);
+ await click('clear');await ask('Add eggs to my grocery list');assert.equal(els['planner-links'].hidden,true);await click('action-confirm');
+ assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=5.3.18.18');assert.equal(els['planner-single'].textContent,'Open Groceries in Basecamp');
+ await ask('Why is that better?');await click('continue-enable');assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=5.3.18.18');
+ await click('clear');await ask('Generate a workout for tomorrow');await click('plan-go');assert.equal(els['planner-links'].hidden,true);
+ await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=train&build=5.3.18.18');
+ await click('clear');await ask('Log my lunch');actionFailure='functions/unavailable';await click('action-confirm');assert.equal(els['planner-links'].hidden,true);await click('action-cancel');
+ await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=5.3.18.18');assert.ok(!els['planner-single'].href.includes('Lunch'));
+ await click('thread-new');assert.equal(els['planner-links'].hidden,true);await click('thread-toggle');await selectThread('Log my lunch');assert.equal(els['planner-links'].hidden,true); // restored receipts are historical
+ await click('sign-out');assert.equal(els['planner-links'].hidden,true);assert.equal(els['planner-single'].href,undefined);
+ console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables, scroll anchoring, section-aware entry, and scoped planner links.');
 })().catch(e=>{console.error(e);process.exit(1)});
