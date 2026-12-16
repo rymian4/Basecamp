@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.10.1</title>
+<title>Basecamp Intelligence · Alpha 10.10.2</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -115,7 +115,7 @@
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a id="return-alpha" href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" aria-label="Clear current chat and its device copy" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.10.1</strong> · Private tester preview.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.10.2</strong> · Private tester preview.</span></div>
 <div class="thread-bar" id="thread-bar" hidden><strong id="thread-title">New chat</strong><button id="thread-new" type="button">+ New chat</button><button id="thread-toggle" type="button" aria-controls="thread-panel" aria-expanded="false">Chats</button><button id="memory-toggle" type="button" aria-controls="memory-panel" aria-expanded="false" aria-pressed="false">Memory</button></div>
 <div id="memory-panel" class="review-flow" hidden aria-labelledby="memory-heading">
 <h2 id="memory-heading">What Intelligence remembers</h2>
@@ -280,7 +280,18 @@ function entrySection(search){
 }
 function returnToPreview(section){
  const key=Object.hasOwn(ENTRY_CONTEXTS,section)?section:'home';
- return './alpha.html?build=10.10.1&section='+key;
+ return './alpha.html?build=10.10.2&section='+key;
+}
+const PLANNER_RETURN_CHOICES=Object.freeze({home:['home','goals'],fitness:['train'],nutrition:['nutrition','groceries'],health:['health','goals'],life:['life','tasks','habits','groceries']});
+const PLANNER_RETURN_LABELS=Object.freeze({home:'Home',train:'Train',nutrition:'Nutrition',groceries:'Groceries',tasks:'To-Dos',habits:'Habits',life:'Life',health:'Health & Wellness',goals:'Goals'});
+function plannerEntryReturn(search,section){
+ try{
+  const q=new URLSearchParams(search),sources=q.getAll('source'),returns=q.getAll('return');
+  if(sources.length!==1||sources[0]!=='planner')return null;
+  const choices=Object.hasOwn(PLANNER_RETURN_CHOICES,section)?PLANNER_RETURN_CHOICES[section]:PLANNER_RETURN_CHOICES.home;
+  const target=returns.length===1&&choices.includes(returns[0])?returns[0]:choices[0];
+  return {label:PLANNER_RETURN_LABELS[target],href:'./index.html?bc-open='+target+'&bc-intelligence=1&build=5.3.18.19'};
+ }catch{return null;}
 }
 function canReturnThroughHistory(referrer,href,length,section){
  if(!Number.isInteger(length)||length<2||!referrer)return false;
@@ -709,11 +720,11 @@ function actionCommand(question,today=localDay(new Date()),lastMeal=null,lastSet
 const choices=[...document.querySelectorAll('#scope-choice input')],starters=[...document.querySelectorAll('[data-starter]')];
 // The launch hint is an allowlisted section name only. It never selects a record,
 // grants consent, pre-fills a private value, or sends a request.
-const launchSection=entrySection(typeof window!=='undefined'?window.location.search:''),entry=ENTRY_CONTEXTS[launchSection];
+const launchSearch=typeof window!=='undefined'?window.location.search:'',launchSection=entrySection(launchSearch),entry=ENTRY_CONTEXTS[launchSection],plannerReturn=plannerEntryReturn(launchSearch,launchSection);
 $('intro-heading').textContent=entry.heading;starters.forEach((b,i)=>{if(entry.prompts[i])b.textContent=entry.prompts[i];});
-$('return-alpha').href=returnToPreview(launchSection);$('return-alpha').textContent=launchSection==='home'?'Back to Alpha preview':'Back to '+entry.label;
+$('return-alpha').href=plannerReturn?.href||returnToPreview(launchSection);$('return-alpha').textContent=plannerReturn?'Back to '+plannerReturn.label:launchSection==='home'?'Back to Alpha preview':'Back to '+entry.label;
 $('return-alpha').addEventListener('click',e=>{
- if(typeof window==='undefined'||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(typeof e.button==='number'&&e.button!==0))return;
+ if(plannerReturn||typeof window==='undefined'||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(typeof e.button==='number'&&e.button!==0))return;
  if(canReturnThroughHistory(document.referrer,window.location.href,window.history.length,launchSection)){e.preventDefault();window.history.back();}
 });
 
@@ -881,7 +892,7 @@ function plannerDestinationForAction(type){
  return null;
 }
 function plannerUrl(destination){
- return typeof destination==='string'&&Object.hasOwn(PLANNER_DESTINATIONS,destination)?'./index.html?bc-open='+destination+'&build=5.3.18.18':null;
+ return typeof destination==='string'&&Object.hasOwn(PLANNER_DESTINATIONS,destination)?'./index.html?bc-open='+destination+'&build=5.3.18.19':null;
 }
 function recordReplyDestinations(node,destinations){
  const targets=[...new Set(destinations.filter(d=>plannerUrl(d)!==null))];
