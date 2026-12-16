@@ -24,21 +24,21 @@ function authorizedPrompt(auth, data, testerEmail) {
   }
   return data.promptId;
 }
-function reserveQuota(previous, now = Date.now()) {
+function reserveQuota(previous, now = Date.now(), limits = LIMITS) {
   const date = new Date(now);
   if (!Number.isFinite(date.getTime())) guard('internal', 'Usage limits are unavailable.');
   const iso = date.toISOString();
   const buckets = { minute: iso.slice(0, 16), day: iso.slice(0, 10), month: iso.slice(0, 7) };
   const next = { schema: 1 };
   if (previous !== null && (!previous || previous.schema !== 1)) guard('internal', 'Usage limits are unavailable.');
-  for (const period of Object.keys(LIMITS)) {
+  for (const period of Object.keys(limits)) {
     const old = previous?.[period];
     if (previous !== null && (!old || typeof old.bucket !== 'string' ||
         old.bucket > buckets[period] || !Number.isSafeInteger(old.count) || old.count < 0)) {
       guard('internal', 'Usage limits are unavailable.');
     }
     const count = old?.bucket === buckets[period] ? old.count : 0;
-    if (count >= LIMITS[period]) guard('resource-exhausted', 'The live Alpha usage limit has been reached. Try again later.');
+    if (count >= limits[period]) guard('resource-exhausted', 'The live Alpha usage limit has been reached. Try again later.');
     next[period] = { bucket: buckets[period], count: count + 1 };
   }
   return next;

@@ -7,6 +7,7 @@ const { requestSample, ProviderError } = require('./openai-provider.cjs');
 const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cjs');
 const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
+const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -26,15 +27,17 @@ function safeError(error) {
   return new HttpsError('unavailable', 'Intelligence is temporarily unavailable.');
 }
 
-async function reserveGlobalQuota() {
+async function reserveCounter(name, limits) {
     const db = getFirestore();
-    const ref = db.collection('basecampIntelligenceAlphaUsage').doc('global');
+    const ref = db.collection('basecampIntelligenceAlphaUsage').doc(name);
     await db.runTransaction(async transaction => {
       const existing = await transaction.get(ref);
-      const next = reserveQuota(existing.exists ? existing.data() : null);
+      const next = reserveQuota(existing.exists ? existing.data() : null, Date.now(), limits);
       transaction.set(ref, next);
     });
 }
+const reserveGlobalQuota = () => reserveCounter('global');
+const reserveReviewQuota = () => reserveCounter('awareness-review', {minute:10,day:80,month:500});
 const options = {
   region: 'us-central1',
   secrets: [apiKey],
@@ -54,3 +57,29 @@ exports.basecampIntelligenceConversation = onCall(options, makeHandler({
   validate: authorizedConversation, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
   callProvider: messages => requestConversation(messages, { apiKey: apiKey.value() })
 }));
+
+async function loadReviewedContext(uid,scope,date){
+  const db=getFirestore();
+  // UID comes exclusively from the verified Firebase token, never request data.
+  const ref=db.collection('users').doc(uid).collection('planner').doc('main');
+  const [snapshot]=await db.getAll(ref,{fieldMask:SCOPES[scope].fields});
+  if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
+  return buildContext(snapshot.data()?.data||{},scope,date);
+}
+exports.basecampIntelligenceContextPreview=onCall({...options,secrets:[]},async request=>{
+ try{
+  const selection=authorizePreview(request.auth,request.data,authorizeEmail());
+  await reserveReviewQuota();
+  const context=await loadReviewedContext(request.auth.uid,selection.scope,selection.date);
+  return {context,digest:digest(context),mode:'review-only'};
+ }catch(error){throw safeError(error);}
+});
+exports.basecampIntelligenceAwareness=onCall(options,async request=>{
+ try{
+  const approved=authorizeQuestion(request.auth,request.data,authorizeEmail());
+  await reserveReviewQuota();
+  const context=verifyReview(await loadReviewedContext(request.auth.uid,approved.scope,approved.date),approved.digest);
+  await reserveGlobalQuota();
+  return await requestPersonal(context,approved.question,{apiKey:apiKey.value()});
+ }catch(error){throw safeError(error);}
+});
