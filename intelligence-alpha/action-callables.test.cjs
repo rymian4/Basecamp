@@ -22,7 +22,7 @@ function makeHarness(){
  };
  class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
  const localRequire=createRequire(path.join(__dirname,'index.cjs'));
- const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db,FieldPath,FieldValue:{serverTimestamp:()=>'<server timestamp>',delete:()=>'<delete sentinel>'}},'firebase-functions/v2/https':{onCall:(options,fn)=>{calls.push(options);return fn;},HttpsError},'firebase-functions/params':{defineSecret:()=>({value:()=>{throw Error('Action must not access provider secret');}}),defineString:()=>({value:()=>email})}};
+ const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db,FieldPath,FieldValue:{serverTimestamp:()=>'<server timestamp>',delete:()=>'<delete sentinel>'}},'firebase-functions/v2/https':{onCall:(options,fn)=>{calls.push(options);return fn;},HttpsError},'firebase-functions/params':{defineSecret:()=>({value:()=>{throw Error('Action must not access provider secret');}}),defineString:name=>({value:()=>name==='BASECAMP_BETA_TESTER_EMAILS'?'one@example.invalid,two@example.invalid':email})}};
  const exports={};const code=fs.readFileSync(path.join(__dirname,'index.cjs'),'utf8');
  // Execute index with fake Admin and Functions modules, using the actual guards/providers.
  new vm.Script('(function(require,exports){'+code+'\n})').runInThisContext()(name=>mocks[name]||localRequire(name),exports);
@@ -350,4 +350,24 @@ test('preferences are validated before quota, remain optional and cannot grant a
  await assert.rejects(plan({auth,data:planPayload}),{code:'unavailable'});
  assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global','basecampIntelligenceAlphaUsage/global']);
  assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
+});
+
+test('private beta callables isolate planner records and action receipts; revocation fails closed',async()=>{
+ const h=makeHarness(),first={uid:'one',token:{email:'one@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}},second={uid:'two',token:{email:'two@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ const open=h.exports.basecampBetaOpen,preview=h.exports.basecampIntelligenceActionPreview,confirm=h.exports.basecampIntelligenceActionConfirm;
+ const command={type:'add_grocery',name:'Beta sample'};
+ await assert.rejects(preview({auth:first,data:{command}}),{code:'permission-denied'});
+ assert.equal((await open({auth:first,data:{acknowledged:true}})).created,true);
+ assert.equal((await open({auth:second,data:{acknowledged:true}})).created,true);
+ const reviewed=await preview({auth:first,data:{command}});
+ await assert.rejects(confirm({auth:second,data:{reviewId:reviewed.reviewId,command,confirm:true}}),{code:'failed-precondition'});
+ await confirm({auth:first,data:{reviewId:reviewed.reviewId,command,confirm:true}});
+ assert.equal(h.docs.get('users/one/planner/main').data.groceries[0].name,'Beta sample');
+ assert.deepEqual(h.docs.get('users/two/planner/main').data.groceries,[]);
+ assert.equal(h.docs.get(h.plannerPath).data.groceries[0].name,'Milk');
+ assert.ok(h.docs.has('basecampIntelligenceAlphaUsage/beta-action-usage-one'));
+ assert.ok(h.docs.has('basecampIntelligenceAlphaUsage/beta-action-usage-two'));
+ h.docs.get('basecampBetaMembers/one').active=false;
+ await assert.rejects(preview({auth:first,data:{command}}),{code:'permission-denied'});
+ await assert.rejects(open({auth:first,data:{acknowledged:true}}),{code:'permission-denied'});
 });
