@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8">
+<meta name="robots" content="noindex,nofollow">
+<title>Basecamp Intelligence · Alpha 10.6</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://basecamp-app-beta.firebaseapp.com https://us-central1-basecamp-app-beta.cloudfunctions.net; frame-src https://basecamp-app-beta.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<style>
+:root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);min-height:100dvh}button,a{font:inherit}button{cursor:pointer;border:1px solid var(--border);border-radius:10px;color:var(--ink);background:var(--card);padding:10px 13px;text-align:left;font-weight:550;min-height:42px}button:hover:enabled{background:var(--accent2)}button:focus-visible,a:focus-visible{outline:2px solid #7598cc;outline-offset:3px}button:disabled{cursor:default;opacity:.5}button.primary{background:var(--accent);color:white;border-color:var(--accent);text-align:center}button.primary:hover:enabled{background:#44566b}.outer{max-width:720px;margin:auto;padding:20px 16px 28px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:9px;font-weight:750;letter-spacing:-.02em;font-size:16px}.mark{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;background:var(--accent);color:white;font-size:16px}.top a{font-size:13px;color:var(--muted);text-decoration:none}.top a:hover{text-decoration:underline}.panel{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:0 8px 30px #2b34420a;overflow:hidden}.head{padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border)}h1{font-size:19px;line-height:1.2;letter-spacing:-.025em;margin:0 0 4px}.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.dot{width:7px;height:7px;border-radius:50%;background:#9aa3ad;flex:none}.status[data-kind="ready"] .dot{background:#a07a38}.status[data-kind="live"] .dot{background:#41835d}.status[data-kind="error"] .dot{background:#c44}.head .account{display:flex;gap:7px;align-items:center}.head button{font-size:12px;min-height:34px;padding:7px 10px}.notice{font-size:12px;color:var(--muted);padding:13px 18px;background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:9px}.notice strong{color:var(--ink);font-weight:600}.log{display:flex;flex-direction:column;gap:13px;min-height:180px;max-height:50vh;overflow:auto;overscroll-behavior:contain;padding:20px 18px;scrollbar-width:thin}.intro{padding:6px 0 10px}.intro h2{font-size:18px;letter-spacing:-.02em;margin:0 0 5px}.intro p{margin:0;color:var(--muted);font-size:13px;max-width:50ch}.turn{max-width:88%;padding:11px 13px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px}.turn.user{align-self:flex-end;background:var(--accent);color:white;border-bottom-right-radius:4px}.turn.assistant{align-self:flex-start;background:var(--accent2);border-bottom-left-radius:4px}.turn.error{align-self:flex-start;background:#fce9e9;color:var(--error)}.turn.pending{align-self:flex-start;color:var(--muted);background:var(--bg);font-size:13px}.bottom{border-top:1px solid var(--border);padding:14px 18px 16px}.prompt-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:9px;font-size:12px;font-weight:650;color:var(--muted)}.prompts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.prompts button{font-size:13px;font-weight:550;line-height:1.3}.foot{color:var(--muted);font-size:12px;text-align:left;margin:12px 3px 0}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}[hidden]{display:none!important}
+@media(max-width:520px){.outer{padding:14px 12px 18px}.top{margin-bottom:16px}.head{padding:14px 13px}.notice{padding:11px 13px}.log{padding:16px 13px;min-height:150px;max-height:44dvh}.bottom{padding:13px}.prompts{grid-template-columns:1fr 1fr;gap:7px}.prompts button{padding:10px;min-height:48px}.turn{max-width:94%}.foot{font-size:11px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141820;--card:#1b222c;--ink:#f1f4f8;--muted:#aab3bf;--border:#303943;--accent:#43556c;--accent2:#283442;--error:#f0b7b7}.turn.error{background:#4c292e}}
+.head>div:first-child{min-width:0;flex:1}.head .account{flex:0 0 auto}.head .account button{white-space:nowrap;flex:0 0 auto}.turn.assistant{white-space:normal}.turn.assistant p{margin:0 0 7px;white-space:pre-wrap}.turn.assistant p:last-child{margin-bottom:0}.turn.assistant ul,.turn.assistant ol{margin:3px 0 8px;padding-left:19px}.turn.assistant li{margin:3px 0;white-space:pre-wrap}.turn.assistant ul:last-child,.turn.assistant ol:last-child{margin-bottom:0}.turn.assistant code{white-space:pre-wrap;font-size:.92em}.turn.assistant strong{font-weight:680}
+@media(max-width:520px){.head .account{gap:6px}.head .account button{padding:7px 9px}.head{gap:8px}.turn.assistant{max-width:94%}.notice{font-size:11.5px}}
+
+.head .account button{white-space:nowrap}.notice{align-items:flex-start}.consent-copy{flex:1;min-width:0}.consent-copy p{margin:2px 0 8px}.consent-copy .primary{font-size:12px;padding:7px 12px;min-height:34px}.active-notice{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:9px 18px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--bg)}.active-notice button{min-height:28px;padding:3px 9px;font-size:11px;background:transparent}.active-notice span{min-width:0}.log{min-height:200px;max-height: min(52vh,560px)}.intro .prompts{margin-top:14px}.intro p{margin-bottom:8px}.compose{display:flex;align-items:flex-end;gap:8px;border:1px solid var(--border);border-radius:13px;background:var(--card);padding:7px}.compose:focus-within{border-color:#7598cc}.compose textarea{color:var(--ink);background:transparent;border:0;outline:none;resize:vertical;display:block;font:inherit;font-size:16px;line-height:1.4;min-height:38px;max-height:108px;flex:1;min-width:0;padding:8px 5px 3px}.compose textarea:disabled{color:var(--muted)}.compose button{min-width:45px;min-height:40px;text-align:center;padding:8px 12px;border-radius:9px}.compose button svg{display:block;margin:auto}.compose-meta{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:7px;margin:7px 2px 0}.compose-feedback{color:var(--error);font-size:12px;margin:8px 2px 0}.foot{max-width:65ch}
+@media(max-width:520px){.outer{padding:12px 10px 20px}.top{margin-bottom:13px}.log{min-height:150px;max-height:42dvh}.active-notice{padding:8px 13px}.consent-copy p{font-size:12px}.compose-meta{font-size:10.5px}.intro .prompts{margin-top:11px}.head .account button{padding:6px 8px}.head .account{gap:5px}.head h1{font-size:18px}}
+
+.selection{padding:14px 18px;border-bottom:1px solid var(--border)}.selection-grid{display:grid;grid-template-columns:1.3fr 1fr auto;gap:9px;align-items:end}.field{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--muted);font-size:12px;font-weight:550}.field select,.field input{font:inherit;font-size:14px;padding:9px 10px;color:var(--ink);border:1px solid var(--border);background:var(--card);min-width:0;width:100%;min-height:42px;border-radius:9px}.field select:disabled,.field input:disabled{opacity:.6}.review{padding:14px 18px;border-bottom:1px solid var(--border)}.review-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.review-head h2{font-size:15px;margin:0}.review-head span{font-size:12px;color:var(--muted)}.data-rows{border:1px solid var(--border);border-radius:10px;max-height:35dvh;overflow:auto}.data-row{display:grid;grid-template-columns:minmax(90px,36%) 1fr;gap:10px;padding:8px 10px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.data-row:not(:last-child){border-bottom:1px solid var(--border)}.data-row strong{font-weight:600;color:var(--ink)}.data-row span{color:var(--muted)}.limits{font-size:11.5px;color:var(--muted);line-height:1.5;margin:9px 0 0;padding-left:17px}.limits li+li{margin-top:4px}.ask{padding:14px 18px;border-bottom:1px solid var(--border)}.ask label{font-size:13px;font-weight:650;display:block;margin-bottom:7px}.ask textarea{width:100%;font:inherit;font-size:16px;min-height:68px;resize:vertical;border-radius:10px;border:1px solid var(--border);padding:9px;color:var(--ink);background:var(--card)}.share-copy{font-size:11.5px;color:var(--muted);margin:8px 0 9px;line-height:1.45}.send-row{display:flex;gap:8px;align-items:center;justify-content:flex-end}.send-row button{white-space:nowrap;font-size:13px}.response{padding:16px 18px}.response h2{font-size:14px;margin:0 0 8px}.response .turn{max-width:100%;white-space:normal}.response .turn.assistant{padding:12px 14px}.feedback{margin:9px 0 0;font-size:12px;color:var(--error)}.link-row{display:flex;gap:16px;font-size:12px;margin:13px 3px 0;flex-wrap:wrap}.link-row a{color:var(--muted);text-decoration:underline}.head .account button{white-space:nowrap}
+@media(max-width:520px){.selection,.review,.ask,.response{padding:13px}.selection-grid{grid-template-columns:1fr 1fr}.selection-grid button{grid-column:1/-1;text-align:center}.data-row{grid-template-columns:minmax(82px,34%) 1fr;padding:8px;gap:8px}.review-head span{font-size:11px}.data-rows{max-height:32dvh}}
+
+.chat-log{display:flex;flex-direction:column;gap:13px;min-height:170px;max-height:43dvh;overflow:auto;overscroll-behavior:contain;padding:18px}.chat-log .intro{margin:4px 0 8px}.starter-prompts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}.starter-prompts button{font-size:12px;line-height:1.35;min-height:42px}.approved-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--bg);font-size:12px;color:var(--muted)}.approved-bar>span{min-width:0;overflow-wrap:anywhere}.approved-bar button{min-height:29px;white-space:nowrap;font-size:11px;padding:4px 8px;background:transparent}.review-flow{padding:14px 18px;border-top:1px solid var(--border);background:var(--card)}.review-flow h2{font-size:16px;margin:0 0 4px}.review-question{margin:0 0 9px;font-size:12px;overflow-wrap:anywhere;color:var(--muted)}.review-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.scope-choice{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0}.scope-choice label{display:flex;align-items:center;gap:4px;padding:5px 7px;border:1px solid var(--border);border-radius:8px;font-size:12px;cursor:pointer;white-space:nowrap}.scope-choice input{accent-color:var(--accent);margin:0;width:15px;height:15px}.review-controls input{padding:7px;border:1px solid var(--border);background:var(--card);color:var(--ink);font:inherit;font-size:12px;border-radius:8px;min-height:34px}.review-controls button,.review-actions button{font-size:12px;min-height:34px;padding:7px 10px;white-space:nowrap}.context-list{max-height:31dvh;overflow:auto;border:1px solid var(--border);border-radius:10px;margin-top:9px}.context-section{padding:9px 10px}.context-section+.context-section{border-top:1px solid var(--border)}.context-section h3{font-size:13px;margin:0 0 5px}.context-section .data-row{padding:5px 0}.context-section .limits{margin:6px 0 0;font-size:11px}.review-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:9px}.review-actions .primary{text-align:center;flex:1;max-width:260px}.review-view{max-height:40dvh;overflow:auto;padding:12px 18px;border-bottom:1px solid var(--border)}.review-view h2{font-size:14px;margin:0 0 8px}.turn.system{align-self:center;color:var(--muted);font-size:11px;text-align:center;padding:4px 6px}.turn.assistant{white-space:normal}.composer-area{padding:13px 18px;border-top:1px solid var(--border)}.compose{display:flex;align-items:flex-end;gap:6px;border:1px solid var(--border);border-radius:12px;padding:6px;background:var(--card)}.compose:focus-within{border-color:#7598cc}.compose textarea{flex:1;min-width:0;border:0;outline:none;resize:vertical;min-height:40px;max-height:100px;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:8px 5px}.compose button{padding:8px 11px;min-width:45px;text-align:center;min-height:40px}.compose button svg{display:block;margin:auto}.composer-caption{margin:7px 1px 0;color:var(--muted);font-size:11px;display:flex;justify-content:space-between;gap:6px}
+@media(max-width:520px){.chat-log{padding:14px 13px;max-height:37dvh;min-height:132px}.approved-bar,.review-flow,.review-view,.composer-area{padding:10px 13px}.context-list{max-height:28dvh}.scope-choice{gap:5px}.scope-choice label{font-size:11px}.review-actions button{min-height:40px}.context-section .data-row{font-size:11.5px}.review-question{font-size:11.5px}.head .account button{padding:6px 8px}.head .account{gap:5px}}
+</style></head><body><main class="outer">
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
+<section class="panel" aria-labelledby="title">
+<div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.6 · Contextual Intelligence.</strong> Ask first. Intelligence suggests relevant Basecamp data for your review. It cannot change your records.</span></div>
+<div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
+<div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Follow-ups can share only approved, unchanged data plus recent chat. Clear to revoke access in this session.</p></div>
+<div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>What's my workout today?</button><button data-starter disabled>How many steps today?</button><button data-starter disabled>What do I have left to do?</button></div></div></div>
+<div id="review-flow" class="review-flow" hidden>
+<h2>Review relevant data</h2><p class="review-question" id="review-question"></p>
+<div class="scope-choice" id="scope-choice" aria-label="Data categories"><label><input type="checkbox" value="fitness">Fitness</label><label><input type="checkbox" value="nutrition">Nutrition</label><label><input type="checkbox" value="activity">Activity</label><label><input type="checkbox" value="life">Tasks &amp; habits</label><label><input type="checkbox" value="goals">Goals</label></div>
+<div class="review-controls"><label class="field">Date<input type="date" id="review-date"></label><button id="refresh-review">Review selected</button></div>
+<div id="context-list" class="context-list" hidden aria-label="Exact reduced records"></div><p id="review-feedback" class="feedback" role="status" hidden></p>
+<p class="share-copy">Approval allows the displayed records, your questions, and recent replies to be sent to OpenAI during this session. Don't enter private contact details or credentials. Basecamp does not save chats; OpenAI may retain request data. New categories, changed records or dates require a new review.</p>
+<div class="review-actions"><button id="cancel-review">Cancel</button><button class="primary" id="approve" disabled>Approve &amp; send</button></div>
+</div>
+<div class="composer-area"><form class="compose" id="composer"><textarea id="question" placeholder="Ask Intelligence…" aria-label="Message Intelligence" rows="1" maxlength="800" disabled></textarea><button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form><div class="composer-caption"><span id="composer-caption">Read-only · No saved chat</span><span id="chars">0/800</span></div><p id="feedback" class="feedback" role="status" hidden></p></div>
+</section><div class="link-row"><a href="./intelligence-actions.html">Action Intelligence (11.1)</a><a href="./intelligence-awareness.html">Single-category review (10.5)</a><a href="./intelligence-conversation.html">Fictional sample chat</a></div><noscript>JavaScript is required to review your data.</noscript></main><script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
+const config={apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"};
+const app=initializeApp(config,'basecamp-intelligence-alpha');
+const auth=getAuth(app);
+const functions=getFunctions(app,'us-central1'),previewCall=httpsCallable(functions,'basecampIntelligenceContextGroup',{timeout:35000}),contextCall=httpsCallable(functions,'basecampIntelligenceContextual',{timeout:35000});
+const $=id=>document.getElementById(id);
+// ROUTER_START
+const SCOPES_ORDER=['fitness','nutrition','activity','life','goals'];
+const SCOPE_LABELS={fitness:'Fitness',nutrition:'Nutrition',activity:'Activity',life:'Tasks & habits',goals:'Goals'};
+function localDay(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
+function planContext(question,{today=localDay(new Date()),lastScopes=[],lastDate=today}={}){
+ const q=question.toLowerCase().replace(/[’‘]/g,"'");
+ const follow=/\b(?:more|remaining|left|that|those|it|them|until|compare|follow[- ]?up)\b|^(?:and\b|what about\b|how about\b|why\b|can you explain\b)/i.test(q);
+ const overview=/\b(?:how (?:am i|is my day) doing|how(?:'s| is) my day(?: going)?|how(?:'s| is) today going|what(?:'s| is) on today|daily (?:overview|summary|check[- ]?in)|today(?:'s)? (?:overview|summary)|summari[sz]e (?:my day|today)|everything (?:today|on my plate))\b/i.test(q);
+ const patterns={fitness:/\b(?:workout[s]?|training|lift(?:ing|s)?|gym|sets?|reps?|bench press|squat[s]?|strength|cardio|exercise plan|fitness)\b/i,nutrition:/\b(?:meals?|nutrition|macros?|protein|carbs?|fat intake|calorie[s]?|breakfast|lunch|dinner|snack[s]?|food|eat(?:en|ing)?|diet)\b/i,activity:/\b(?:steps?|step count|walk(?:ed|ing)?|exercise minutes?|distance|activity|active minutes|miles?|movement)\b/i,life:/\b(?:task[s]?|to[- ]?dos?|habit[s]?|chore[s]?|checklist|reminder[s]?|left to do|need to do|what do i have left to do)\b/i};
+ let scopes=overview?[...SCOPES_ORDER]:Object.keys(patterns).filter(k=>patterns[k].test(q));
+ if(!overview&&/\b(?:my goals|goal targets|activity goals|habit goals|goal list|weekly workouts|habit completion goal)\b/.test(q)&&!scopes.includes('goals'))scopes.push('goals');
+ if(!scopes.length&&follow&&lastScopes.length)scopes=[...lastScopes];
+ if(!scopes.length&&/\bgoals?\b/.test(q))scopes=['goals'];
+ if(scopes.length&&lastScopes.length&&/\b(?:compare (?:that|those)|in relation to (?:that|those)|how does (?:that|it) compare|and how does (?:that|it))\b/.test(q))scopes=[...new Set([...lastScopes,...scopes])];
+ scopes=SCOPES_ORDER.filter(s=>scopes.includes(s));
+ let date=follow&&lastScopes.length?lastDate:today,unsupported=false;
+ const explicit=[...q.matchAll(/\b\d{4}-\d{2}-\d{2}\b/g)].map(m=>m[0]);
+ const yesterday=/\byesterday\b/.test(q),isToday=/\btoday\b/.test(q),daysAgo=q.match(/\b(\d+) days? ago\b/),twoDays=/\btwo days ago\b/.test(q);
+ if(/\b(?:tomorrow|next week|this week|last week|last month|this month|past \d+ days|last \d+ days|7-day|30-day|weekend)\b/.test(q)||new Set(explicit).size>1||((explicit.length?1:0)+(yesterday?1:0)+(isToday?1:0)+(daysAgo||twoDays?1:0)>1))unsupported=true;
+ if(explicit.length)date=explicit[0];
+ else if(yesterday||daysAgo||twoDays){const n=yesterday?1:twoDays?2:Number(daysAgo[1]);if(n>7)unsupported=true;const d=new Date(today+'T12:00:00');d.setDate(d.getDate()-n);date=localDay(d);}
+ else if(isToday)date=today;
+ const min=new Date(today+'T12:00:00');min.setDate(min.getDate()-7);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date+'T00:00:00Z'))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||date<localDay(min)||date>today)unsupported=true;
+ return {scopes,date:unsupported?today:date,unsupported};
+}
+// ROUTER_END
+
+const choices=[...document.querySelectorAll('#scope-choice input')],starters=[...document.querySelectorAll('[data-starter]')];
+let user=null,authReady=false,pending=false,generation=0,verified=false,approved=null,proposal=null,previewed=null,history=[],lastScopes=[],lastDate='',failedNodes=[];
+const today=localDay(new Date()),min=new Date(today+'T12:00:00');min.setDate(min.getDate()-7);
+$('review-date').min=localDay(min);$('review-date').max=today;$('review-date').value=today;
+function status(text,kind=''){$('status').dataset.kind=kind;$('status-label').textContent=text;}
+function feedback(text=''){ $('feedback').textContent=text;$('feedback').hidden=!text;}
+function reviewFeedback(text=''){ $('review-feedback').textContent=text;$('review-feedback').hidden=!text;}
+function ready(){return !!user&&!pending&&!proposal;}
+function selected(){return SCOPES_ORDER.filter(s=>choices.find(c=>c.value===s)?.checked);}
+function sameSelection(a,b){return a&&b&&a.date===b.date&&a.scopes.join('|')===b.scopes.join('|');}
+function controls(){
+ $('sign-in').hidden=!!user;$('sign-in').disabled=!authReady||pending;
+ $('sign-out').hidden=!user;$('sign-out').disabled=pending;$('clear').hidden=!user;$('clear').disabled=pending;
+ $('question').disabled=!ready();$('send').disabled=!ready()||!$('question').value.trim();
+ $('chars').textContent=$('question').value.length+'/800';starters.forEach(b=>b.disabled=!ready());
+ $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
+ if(approved){$('approved-label').textContent=approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
+ $('view-context').disabled=pending||!!proposal;
+ choices.forEach(c=>c.disabled=pending);$('review-date').disabled=pending;
+ const valid=selected().length&&$('review-date').validity.valid&&$('review-date').value;
+ $('refresh-review').disabled=!proposal||pending||!valid;
+ $('cancel-review').disabled=pending;
+ $('approve').disabled=!proposal||pending||!previewed||!sameSelection(previewed,{scopes:selected(),date:$('review-date').value});
+ $('composer-caption').textContent=approved?'Approved context + recent chat sent on follow-ups':'Review suggested data before sending';
+}
+function latest(){$('log').scrollTop=$('log').scrollHeight;}
+function appendInline(target,value){
+ const pieces=value.split(/(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\*[^*\n]+\*)/g);
+ for(const piece of pieces){
+  if(!piece)continue;
+  let element,content=piece;
+  if((piece.startsWith('**')&&piece.endsWith('**'))||(piece.startsWith('__')&&piece.endsWith('__'))){element=document.createElement('strong');content=piece.slice(2,-2);}
+  else if(piece.startsWith('`')&&piece.endsWith('`')){element=document.createElement('code');content=piece.slice(1,-1);}
+  else if(piece.startsWith('*')&&piece.endsWith('*')){element=document.createElement('em');content=piece.slice(1,-1);}
+  if(element){element.textContent=content;target.append(element);}else target.append(document.createTextNode(piece));
+ }
+}
+function renderReply(target,text){
+ let list=null,kind='';
+ for(const line of text.replace(/\r\n?/g,'\n').split('\n')){
+  if(!line.trim()){list=null;kind='';continue;}
+  const bullet=line.match(/^\s*[-*•]\s+(.+)$/),number=line.match(/^\s*(\d+)\.\s+(.+)$/);
+  if(bullet||number){
+   const nextKind=bullet?'ul':'ol';
+   if(!list||kind!==nextKind){list=document.createElement(nextKind);kind=nextKind;if(number){const n=Number(number[1]);if(Number.isSafeInteger(n)&&n>0&&n<1000)list.start=n;}target.append(list);}
+   const item=document.createElement('li');appendInline(item,bullet?bullet[1]:number[2]);list.append(item);continue;
+  }
+  list=null;kind='';
+  const heading=line.match(/^\s*#{1,4}\s+(.+)$/);
+  const paragraph=document.createElement('p');
+  if(heading){const strong=document.createElement('strong');appendInline(strong,heading[1]);paragraph.append(strong);}
+  else appendInline(paragraph,line);
+  target.append(paragraph);
+ }
+}
+
+
+function add(text,kind){const el=document.createElement('div');el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
+function initialStatus(){status(!user?'Sign in to test':approved?(verified?'Live AI · Context approved':'Context approved'):'Signed in · Ask a question',approved&&verified?'live':user?'ready':'');}
+function resetAll(){
+ approved=null;proposal=null;previewed=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
+ $('question').value='';$('context-list').replaceChildren();$('context-list').hidden=true;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
+ [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;feedback();reviewFeedback();controls();
+}
+function drawContexts(target,contexts){
+ target.replaceChildren();
+ for(const {context} of contexts){const section=document.createElement('section');section.className='context-section';const h=document.createElement('h3');h.textContent=context.category+' · '+context.date;section.append(h);
+ for(const item of context.rows){const div=document.createElement('div');div.className='data-row';const label=document.createElement('strong');label.textContent=item.label;const value=document.createElement('span');value.textContent=item.value;div.append(label,value);section.append(div);}
+ const list=document.createElement('ul');list.className='limits';for(const item of context.limitations){const li=document.createElement('li');li.textContent=item;list.append(li);}section.append(list);target.append(section);}
+}
+function checkSensitive(text){return /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text)||/\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b/.test(text)||/\bAIza[A-Za-z0-9_-]{30,}\b/.test(text)||/\b\d{3}-\d{2}-\d{4}\b/.test(text)||/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text);}
+function errorMessage(error){const code=String(error?.code||'');if(code.endsWith('permission-denied'))return 'This account is not authorized for Alpha.';if(code.endsWith('unauthenticated'))return 'Please sign in again.';if(code.endsWith('resource-exhausted'))return 'The Alpha usage limit was reached. Try again later.';if(code.endsWith('failed-precondition'))return 'Context changed or the service needs attention. Review the context again.';if(code.endsWith('invalid-argument'))return 'Shorten the message, remove private details, or choose a supported date.';return 'Intelligence is temporarily unavailable. Try again shortly.';}
+async function loadReview(){
+ if(!proposal||pending||!selected().length||!$('review-date').validity.valid)return;
+ const scopes=selected(),date=$('review-date').value,ticket=generation;previewed=null;$('context-list').replaceChildren();$('context-list').hidden=true;pending=true;controls();reviewFeedback('Reading the selected records…');status('Preparing context · No AI request','ready');
+ try{
+ const result=await previewCall({scopes,date,review:true});if(generation!==ticket||!proposal)return;
+ const data=result.data,contexts=data?.contexts;
+ if(data?.mode!=='context-review-only'||data.date!==date||!Array.isArray(contexts)||contexts.length!==scopes.length||contexts.some((v,i)=>v.scope!==scopes[i]||v.context?.date!==date||!Array.isArray(v.context.rows)||!Array.isArray(v.context.limitations)||!/^[a-f0-9]{64}$/.test(v.digest)))throw Error('Invalid review');
+ previewed={scopes,date,contexts};drawContexts($('context-list'),contexts);$('context-list').hidden=false;reviewFeedback();status('Review ready · Nothing sent to OpenAI','ready');
+ }catch(e){if(generation===ticket){reviewFeedback(errorMessage(e));status('Context review unavailable','error');}}
+ finally{if(generation===ticket){pending=false;controls();}}
+}
+function invalidateReview(){previewed=null;$('context-list').replaceChildren();$('context-list').hidden=true;reviewFeedback('Review the updated selection before sending.');controls();}
+async function beginReview(question,plan){
+ if(!user||pending)return;
+ proposal={question};previewed=null;$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');$('review-question').textContent='Question: '+question;
+ choices.forEach(c=>c.checked=plan.scopes.includes(c.value));$('review-date').value=plan.date;
+ $('context-list').replaceChildren();$('context-list').hidden=true;controls();
+ if(plan.unsupported){reviewFeedback('This Alpha supports one date in the last seven days. Choose a date or rephrase.');return;}
+ if(!plan.scopes.length){reviewFeedback('No specific Basecamp category was identified. Choose a category or rephrase.');return;}
+ await loadReview();
+}
+function contextHistory(question){const recent=history.slice(-8);while(recent.length&&recent.reduce((sum,m)=>sum+m.text.length,question.length)>8000)recent.splice(0,2);return [...recent,{role:'user',text:question}];}
+async function sendApproved(question,scopes,date){
+ if(!user||pending||!approved||date!==approved.date||scopes.some(s=>!approved.scopes.includes(s)))return;
+ failedNodes.forEach(n=>n.remove());failedNodes=[];feedback();
+ const messages=contextHistory(question);if(messages.some(m=>checkSensitive(m.text))){feedback('Private contact details or credentials were detected. Clear the conversation before continuing.');return;}
+ const digests=Object.fromEntries(scopes.map(s=>[s,approved.contexts.find(c=>c.scope===s).digest]));
+ const ticket=generation;pending=true;$('intro').hidden=true;$('question').value='';const bubble=add(question,'user'),wait=add('Intelligence is thinking…','pending');status('Requesting live response…','ready');controls();
+ let stale=false;
+ try{
+ const result=await contextCall({scopes,date,digests,consent:'context-chat-v1',messages});if(generation!==ticket)return;
+ if(result.data?.mode!=='live-contextual'||typeof result.data.text!=='string'||!result.data.text.trim())throw Error('Invalid response');
+ wait.remove();add(result.data.text,'assistant');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;verified=true;status('Live AI · Contextual response','live');
+ }catch(e){
+ if(generation!==ticket)return;wait.remove();
+ if(String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){
+ bubble.remove();add('The records changed. Review the updated context to continue.','system');approved=null;history=[];lastScopes=[];lastDate='';verified=false;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');stale=true;
+ }else{failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Live request failed','error');}
+ }finally{if(generation===ticket){pending=false;controls();}}
+ if(stale&&generation===ticket)await beginReview(question,{scopes,date,unsupported:false});
+}
+async function ask(value){
+ if(!ready())return;const question=value.trim();if(!question)return;if(question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
+ feedback();
+ // Do not send a free-form question or personal context to OpenAI before review.
+ const plan=planContext(question,{today,lastScopes,lastDate:lastDate||today});
+ if(!plan.unsupported&&plan.scopes.length&&approved&&plan.date===approved.date&&plan.scopes.every(s=>approved.scopes.includes(s)))await sendApproved(question,plan.scopes,plan.date);
+ else await beginReview(question,plan);
+}
+$('approve').addEventListener('click',async()=>{
+ if(!proposal||pending||!previewed||!sameSelection(previewed,{scopes:selected(),date:$('review-date').value}))return;
+ const question=proposal.question,next=previewed;
+ if(approved&&history.length){add('Context reviewed again. Prior chat is no longer sent.','system');}
+ approved=next;proposal=null;previewed=null;history=[];lastScopes=[];lastDate='';$('context-list').replaceChildren();$('context-list').hidden=true;drawContexts($('approved-rows'),approved.contexts);controls();
+ await sendApproved(question,approved.scopes,approved.date);
+});
+$('cancel-review').addEventListener('click',()=>{if(pending||!proposal)return;$('question').value=proposal.question;proposal=null;previewed=null;$('context-list').replaceChildren();reviewFeedback();initialStatus();controls();});
+$('refresh-review').addEventListener('click',loadReview);
+choices.forEach(c=>c.addEventListener('change',invalidateReview));$('review-date').addEventListener('change',invalidateReview);
+$('view-context').addEventListener('click',()=>{if(!approved||pending||proposal)return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));});
+$('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
+$('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
+$('clear').addEventListener('click',()=>{if(!pending){resetAll();initialStatus();}});
+try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;generation++;pending=false;authReady=true;resetAll();$('intro-copy').textContent=user?'Ask about your day. Review suggested data once, then ask follow-ups.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
+$('question').addEventListener('input',()=>{feedback();controls();});$('composer').addEventListener('submit',e=>{e.preventDefault();ask($('question').value);});
+$('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask($('question').value);}});
+starters.forEach(b=>b.addEventListener('click',()=>ask(b.textContent)));
+</script></body></html>

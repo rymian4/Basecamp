@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "Basecamp",
+  "short_name": "Basecamp",
+  "description": "Training, nutrition, habits and everyday life",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fa",
+  "theme_color": "#243447",
+  "icons": [
+    {
+      "src": "./icons/basecamp-mountain-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/basecamp-mountain-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
