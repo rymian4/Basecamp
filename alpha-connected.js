@@ -1,6 +1,9 @@
-// Alpha 11.2. Separate tab session, live reads, explicit review and transactional saves.
-import {FRAME_PERMISSIONS,extractSnapshot,sandboxPage} from './alpha-sandbox.js?build=11.2';
-import {readPlanner,equal,describeChanges,proposedPlanner,syncPlanner,draftText,recoverDraft} from './alpha-sync.js?build=11.2';
+// Keep the 11.2 recovery key so a reload never strands an existing tab draft.
+// Alpha 11.3. Separate tab session, live reads, explicit review and transactional saves.
+import {FRAME_PERMISSIONS,extractSnapshot,sandboxPage} from './alpha-sandbox.js?build=11.3';
+import {createAlphaSheet} from './alpha-sheet.js?build=11.3';
+import {mergePlanner} from './alpha-merge.js?build=11.3';
+import {readPlanner,validateEdit,equal,describeChanges,proposedPlanner,syncPlanner,draftText,recoverDraft} from './alpha-sync.js?build=11.3';
 const CONFIG={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-planner-e6f56.firebaseapp.com",projectId:"meal-planner-e6f56",storageBucket:"meal-planner-e6f56.firebasestorage.app",messagingSenderId:"352648482315",appId:"1:352648482315:web:3e0bbf95531543b82a410e"};
 const byId=id=>document.getElementById(id);
 function status(message='',error=false){
@@ -40,40 +43,129 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
    default:return 'Couldn’t confirm the save. Your draft is still here. Check your connection and try again.';
   }
  }
+ const details=byId('activity-dialog');
+ function renderDetails(r){
+  const data=r.remote;
+  const stamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?Date.parse(value):0;
+  const pretty=time=>new Date(time).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const day=value=>new Date(value+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const validDate=key=>/^\d{4}-\d{2}-\d{2}$/.test(key)&&stamp(key);
+  const records=Object.entries(data?.workoutImportReceipts||{}).filter(([key,item])=>validDate(key)&&stamp(item?.appliedAt)).sort((a,b)=>stamp(b[1].appliedAt)-stamp(a[1].appliedAt));
+  const health=stamp(data?.healthSnapshot?.exportedAt);
+  byId('activity-live').textContent=!data?'No verified cloud copy available.':r.offline?'Connection interrupted. Showing the last saved data.':r.incoming||!equal(r.base,data)?'Cloud updates are waiting to display.':dirty(r)?'Connected. Your planner edits are waiting for review.':'Connected to your saved planner.';
+  byId('activity-workout').textContent=records.length?pretty(stamp(records[0][1].appliedAt))+' · For '+day(records[0][0]):'No import receipt available';
+  byId('activity-health').textContent=health?pretty(health):'No dated export available';
+  const overlap=Object.keys(data?.trainingRestDays||{}).filter(key=>validDate(key)&&data.workoutLogs?.[key]?.importSource==='chatgpt'&&!data.workoutRemovedDates?.[key]).sort().at(-1);
+  byId('activity-warning').hidden=!overlap;
+  byId('activity-warning').textContent=overlap?'An automatic workout arrived on a planned rest day ('+day(overlap)+'). Check that date in Fitness.':'';
+ }
+ byId('sync-details').onclick=()=>{
+  if(!active?.ready||!current(active)||details.open)return;
+  renderDetails(active);details.showModal();
+ };
+ byId('activity-done').onclick=()=>details.close();
  function toolbar(r){
+  if(details.open)renderDetails(r);
   const state=byId('sync-state'),changed=dirty(r),different=!equal(r.remote,r.base);
-  state.textContent=r.saving?'Saving…':r.broken?'Editor stopped · Reload':r.invalid?r.warning:
+  state.textContent=r.saving?'Saving…':r.broken?'Editor stopped · Reload':r.invalid?r.warning:!r.remote?'Check cloud connection':
    r.noStorage?'Unsaved · Keep tab open':changed?(r.warning?'Check draft':different?'Unsaved · Cloud updated':'Unsaved changes'):
-   different?(r.saved?'Saved · Reload for updates':'Updates available'):r.offline?'Offline':r.saved?'Saved to Basecamp':'Alpha 11.2 · My data';
+   different?(r.incoming?'Updating…':'Updates available'):r.offline?'Offline':r.saved?'Saved to Basecamp':'Alpha 11.3 · My data';
   state.toggleAttribute('data-warning',!!(r.invalid||r.broken||r.noStorage||r.warning||r.offline));
   byId('review').hidden=!changed||r.broken||r.invalid;
   for(const id of ['refresh','close','review','save','back-edit','backup'])byId(id).disabled=!!r.saving;
+  byId('review').disabled=!!r.saving||!!r.incoming;
+  chat.annotate(r);
   byId('save').textContent=r.saving?'Saving…':'Save to Basecamp';
+ }
+ const chat=createAlphaSheet({win:window,doc:document,origin:location.origin,current,dirty,
+  onSaved:readAfterConfirmation,onReturn:refresh});
+ // Until the editor acknowledges a new view, its original baseline remains
+ // authoritative. A late reply must never replace more recent input.
+ function refresh(r){
+  if(!current(r)||!r.ready||r.broken||r.invalid||r.saving||r.incoming||review.open||!r.remote||r.offline)return;
+  clearTimeout(r.retry);
+  if(equal(r.remote,r.base))return;
+  let data=r.remote;
+  if(dirty(r)){
+   try{
+    data=mergePlanner(r.remote,r.base,r.desired);
+    validateEdit(r.remote,data);
+   }catch(error){
+    r.warning=problem(error);toolbar(r);return;
+   }
+  }
+  const id=++r.sequence;
+  r.incoming={id,revision:r.revision,base:r.remote,data};
+  toolbar(r);
+  try{r.port.postMessage({type:'refresh',revision:r.revision,id,data})}
+  catch{fail(r)}
+ }
+ function refreshReply(r,msg){
+  const pending=r.incoming;
+  if(!pending||pending.id!==msg.id)return;
+  r.incoming=null;
+  if(msg.type==='applied'){
+   if(pending.revision!==r.revision)return fail(r);
+   r.base=pending.base;
+   r.desired=r.initial=r.opened=pending.data;
+   r.warning='';r.saved=false;r.attempts=0;
+   remember(r);
+   toolbar(r);
+   refresh(r);
+  }else{
+   toolbar(r);
+   // Editors, swipes and timers may temporarily block a redraw. The frame
+   // sends 'idle' when available. A capped backoff also covers timer expiry.
+   const delay=Math.min(15000,750*2**Math.min(5,r.attempts++));
+   r.retry=setTimeout(()=>{if(current(r)&&!document.hidden)refresh(r)},delay);
+  }
+ }
+ function receiveCloud(r,snap){
+  if(!current(r)||snap.metadata?.hasPendingWrites)return;
+  r.offline=!!snap.metadata?.fromCache;
+  if(!r.offline){
+   r.cloudVersion++;
+   try{r.remote=readPlanner(snap)}
+   catch{r.remote=null}
+  }
+  toolbar(r);refresh(r);
+ }
+ async function readAfterConfirmation(r){
+  if(!current(r)||!r.ready)return;
+  const version=r.cloudVersion,ticket=++r.readTicket;
+  try{
+   const snapshot=await getDocFromServer(r.ref);
+   if(current(r)&&ticket===r.readTicket&&version===r.cloudVersion)receiveCloud(r,snapshot);
+  }catch{
+   if(current(r)&&version===r.cloudVersion&&ticket===r.readTicket){r.offline=true;toolbar(r)}
+  }
  }
  function watch(r){
   if(!onSnapshot)return;
-  // A live edit can be in progress in the embedded screen. Never replace it
-  // behind the user's back. Announce a fresh baseline and offer Reload.
-  r.stop=onSnapshot(r.ref,{includeMetadataChanges:true},snap=>{
-   if(!current(r)||snap.metadata?.hasPendingWrites)return;
-   r.offline=!!snap.metadata?.fromCache;
-   if(!r.offline){
-    try{r.remote=readPlanner(snap)}catch{r.remote=null}
-   }
-   toolbar(r);
-  },()=>{if(current(r)){r.offline=true;toolbar(r)}});
+  r.stop=onSnapshot(r.ref,{includeMetadataChanges:true},snap=>receiveCloud(r,snap),()=>{
+   if(current(r)){r.offline=true;toolbar(r)}
+  });
  }
+ review.addEventListener('close',()=>{if(active?.ready)refresh(active)});
+ window.addEventListener('online',()=>{if(active?.ready)readAfterConfirmation(active)});
+ document.addEventListener?.('visibilitychange',()=>{
+  if(document.hidden||!active?.ready)return;
+  if(active.offline)readAfterConfirmation(active);else refresh(active);
+ });
  byId('forget').onclick=()=>{
   if(active||!user||!confirm('Discard this tab’s unsaved draft?'))return;
   forget(user.uid);display();status();
  };
  byId('review').onclick=()=>{
   const r=active;
-  if(!r?.ready||r.invalid||r.broken||r.saving||!current(r)||!dirty(r)||review.open)return;
+  if(!r?.ready||r.invalid||r.broken||r.saving||r.incoming||!current(r)||!dirty(r)||review.open)return;
   r.reviewed=r.desired;
   byId('review-account').textContent=user.email||'Signed-in account';
   byId('review-info').textContent=equal(r.remote,r.base)?'These updates will appear in your live planner on all devices.':
    'Your planner changed elsewhere. Independent edits will be combined. Conflicting changes will stop the save.';
+  if(Object.keys(r.desired.trainingRestDays||{}).some(d=>!r.base.trainingRestDays?.[d])){
+   byId('review-info').textContent+=' An automatic workout can still arrive on a planned rest day.';
+  }
   const list=byId('change-list');list.replaceChildren();
   for(const [title,detail] of describeChanges(r.base,r.desired)){
    const li=document.createElement('li'),note=document.createElement('span');
@@ -85,7 +177,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
  byId('backup').onclick=()=>{
   const r=active;
   if(!r?.reviewed||!review.open||r.saving||!current(r))return;
-  const url=URL.createObjectURL(new Blob([JSON.stringify({format:'basecamp-alpha-11.2-draft',data:r.reviewed},null,2)],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([JSON.stringify({format:'basecamp-alpha-11.3-draft',data:r.reviewed},null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='basecamp-draft-'+new Date().toISOString().slice(0,10)+'.json';
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
  };
@@ -94,15 +186,18 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
  byId('save').onclick=async()=>{
   const r=active;
   if(!r?.ready||!current(r)||r.invalid||r.broken||r.saving||!review.open||r.reviewed!==r.desired||!dirty(r))return;
-  const desired=r.reviewed;
+  const desired=r.reviewed,cloudVersion=r.cloudVersion;
   r.saving=true;toolbar(r);byId('problem').textContent='';
   try{
    const result=await syncPlanner({db:r.db,ref:r.ref,runTransaction,serverTimestamp,
     base:r.base,desired,current:()=>current(r)&&!r.broken&&r.reviewed===desired});
    if(!current(r))return;
-   // Subsequent edits originate in the visible frame, not the newly merged
-   // cloud view. Retain its exact baseline until the user elects to reload.
-   r.base=desired;r.remote=result.planner;r.saved=true;r.warning='';r.reviewed=null;
+   // A listener may have observed a later commit during this save. Verify
+   // again before rendering if the transaction and listener disagree.
+   r.base=desired;r.saved=true;r.warning='';r.reviewed=null;
+   if(r.cloudVersion!==cloudVersion&&!equal(r.remote,result.planner)){
+    r.remote=result.planner;readAfterConfirmation(r);
+   }else r.remote=result.planner;
    remember(r);review.close();
   }catch(err){
    if(!current(r))return;
@@ -110,7 +205,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
    byId('problem').textContent=r.warning;byId('problem').scrollIntoView({block:'nearest'});
    if(!r.reviewed)review.close();
   }finally{
-   if(current(r)){r.saving=false;toolbar(r)}
+   if(current(r)){r.saving=false;toolbar(r);refresh(r)}
   }
  };
 
@@ -137,7 +232,10 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
   const old=active;
   active=null;
   if(old){
-   old.stop?.();
+   chat.reset();clearTimeout(old.retry);old.stop?.();
+   if(details.open)details.close();
+   for(const id of ['activity-workout','activity-health','activity-live','activity-warning','review-account','problem'])byId(id).textContent='';
+   byId('change-list').replaceChildren();
    if(review.open)review.close();
    clearTimeout(old.timer);
    old.abort.abort();
@@ -163,7 +261,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
  function fail(request,message){
   if(!current(request))return;
   if(request.ready){
-   request.broken=true;request.frame.inert=true;request.reviewed=null;
+   chat.reset();clearTimeout(request.retry);request.broken=true;request.frame.inert=true;request.reviewed=null;
    if(review.open&&!request.saving)review.close();
    toolbar(request);return;
   }
@@ -172,6 +270,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
  // Accept a single port from this specific opaque-origin frame. No other
  // window, message or subsequent navigation gets the planner.
  window.addEventListener('message',e=>{
+  chat.message(e);
   const request=active;
   if(!request?.copy||!request.frame?.contentWindow||request.port||e.data!=='basecamp:preview-port'||e.source!==request.frame.contentWindow||
      e.origin!=='null'||e.ports?.length!==1||!current(request))return;
@@ -180,7 +279,24 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
   port.onmessage=event=>{
    if(!current(request))return;
    const msg=event.data;
+   if(request.ready&&!request.broken&&msg&&typeof msg==='object'){
+    if(msg.type==='intelligence'){
+     if(!review.open)chat.open(request,msg);
+     return;
+    }
+    if(msg.type==='access'){
+     if(!review.open&&!request.saving&&Object.keys(msg).length===1){
+      Promise.resolve(window.BasecampAccess?.edit?.(request.uid)).then(()=>{
+       if(current(request))request.port.postMessage({type:'focus'});
+      });
+     }
+     return;
+    }
+    if(msg.type==='idle'){refresh(request);return}
+    if(msg.type==='applied'||msg.type==='deferred'){refreshReply(request,msg);return}
+   }
    if(msg?.type==='edit'&&request.ready&&!request.broken){
+    request.revision++;
     request.reviewed=null;
     if(review.open&&!request.saving)review.close();
     try{
@@ -188,7 +304,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
      request.invalid=false;request.saved=false;request.warning='';
      remember(request);
     }catch(e){request.invalid=true;request.warning=problem(e)}
-    toolbar(request);return;
+    toolbar(request);refresh(request);return;
    }
    if(request.ready||msg?.type!=='ready'||!equal(msg.data,request.opened))return fail(request);
    clearTimeout(request.timer);
@@ -202,12 +318,12 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
  });
  async function load(){
   if(busy||away||!eligible(user)||auth.currentUser!==user||active)return;
-  const request=active={uid:user.uid,abort:new AbortController()};
+  const request=active={uid:user.uid,abort:new AbortController(),revision:0,sequence:0,cloudVersion:0,readTicket:0,attempts:0};
   request.timer=setTimeout(()=>fail(request,'The preview took too long. Check your connection and try again.'),30000);
   display();
   status('Preparing the preview…');
   try{
-   const response=await fetch('./alpha.html?build=11.2',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
+   const response=await fetch('./alpha.html?build=11.3',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
    if(!response.ok)throw Error();
    const html=await extractSnapshot(await response.text());
    if(!current(request))return;
@@ -229,7 +345,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
    request.resume=!!draft;request.warning=conflict?problem({code:'conflict'}):'';
    byId('preview').appendChild(frame);
   }catch{
-   fail(request,readDraft(request.uid)?'Couldn’t load the saved planner with this draft. Check your connection and try again.':request.frame?'Couldn’t verify your saved planner. Check your account and connection, then try again.':'Couldn’t verify Alpha 11.2. Reload this page and try again.');
+   fail(request,readDraft(request.uid)?'Couldn’t load the saved planner with this draft. Check your connection and try again.':request.frame?'Couldn’t verify your saved planner. Check your account and connection, then try again.':'Couldn’t verify Alpha 11.3. Reload this page and try again.');
   }
  }
  byId('load').onclick=load;

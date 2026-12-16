@@ -55,7 +55,7 @@ async function harness({storage=new Map(),blocked=false}={}){
  const user={uid:'u1',email:'alice@example.test',emailVerified:true,providerData:[{providerId:'google.com'}]};
  const auth={currentUser:null},db={},timestamp='server-time';
  function node(id){
-  return {id,textContent:'',open:false,children:[],classList:{toggle(){}},events:{},
+  return {id,textContent:'',open:false,children:[],classList:{toggle(){}},events:{},style:{setProperty(){}},
    addEventListener(type,fn){this.events[type]=fn},
    toggleAttribute(key,value){this[key]=value},
    setAttribute(key,value){this[key]=value},
@@ -80,11 +80,11 @@ async function harness({storage=new Map(),blocked=false}={}){
   }
  };
  const source=controller.replace(/^import .*$/gm,'').replace(/^initialize\(\);$/m,'return start;');
- const modules={...await helpers,...await sync};
+ const modules={...await helpers,...await sync,...await import('../alpha-sheet.js'),...await import('../alpha-merge.js')};
  const start=new Function('window','document','location','fetch','confirm','modules','setTimeout',
   'const {'+Object.keys(modules).join(',')+'}=modules;\n'+source
  )(window,document,{origin:'https://example.test'},async (url,opts)=>{
-  assert.equal(url,'./alpha.html?build=11.2');
+  assert.equal(url,'./alpha.html?build=11.3');
   assert.equal(opts.credentials,'omit');
   assert.equal(opts.cache,'no-store');
   return {ok:true,text:async()=>alpha}
@@ -142,7 +142,7 @@ async function harness({storage=new Map(),blocked=false}={}){
   events.beforeunload({preventDefault(){prevented=true}});
   return prevented;
  }
- const h={events,byId,frames,handshake,bindings,change,user,reads,waitRead,transactions,writes,listeners,prompts,storage,open,leaving,allowDiscard:false};
+ const h={window,events,byId,frames,handshake,bindings,change,user,reads,waitRead,transactions,writes,listeners,prompts,storage,open,leaving,allowDiscard:false};
  return h;
 }
 test('explicit load, correct account, single delivery, no writes on open or disposal',async()=>{
@@ -265,7 +265,7 @@ test('dirty close and reload require discard. A page refresh offers same-tab rec
  assert.deepEqual(clean.sent[0],blank());
  assert.equal(next.storage.size,0);
 });
-test('cloud edits are announced, not applied to the active frame. Independent changes survive later saves',async()=>{
+test('cloud edits wait for the editor, independent changes survive later saves',async()=>{
  const h=await harness(),el=h.byId;
  h.change(h.user);
  const port=await h.open(),listener=h.listeners[0];
@@ -273,14 +273,20 @@ test('cloud edits are announced, not applied to the active frame. Independent ch
  listener.next(snapshot(cloud,{hasPendingWrites:true,fromCache:false}));
  assert.doesNotMatch(el('sync-state').textContent,/Updates/);
  listener.next(snapshot(cloud));
- assert.match(el('sync-state').textContent,/Updates/);
- port.edit(example('Tea'));el('review').onclick();
+ assert.equal(port.sent.at(-1).type,'refresh');
+ assert.deepEqual(port.sent.at(-1).data,cloud);
+ const receive=(type,id)=>port.onmessage({data:{type,id}});
+ // A change typed between a server event and the matching render must win.
+ port.edit(example('Tea'));receive('deferred',port.sent.at(-1).id);
+ el('review').onclick();
  assert.match(el('review-info').textContent,/changed elsewhere/);
  const save=el('save').onclick();h.transactions[0].resolve(snapshot(cloud));await save;
- assert.equal(port.sent.length,1);
- assert.match(el('sync-state').textContent,/Reload/);
+ assert.equal(port.sent.at(-1).type,'refresh');
+ assert.equal(port.sent.at(-1).revision,1);
+ receive('applied',port.sent.at(-1).id);
+ assert.equal(el('review').hidden,true);
  assert.deepEqual(Object.keys(h.writes[0].patch).sort(),['data.groceries','updatedAt']);
- port.edit(example('Juice'));el('review').onclick();
+ port.edit({...cloud,...example('Juice')});el('review').onclick();
  const again=el('save').onclick();h.transactions[1].resolve(snapshot({...cloud,...example('Tea')}));await again;
  assert.deepEqual(Object.keys(h.writes[1].patch).sort(),['data.groceries','updatedAt']);
  assert.equal(h.writes[1].patch['data.groceries'][0].name,'Juice');
@@ -343,5 +349,87 @@ test('initial render discrepancies, protected changes and failed ports cannot au
  assert.ok(h.frames.at(-1).inert&&!el('changes').open&&el('review').hidden);
  assert.equal(h.storage.size,1);
  await el('save').onclick();
+ assert.equal(h.transactions.length,0);
+});
+test('a new health reading and workout merge into a grocery draft without writing them back',async()=>{
+ const h=await harness(),el=h.byId;h.change(h.user);
+ const port=await h.open(),listener=h.listeners[0];
+ const delivered={...blank(),healthSnapshot:{series:{steps:[{date:'2026-12-16',value:4260}]}},
+  workoutLogs:{'2026-12-16':{title:'Delivery',exercises:[],sourceSha:'a1',importSource:'chatgpt'}}};
+ port.edit(example('Pears'));listener.next(snapshot(delivered));
+ const req=port.sent.at(-1);
+ assert.deepEqual(req,{type:'refresh',id:1,revision:1,data:{...delivered,...example('Pears')}});
+ port.onmessage({data:{type:'applied',id:1}});
+ assert.equal(h.transactions.length,0);
+ el('review').onclick();assert.equal(el('change-list').children.length,1);
+ assert.equal(el('change-list').children[0].textContent,'Groceries');
+ const take=el('save').onclick();h.transactions[0].resolve(snapshot(delivered));await take;
+ assert.deepEqual(Object.keys(h.writes[0].patch),['data.groceries','updatedAt']);
+});
+test('deferral, stale replies, later events and colliding records cannot erase a local draft',async()=>{
+ const h=await harness(),el=h.byId;h.change(h.user);
+ const port=await h.open(example('Tea')),listener=h.listeners[0];
+ const act=(type,id)=>port.onmessage({data:{type,id}});
+ listener.next(snapshot({...example('Tea'),goals:{steps:5000}}));
+ listener.next(snapshot({...example('Tea'),goals:{steps:6000}}));
+ assert.equal(port.sent.length,2);
+ act('deferred',1);act('idle');assert.equal(port.sent.at(-1).data.goals.steps,6000);
+ act('applied',1);act('applied',2);assert.equal(h.leaving(),false);
+ port.edit({...example('Coffee'),goals:{steps:6000}});
+ listener.next(snapshot({...example('Water'),goals:{steps:6000}}));
+ assert.equal(port.sent.length,3);
+ el('review').onclick();assert.match(el('problem').textContent,/same records/);
+ assert.equal(h.storage.size,1);assert.equal(h.transactions.length,0);
+});
+test('an Intelligence receipt refreshes from Firestore only, same account, no write or navigation replay',async()=>{
+ const h=await harness(),el=h.byId;h.change(h.user);
+ const port=await h.open();
+ port.onmessage({data:{type:'intelligence',section:'life',destination:'tasks'}});
+ const chat=el('chat-host').children.at(-1),source=chat.contentWindow;
+ source.postMessage=()=>{};
+ assert.equal(h.window.basecampAlphaAccountMatches(source,'u1'),true);
+ assert.equal(h.window.basecampAlphaAccountMatches(source,'u2'),false);
+ const signal=(type,extra={})=>h.events.message({origin:'https://example.test',source,data:{type},...extra});
+ signal('basecamp:intelligence-ready');
+ signal('basecamp:intelligence-saved',{origin:'null'});
+ signal('basecamp:intelligence-saved',{source:{}});
+ signal('basecamp:intelligence-saved',{data:{type:'basecamp:intelligence-saved',data:example('Forged')}});
+ assert.equal(h.reads.length,1);
+ el('chat-close').onclick();
+ signal('basecamp:intelligence-saved');
+ assert.equal(h.reads.length,2);
+ const saved=example('Confirmed');
+ h.reads[1].resolve(snapshot(saved));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(port.sent.at(-1).type,'refresh');assert.deepEqual(port.sent.at(-1).data,saved);
+ port.onmessage({data:{type:'applied',id:port.sent.at(-1).id}});
+ assert.equal(h.transactions.length,0);assert.equal(h.storage.size,0);
+ h.change({...h.user,uid:'u2'});
+ signal('basecamp:intelligence-saved');assert.equal(h.reads.length,2);
+ assert.equal(h.window.basecampAlphaAccountMatches(source,'u1'),false);
+});
+test('sync details reflect only the signed-in account’s latest receipts and flag a workout on a rest day',async()=>{
+ const h=await harness(),el=h.byId;h.change(h.user);
+ const date='2026-12-16',at='2026-12-16T19:00:00.000Z';
+ const imported={...blank(),workoutImportReceipts:{[date]:{appliedAt:at},'2026-01-10':{appliedAt:'2026-01-09T12:00:00.000Z'}},
+  workoutLogs:{[date]:{importSource:'chatgpt',title:'Routine',exercises:[],sets:{}}},
+  trainingRestDays:{[date]:{planned:true}},healthSnapshot:{exportedAt:at}};
+ await h.open(imported);
+ el('sync-details').onclick();
+ assert.equal(el('activity-dialog').open,true);
+ assert.ok(el('activity-workout').textContent.startsWith(el('activity-health').textContent+' · For '));
+ assert.match(el('activity-health').textContent,/2026/);
+ assert.equal(el('activity-warning').hidden,false);
+ assert.match(el('activity-warning').textContent,/rest day/);
+ h.listeners[0].next(snapshot(blank()));
+ assert.equal(el('activity-warning').hidden,true);
+ assert.match(el('activity-health').textContent,/No dated/);
+ assert.match(el('activity-workout').textContent,/No import/);
+ el('activity-done').onclick();
+ assert.equal(el('activity-dialog').open,false);
+ el('sync-details').onclick();h.change(null);
+ assert.equal(el('activity-dialog').open,false);
+ assert.equal(el('activity-workout').textContent,'');
+ assert.equal(el('activity-health').textContent,'');
  assert.equal(h.transactions.length,0);
 });

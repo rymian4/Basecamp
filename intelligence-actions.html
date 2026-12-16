@@ -115,6 +115,7 @@
 #workspace[data-embedded="planner"]{max-width:none;margin:0;padding:0;min-height:100dvh}
 #workspace[data-embedded="planner"] .top,#workspace[data-embedded="planner"] .head h1{display:none}
 #workspace[data-embedded="planner"] .panel{border:0;border-radius:0;box-shadow:none}
+#workspace[data-connected-alpha] .link-row{display:none}
 #workspace[data-embedded="planner"] .planner-link::after{content:"›"}
 #workspace[data-embedded="planner"][data-layout="chat"]{padding:0;min-height:0;height:100dvh}
 #workspace[data-embedded="planner"] .head{padding:8px 14px}
@@ -277,14 +278,9 @@
 <div class="composer-area" id="composer-area"><form class="compose" id="composer"><textarea id="question" placeholder="Ask Intelligence…" aria-label="Message Intelligence" rows="1" enterkeyhint="send" maxlength="800" disabled></textarea><button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form><div class="composer-caption"><span id="composer-caption">Review changes before saving</span><button type="button" id="use-my-data" class="data-link">Use my data</button><button type="button" id="general-only" class="data-link" title="Ask without planner records or previous changes" hidden>General only</button><span id="chars">0/800</span></div><p id="feedback" class="feedback" role="status" hidden></p></div>
 </section><div class="link-row"><a href="./intelligence-context.html">Read-only Intelligence (10.6)</a><a href="./intelligence-conversation.html">Fictional sample chat</a></div><noscript>JavaScript is required to review your data.</noscript></main><script src="./intelligence-access.js?build=11.1"></script><script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getAuth, initializeAuth, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
 const config={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-planner-e6f56.firebaseapp.com",projectId:"meal-planner-e6f56",storageBucket:"meal-planner-e6f56.firebasestorage.app",messagingSenderId:"352648482315",appId:"1:352648482315:web:3e0bbf95531543b82a410e"};
-const app=initializeApp(config,'basecamp-intelligence-alpha');
-const auth=getAuth(app);
-const functions=getFunctions(app,'us-central1'),previewCall=httpsCallable(functions,'basecampIntelligenceContextGroup',{timeout:35000}),contextCall=httpsCallable(functions,'basecampIntelligenceContextual',{timeout:65000}),chatCall=httpsCallable(functions,'basecampIntelligenceChat',{timeout:65000}),handoffCall=httpsCallable(functions,'basecampIntelligenceHandoff',{timeout:50000});
-const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlanContext',{timeout:35000}),mealPlanCall=httpsCallable(functions,'basecampIntelligenceMealPlan',{timeout:125000}),mealContextCall=httpsCallable(functions,'basecampIntelligenceMealPlanContext',{timeout:35000});
-const continueCall=httpsCallable(functions,'basecampIntelligenceContinueChat',{timeout:65000}),refineCall=httpsCallable(functions,'basecampIntelligenceRefinePlan',{timeout:125000});
 const $=id=>document.getElementById(id);
 // ENTRY_CONTEXT_START
 const ENTRY_CONTEXTS=Object.freeze({
@@ -329,6 +325,76 @@ function intelligenceEmbeddedContext(data){
  return data&&typeof data==='object'&&!Array.isArray(data)&&Object.keys(data).length===2&&data.type==='basecamp:intelligence-context'&&typeof data.section==='string'&&Object.hasOwn(ENTRY_CONTEXTS,data.section)?data.section:null;
 }
 // ENTRY_CONTEXT_END
+// ALPHA_SHEET_START
+// Only the named connected planner may host the Alpha session. An invalid
+// Alpha request must never fall through to standalone account storage.
+function alphaSheetMode(win){
+ const q=new URLSearchParams(win.location.search);
+ let requested=q.has('alpha');
+ try{
+  if(win.parent&&win.parent!==win){
+   const parent=new URL(win.parent.location.href),expected=new URL('./alpha-connected.html',win.location.href);
+   if(parent.origin===expected.origin&&parent.pathname===expected.pathname){
+    requested=true;
+    const from=q.get('from'),keys=['from','source','return','embed','build','alpha'];
+    if([...q].length===keys.length&&keys.every(k=>q.getAll(k).length===1)&&
+       q.get('alpha')==='1'&&q.get('embed')==='1'&&q.get('source')==='planner'&&q.get('build')==='11.3'&&
+       Object.hasOwn(PLANNER_RETURN_CHOICES,from)&&PLANNER_RETURN_CHOICES[from].includes(q.get('return'))&&
+       typeof win.parent.basecampAlphaAccountMatches==='function')return 'connected';
+   }
+  }
+ }catch{}
+ return requested?'blocked':'regular';
+}
+const sheetMode=alphaSheetMode(window),inAlphaSheet=sheetMode==='connected',alphaRequested=sheetMode!=='regular';
+const alphaSessionHint='Close Intelligence and reopen your planner to reconnect your account.';
+if(alphaRequested){
+ $('sign-in').hidden=true;$('sign-out').hidden=true;
+ $('workspace').dataset.connectedAlpha='1';
+ $('info').textContent='Uses your saved planner. Confirmed changes save immediately.';
+ $('intro-copy').textContent='Connecting to your planner…';
+ document.title='Basecamp Intelligence · Alpha 11.3';
+}
+function alphaAccountMatches(account){
+ try{
+  return inAlphaSheet&&!!account?.uid&&auth.currentUser?.uid===account.uid&&
+   alphaSheetMode(window)==='connected'&&window.parent.basecampAlphaAccountMatches(window,account.uid)===true;
+ }catch{return false;}
+}
+function chatApp(){
+ if(!alphaRequested){
+  const app=initializeApp(config,'basecamp-intelligence-alpha');
+  return {app,auth:getAuth(app)};
+ }
+ if(inAlphaSheet){
+  try{
+   const app=initializeApp(config,'basecamp-planner-preview-11');
+   const auth=initializeAuth(app,{persistence:browserSessionPersistence,popupRedirectResolver:browserPopupRedirectResolver});
+   return {app,auth};
+  }catch{}
+ }
+ return {app:null,auth:null};
+}
+const {app,auth}=chatApp(),functions=app?getFunctions(app,'us-central1'):null;
+function makeCall(name,options){
+ if(!functions)return null;
+ const send=httpsCallable(functions,name,options);
+ if(!inAlphaSheet)return send;
+ return async payload=>{
+  const ticket=generation;
+  const guard=()=>{
+   if(ticket===generation&&alphaAccountMatches(user))return;
+   if(ticket===generation)bindChatAccount(null);
+   throw Object.assign(Error('Planner session changed'),{code:'functions/unauthenticated'});
+  };
+  guard();
+  try{return await send(payload)}finally{guard()}
+ };
+}
+// ALPHA_SHEET_END
+const previewCall=makeCall('basecampIntelligenceContextGroup',{timeout:35000}),contextCall=makeCall('basecampIntelligenceContextual',{timeout:65000}),chatCall=makeCall('basecampIntelligenceChat',{timeout:65000}),handoffCall=makeCall('basecampIntelligenceHandoff',{timeout:50000});
+const actionPreviewCall=makeCall('basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=makeCall('basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=makeCall('basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=makeCall('basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=makeCall('basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=makeCall('basecampIntelligenceWorkoutPlanContext',{timeout:35000}),mealPlanCall=makeCall('basecampIntelligenceMealPlan',{timeout:125000}),mealContextCall=makeCall('basecampIntelligenceMealPlanContext',{timeout:35000});
+const continueCall=makeCall('basecampIntelligenceContinueChat',{timeout:65000}),refineCall=makeCall('basecampIntelligenceRefinePlan',{timeout:125000});
 // ROUTER_START
 const SCOPES_ORDER=['fitness','nutrition','activity','life','goals'];
 const SCOPE_LABELS={fitness:'Fitness',nutrition:'Nutrition',activity:'Activity',life:'Tasks & habits',goals:'Goals'};
@@ -752,7 +818,8 @@ const launchSearch=typeof window!=='undefined'?window.location.search:'',launchS
 function applyEntryHints(hint){$('intro-heading').textContent=hint.heading;starters.forEach((b,i)=>{if(hint.prompts[i])b.textContent=hint.prompts[i];});}
 applyEntryHints(entry);
 let inPlannerSheet=false;
-try{inPlannerSheet=embeddedPlanner(launchSearch,window.location.href,window.parent.location.href,window.parent!==window);}catch{}
+if(inAlphaSheet)inPlannerSheet=true;
+else if(!alphaRequested)try{inPlannerSheet=embeddedPlanner(launchSearch,window.location.href,window.parent.location.href,window.parent!==window);}catch{}
 function sheetPost(data){if(inPlannerSheet)window.parent.postMessage(data,window.location.origin);}
 if(inPlannerSheet){
  $('workspace').dataset.embedded='planner';
@@ -854,9 +921,9 @@ function refreshChatAccess(){
 if(typeof window!=='undefined')window.addEventListener('basecamp-access-change',refreshChatAccess);
 // REMEMBERED_ACCESS_END
 function controls(){
- $('sign-in').hidden=!!user;$('sign-in').disabled=!authReady||pending;
+ $('sign-in').hidden=alphaRequested||!!user;$('sign-in').disabled=alphaRequested||!authReady||pending;
  $('bc-access-open').disabled=pending;
- $('sign-out').hidden=!user;$('sign-out').disabled=pending;$('clear').hidden=!user||threadsOpen||memoryOpen;$('clear').disabled=pending;
+ $('sign-out').hidden=alphaRequested||!user;$('sign-out').disabled=alphaRequested||pending;$('clear').hidden=!user||threadsOpen||memoryOpen;$('clear').disabled=pending;
  $('question').disabled=!ready();$('send').disabled=!ready()||!$('question').value.trim();
  $('chars').textContent=$('question').value.length+'/800';starters.forEach(b=>b.disabled=!ready());
  $('continue-consent').hidden=!continuationProposal;$('continue-enable').disabled=pending||!continuationProposal;$('continue-cancel').disabled=pending;$('continue-prior').disabled=pending||!lastChange?.prior.length;
@@ -1089,7 +1156,7 @@ async function refineReply(id){
 }
 for(const id of Object.keys(REPLY_FOLLOWUPS))$(id).addEventListener('click',()=>refineReply(id));
 // REPLY_TOOLS_END
-function initialStatus(){status(!user?'Sign in to test':activeLane==='continuation'&&continuationAllowed?'Live AI · Previous change':activeLane==='context'&&approved?(verified?'Live AI · Contextual response':'Context approved'):generalChatGranted()?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
+function initialStatus(){if(alphaRequested&&!user){status('Reconnect planner','error');return;}status(!user?'Sign in to test':activeLane==='continuation'&&continuationAllowed?'Live AI · Previous change':activeLane==='context'&&approved?(verified?'Live AI · Contextual response':'Context approved'):generalChatGranted()?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
 function resetAll(){
  followTail=true;revealQueue=null;lastReviewTarget=null;plannerLinkAnchor=undefined;liveReply=null;replyAnchor=null;replyOptionsOpen=false;replyNote='';clearMemorySuggestion();clearDiscussion();
  generalTranscript=[];reopenedAppHistory=false;threadHasAppHistory=false;$('chat-consent-history').hidden=true;$('chat-consent-history-text').textContent='';$('chat-consent-history').open=false;
@@ -1947,6 +2014,7 @@ $('action-confirm').addEventListener('click',async()=>{
  try{
   const result=await actionConfirmCall({command:original.command,reviewId:original.reviewId,confirm:true});if(generation!==ticket)return;
   if(result.data?.mode!=='action-committed')throw Error('Unverified result');
+  if(inAlphaSheet)sheetPost({type:'basecamp:intelligence-saved'});
   // An action receipt is local UI feedback, not model history. Force a fresh
   // context review after any real record change; prior chat remains on screen.
   const prior=(activeLane==='context'?(reusableContext()?history:[]):activeLane==='continuation'?continuationHistory:generalChatGranted()?generalHistory:[]).slice(-2);
@@ -2197,10 +2265,32 @@ $('cancel-review').addEventListener('click',()=>{if(pending||!proposal)return;$(
 $('refresh-review').addEventListener('click',loadReview);
 choices.forEach(c=>c.addEventListener('change',invalidateReview));$('review-date').addEventListener('change',invalidateReview);
 $('view-context').addEventListener('click',()=>{if(!approved||threadsOpen||!canManageThreads())return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));controls();});
-$('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){if(inPlannerSheet){status('Pop-up blocked. Use Full page to sign in there.','error');return;}try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
-$('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
+$('sign-in').addEventListener('click',async()=>{if(alphaRequested)return;$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){if(inPlannerSheet){status('Pop-up blocked. Use Full page to sign in there.','error');return;}try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
+$('sign-out').addEventListener('click',async()=>{if(alphaRequested)return;try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
 $('clear').addEventListener('click',clearCurrentThread);
-try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;window.BasecampAccess?.bind?.(user?.uid);generation++;pending=false;authReady=true;threadsOpen=false;loadMemory();resetAll();loadThreads();$('intro-copy').textContent=user?'Ask a question, talk through ideas, or review a change to your planner.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
+function bindChatAccount(current){
+ user=alphaRequested&&!alphaAccountMatches(current)?null:current;
+ window.BasecampAccess?.bind?.(user?.uid);
+ generation++;pending=false;authReady=true;threadsOpen=false;
+ loadMemory();resetAll();loadThreads();
+ $('intro-copy').textContent=user?'Ask a question, talk through ideas, or review a change to your planner.':alphaRequested?alphaSessionHint:'Sign in with your Basecamp Google account.';
+ initialStatus();controls();
+}
+function accountUnavailable(){
+ if(alphaRequested){bindChatAccount(null);return;}
+ authReady=true;status('Sign-in unavailable. Reload.','error');controls();
+}
+try{
+ if(!alphaRequested){
+  await setPersistence(auth,browserSessionPersistence);
+  getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));
+ }
+ if(auth)onAuthStateChanged(auth,bindChatAccount,accountUnavailable);
+ else accountUnavailable();
+}catch{
+ if(alphaRequested)accountUnavailable();
+ else status('Secure sign-in storage is unavailable. Reload to retry.','error');
+}
 $('question').addEventListener('input',()=>{feedback();controls();});$('composer').addEventListener('submit',e=>{e.preventDefault();ask($('question').value);});
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask($('question').value);}});
 starters.forEach(b=>b.addEventListener('click',()=>ask(b.textContent)));

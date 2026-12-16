@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#243447">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com; frame-src 'self' https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
-<title>My data · Basecamp Alpha 11.2</title>
+<title>My data · Basecamp Alpha 11.3</title>
 <style>
 :root{font:15px/1.5 system-ui,-apple-system,sans-serif;color:#1b2938;background:#f5f6f8;color-scheme:light}
 *{box-sizing:border-box}
@@ -30,7 +30,19 @@ button:disabled{opacity:.55;cursor:default}
 .actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 header button{font-size:12px;border-color:#ffffff55;background:transparent;color:white;padding:6px 10px;min-height:36px}
 #toolbar{display:flex;align-items:center;gap:8px}
-#toolbar strong{margin-right:auto;line-height:1.25;font-weight:550;overflow-wrap:anywhere}
+#toolbar #sync-details{display:flex;align-items:center;text-align:left;margin-right:auto;min-width:0;padding:4px 0;gap:6px;font-size:inherit;line-height:1.25;font-weight:550;overflow-wrap:anywhere;border:0}
+#toolbar #sync-details>span+span{font-weight:400;font-size:18px;color:#b9c7d9}
+#activity-dialog{width:min(410px,calc(100% - 22px));border-radius:18px;padding:18px;max-height:85dvh;border:1px solid #dfe5eb;color:#243447;box-shadow:0 12px 50px #0e213738}
+#activity-dialog::backdrop{background:#10203670}
+#activity-dialog h2{font-size:18px;margin:0 0 6px;letter-spacing:-.02em}
+#activity-dialog dl{font-size:14px;margin:14px 0}
+#activity-dialog dt{font-weight:600;border-top:1px solid #e0e6ee;padding-top:12px}
+#activity-dialog dd{font-size:13px;margin:3px 0 12px;color:#536477}
+#activity-dialog p{font-size:13px;margin:6px 0}
+#activity-dialog footer{display:flex;justify-content:flex-end;margin-top:14px}
+#activity-warning{color:#80510d}
+@media(max-width:520px){#activity-dialog{position:fixed;inset:auto 0 0;width:100%;margin:0;border-radius:18px 18px 0 0;max-width:100%;padding-bottom:max(18px,env(safe-area-inset-bottom))}}
+
 #review{background:white;color:#243447;border-color:#fff;font-weight:650}
 #sync-state[data-warning]{color:#ffdb9e}
 #changes{width:min(425px,calc(100% - 24px));padding:0;border:1px solid #dde3ea;border-radius:18px;box-shadow:0 12px 50px #0e213738;color:inherit;max-height:88vh;max-height:88dvh}
@@ -56,20 +68,35 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
 #preview{display:flex;flex:1;min-height:0}
 #preview iframe{border:0;width:100%;flex:1;min-height:0}
 @media(max-width:480px){#toolbar{gap:5px;font-size:12px}header button{padding:6px 8px}}
+#chat-sheet{width:min(720px,100%);max-width:100%;height:var(--height,90dvh);max-height:100%;margin:0 auto;padding:0;inset:auto 0 var(--bottom,0px);position:fixed;border:1px solid #dde3ea;border-bottom:0;border-radius:19px 19px 0 0;overflow:hidden;color:#172334;background:white;box-shadow:0 -8px 38px #13253119}
+#chat-sheet[open]{display:flex;flex-direction:column;animation:rise .19s ease-out}
+#chat-sheet::backdrop{background:#10203670}
+@keyframes rise{from{transform:translateY(18%);opacity:.45}}
+@media(prefers-reduced-motion:reduce){#chat-sheet[open]{animation:none}}
+#chat-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 9px 5px 16px;border-bottom:1px solid #e1e5ea;flex:none}
+#chat-title{font-size:15px;margin:0;letter-spacing:-.02em}
+#chat-close{display:grid;place-items:center;width:42px;height:42px;padding:0;border:none;background:transparent;color:inherit}
+#chat-close:hover{background:#7588a520}
+#chat-host{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}
+#chat-host iframe{border:0;display:block;min-height:0;width:100%;flex:1}
+#chat-notice{font-size:12px;line-height:1.4;margin:0;padding:7px 16px;background:#fff4db;color:#6d4813}
+#chat-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;text-align:center;background:inherit;font-size:14px}
+#chat-host{background:inherit}
+@media(prefers-color-scheme:dark){#chat-sheet{background:#1b222c;color:#f1f4f8;border-color:#303943}#chat-bar{border-color:#303943}}
 </style>
 <link rel="stylesheet" href="./intelligence-access.css?build=11.1">
 </head>
 <body>
 <header>
- <strong id="brand">Basecamp · Alpha 11.2</strong>
- <a href="./alpha.html?build=11.2" id="back">Sample preview</a>
- <div id="toolbar" hidden><strong role="status" id="sync-state">Alpha 11.2</strong><button id="review" hidden>Review</button><button id="refresh" type="button">Reload</button><button id="close" type="button">Close</button></div>
+ <strong id="brand">Basecamp · Alpha 11.3</strong>
+ <a href="./alpha.html?build=11.3" id="back">Sample preview</a>
+ <div id="toolbar" hidden><button id="sync-details" type="button" aria-haspopup="dialog" aria-controls="activity-dialog" title="View sync details"><span id="sync-state" role="status">Alpha 11.3</span><span aria-hidden="true">›</span></button><button id="review" hidden>Review</button><button id="refresh" type="button">Reload</button><button id="close" type="button">Close</button></div>
 </header>
 <main id="landing">
  <section>
   <h1>Open your planner</h1>
-  <p>Use your saved Basecamp data in Alpha 11.2. Edits stay in this tab until you choose <strong>Review</strong> and <strong>Save to Basecamp</strong>.</p>
-  <p id="explanation">Saving updates your real planner across devices. This tab keeps a recovery draft while you edit. Finish syncing in your regular app before switching.</p>
+  <p>Use your saved Basecamp data in Alpha 11.3. Planner edits stay in this tab until you choose <strong>Review</strong> and <strong>Save to Basecamp</strong>.</p>
+  <p id="explanation">Intelligence uses your saved data and sharing settings. Changes you confirm in chat save immediately. This tab keeps a recovery draft for other edits.</p>
   <p id="account" hidden></p>
   <div class="actions">
    <button type="button" class="primary" id="login" disabled>Sign in with Google</button>
@@ -84,6 +111,18 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  </section>
 </main>
 <div id="preview" hidden></div>
+<dialog id="activity-dialog" aria-labelledby="activity-title">
+ <h2 id="activity-title">Sync details</h2>
+ <p id="activity-live" role="status"></p>
+ <dl><dt>Last workout import</dt><dd id="activity-workout"></dd><dt>Latest health export</dt><dd id="activity-health"></dd></dl>
+ <p id="activity-warning" hidden></p>
+ <footer><button type="button" id="activity-done" class="primary">Done</button></footer>
+</dialog>
+<dialog id="chat-sheet" aria-labelledby="chat-title">
+ <div id="chat-bar"><h2 id="chat-title">Intelligence</h2><button id="chat-close" type="button" aria-label="Close Intelligence" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <p id="chat-notice" hidden></p>
+ <div id="chat-host"><div id="chat-state" role="status"><span id="chat-load"></span><button id="chat-retry" type="button" hidden>Try again</button></div></div>
+</dialog>
 <dialog id="changes" aria-labelledby="review-heading">
  <h2 id="review-heading">Review changes</h2>
  <div class="content">
@@ -96,6 +135,6 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  <footer><button id="back-edit">Back</button><button id="save" class="primary">Save to Basecamp</button></footer>
 </dialog>
 <script src="./intelligence-access.js?build=11.1"></script>
-<script type="module" src="./alpha-connected.js?build=11.2"></script>
+<script type="module" src="./alpha-connected.js?build=11.3"></script>
 </body>
 </html>

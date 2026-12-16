@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
-import {readPlanner, syncPlanner} from '../alpha-sync.js';
+import {readPlanner, syncPlanner, draftText, recoverDraft, describeChanges} from '../alpha-sync.js';
 
 const address = process.env.FIRESTORE_EMULATOR_HOST;
-test('Alpha 11.2 against the Firestore emulator', {
+test('Alpha planner against the Firestore emulator', {
   skip: !address && 'Set FIRESTORE_EMULATOR_HOST to run the local integration test',
   timeout: 45_000
 }, async t => {
@@ -17,7 +17,7 @@ test('Alpha 11.2 against the Firestore emulator', {
   const load = createRequire(process.cwd() + '/package.json');
   const {initializeApp,deleteApp} = load('firebase/app');
   const {doc, getFirestore, setDoc, getDocFromServer, updateDoc, Timestamp, connectFirestoreEmulator,
-         runTransaction, serverTimestamp, terminate} = load('firebase/firestore');
+         runTransaction, serverTimestamp, onSnapshot, terminate} = load('firebase/firestore');
   const app = initializeApp({projectId:'demo-basecamp'}, 'test-' + randomUUID());
   const db = getFirestore(app);
   connectFirestoreEmulator(db, '127.0.0.1', Number(match[1]));
@@ -88,5 +88,77 @@ test('Alpha 11.2 against the Firestore emulator', {
     await assert.rejects(sync(base,{...base,healthSnapshot:{}}),{code:'planner-invalid'});
     await assert.rejects(sync(base,{...base,mealLibrary:{m:{name:'X'.repeat(1_000_100)}}}),{code:'planner-size'});
     assert.deepEqual(await fetchRaw(),before);
+  });
+  await t.test('receive external workout and health updates with a pending draft and reject conflicting replacements',async t=>{
+    // The second SDK instance plays the role of the background importer. This
+    // verifies the receiving end only. Nothing here invokes a production job.
+    const importer=initializeApp({projectId:'demo-basecamp'}, 'automation-'+randomUUID());
+    const otherDb=getFirestore(importer);
+    connectFirestoreEmulator(otherDb,'127.0.0.1',Number(match[1]));
+    const external=doc(otherDb,ref.path);
+    const day='2026-12-16',uid=ref.parent.parent.id;
+    const snapshots=[];
+    let waiting;
+    const signal=()=>{
+      if(waiting&&snapshots.length>waiting.after){
+        const match=snapshots.slice(waiting.after).find(waiting.test);
+        if(match)waiting.resolve(match);
+      }
+    };
+    function observe(after,test){
+      return new Promise((resolve,reject)=>{
+        const deadline=setTimeout(()=>reject(Error('Timed out waiting for a server snapshot')),8000);
+        const settle=action=>value=>{clearTimeout(deadline);waiting=null;action(value)};
+        waiting={after,test,resolve:settle(resolve),reject:settle(reject)};signal();
+      });
+    }
+    const stop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+      if(snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
+      try{snapshots.push(readPlanner(snap));signal()}catch(error){waiting?.reject(error)}
+    },error=>waiting?.reject(error));
+    t.after(async()=>{stop();await terminate(otherDb);await deleteApp(importer)});
+    const start=await observe(0,()=>true);
+    const draft={...start,todoItems:{...start.todoItems,unsaved:{id:'unsaved',title:'Try a new route',type:'task'}}};
+    const serialized=draftText(uid,start,draft);
+    const workout={
+      title:'Imported session',importSource:'chatgpt',day:'Wednesday',sets:{},importedAt:'2026-12-16T13:03:00.000Z',sourceSha:'a'.repeat(40),
+      exercises:[{id:'bike',name:'Bike',block:'Warmup',sets:1,reps:'5 min'}]
+    };
+    const health={
+      exportedAt:'2026-12-16T17:00:00.000Z',series:{steps:[{date:day,value:4377}]}
+    };
+    const receipt=log=>({sha:log.sourceSha,requestId:'fixture-'+log.sourceSha.slice(0,8),appliedAt:log.importedAt});
+    const deliver=log=>updateDoc(external,{['data.workoutLogs.'+day]:log,['data.workoutImportReceipts.'+day]:receipt(log),updatedAt:serverTimestamp()});
+    let after=snapshots.length;
+    await deliver(workout);
+    const first=await observe(after,p=>p.workoutLogs?.[day]?.title===workout.title);
+    assert.deepEqual(first.workoutLogs[day],workout);
+    after=snapshots.length;
+    await updateDoc(external,{'data.healthSnapshot':health,updatedAt:serverTimestamp()});
+    const second=await observe(after,p=>p.healthSnapshot?.exportedAt===health.exportedAt);
+    assert.deepEqual(second.healthSnapshot,health);
+    const recovered=recoverDraft(serialized,uid,second);
+    assert.deepEqual(recovered.desired.healthSnapshot,health);
+    assert.deepEqual(recovered.desired.workoutLogs[day],workout);
+    assert.deepEqual(describeChanges(recovered.base,recovered.desired),[['Tasks & habits','1 added']]);
+    assert.equal(second.todoItems.unsaved,undefined);
+    const result=await sync(start,draft);
+    assert.deepEqual(result.written,['todoItems']);
+    const persisted=await read();
+    assert.deepEqual(persisted.todoItems.unsaved,draft.todoItems.unsaved);
+    assert.deepEqual(persisted.healthSnapshot,health);
+    assert.deepEqual(persisted.workoutLogs[day],workout);
+    assert.deepEqual(persisted.workoutImportReceipts[day],receipt(workout));
+    const pending=structuredClone(persisted);
+    pending.workoutLogs[day].sets.bike=[{done:true,durationSeconds:300}];
+    const replacement={...workout,title:'Revised session',importedAt:'2026-12-16T17:15:00.000Z',sourceSha:'b'.repeat(40)};
+    after=snapshots.length;
+    await deliver(replacement);
+    const revised=await observe(after,p=>p.workoutLogs?.[day]?.title===replacement.title);
+    assert.equal(recoverDraft(draftText(uid,persisted,pending),uid,revised).conflict,true);
+    await assert.rejects(sync(persisted,pending),{code:'conflict'});
+    const final=await read();
+    assert.deepEqual(final.workoutLogs[day],replacement);
+    assert.deepEqual(final.workoutImportReceipts[day],receipt(replacement));
   });
 });
