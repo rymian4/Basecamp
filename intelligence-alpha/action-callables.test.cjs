@@ -228,3 +228,16 @@ test('reviewed workout generation reads only approved fields, rejects changed co
  assert.equal(h.writes.filter(x=>x.path==='basecampIntelligenceAlphaUsage/global').length,1);
  assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,0);
 });
+test('meal plan provider reserves shared quota, never reads planner, and daily recipe save preserves existing records',async()=>{
+ const h=makeHarness(),data={message:'Plan meals',date:h.day,today:h.day,mealTypes:['Breakfast','Lunch'],consent:'daily-meal-plan-v1'};
+ await assert.rejects(h.exports.basecampIntelligenceMealPlan({auth,data:{...data,consent:'no'}}),{code:'failed-precondition'});assert.equal(h.reads.length,0);
+ await assert.rejects(h.exports.basecampIntelligenceMealPlan({auth,data}),{code:'unavailable'});assert.deepEqual(h.reads.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
+ const p=h.docs.get(h.plannerPath).data,preserved={name:'Lunch already eaten',status:'eaten',notes:'keep'};p.mealEntries[h.day+'|1']=preserved;p.prepMealChecks={[h.day+'|1']:'keep'};
+ const recipe={servings:1,portion:1,ingredients:[{name:'Oats',quantity:1,unit:'cup',category:'Bread & grains'}],instructions:'Cook oats.'};
+ const command={type:'plan_meals',date:h.day,today:h.day,meals:['Breakfast','Lunch'].map(mealType=>({mealType,name:'New '+mealType,recipe}))};
+ const r=await h.preview({command});assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.mealEntries']);assert.deepEqual(r.summary.meals.map(x=>x.kind),['add','keep']);
+ await h.confirm({command,reviewId:r.reviewId,confirm:true});
+ const current=h.docs.get(h.plannerPath).data;assert.deepEqual(current.mealEntries[h.day+'|1'],preserved);assert.equal(current.prepMealChecks[h.day+'|1'],'keep');
+ const saved=Object.values(current.mealEntries).find(x=>x?.mealType==='Breakfast');assert.equal(saved.status,'planned');assert.deepEqual(saved.recipe,recipe);
+ assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,1);assert.equal((await h.confirm({command,reviewId:r.reviewId,confirm:true})).replayed,true);
+});

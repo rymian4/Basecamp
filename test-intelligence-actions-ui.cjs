@@ -76,6 +76,12 @@ assert.deepEqual(actionRoute("Generate tomorrow's 45-minute push workout",today)
 assert.deepEqual(actionRoute("Replace today's workout with a 30-minute full body workout",today),{planRequest:{date:today,mode:'replace'}});
 assert.ok(actionRoute('Plan a workout yesterday',today).error);
 assert.equal(actionRoute('What is my workout today?',today),null);
+assert.deepEqual(actionRoute('Generate a meal plan for tomorrow',today),{mealPlanRequest:{date:'2026-12-16',mealTypes:['Breakfast','Lunch','Afternoon snack','Dinner']}});
+assert.deepEqual(actionRoute('Generate a quick dinner for Friday',today),{mealPlanRequest:{date:'2026-12-18',mealTypes:['Dinner']}});
+assert.equal(actionRoute('Plan Breakfast burrito for dinner tomorrow',today).command.type,'schedule_library_meal');
+assert.ok(actionRoute('Plan my meals for next week',today).error);
+assert.ok(actionRoute('Plan my meals yesterday',today).error);
+
 const wendys=actionRoute("I had a Wendy's spicy chicken sandwich and medium fries",today);
 assert.equal(wendys.described.name,"Wendy's spicy chicken sandwich and medium fries");assert.equal(wendys.described.mealType,'');
 assert.equal(actionRoute('I ate a burrito for lunch yesterday',today).command.date,'2026-12-14');
@@ -108,10 +114,15 @@ class El{
  const choices=order.map(s=>Object.assign(new El(s,'input'),{value:s,checked:false}));
  const starters=['How am I doing today?','What is my workout today?'].map(s=>{const b=new El('','button');b.textContent=s;return b;});
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
- let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false;
- const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext';
- const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===planName?65000:35000);return async payload=>{
+ let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false;
+ const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan';
+ const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,[planName,mealPlanName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(n===mealPlanName){
+   assert.deepEqual(Object.keys(payload).sort(),['consent','date','mealTypes','message','today']);assert.equal(payload.consent,'daily-meal-plan-v1');
+   const meals=payload.mealTypes.map(mealType=>({mealType,name:'Generated '+mealType,recipe:{servings:2,portion:1,ingredients:[{name:'Rice <img src=x>',quantity:1,unit:'cup',category:'Bread & grains'}],instructions:'Cook and serve.'}}));
+   return {data:{mode:'meal-plan-draft',result:{kind:'plan',command:{type:'plan_meals',today:payload.today,date:payload.date,meals}}}};
+  }
   if(n===planContextName){
    assert.deepEqual(Object.keys(payload).sort(),['date','mode','review','scopes','today']);assert.equal(payload.review,true);
    return {data:{mode:'workout-context-review',digest:'a'.repeat(64),context:{schema:'basecamp-workout-context-v1',date:payload.date,today:payload.today,mode:payload.mode,groups:payload.scopes.map(s=>({category:s==='history'?'Recent training':'Saved training schedule',rows:[{label:'Bench press',value:'135 lb · 10 reps <img src=x>'}],limitations:['No notes']}))}}};
@@ -143,6 +154,11 @@ class El{
    if(['log_workout_set','unlog_workout_set','complete_exercise','unlog_exercise'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · Set '+(c.setNumber??1);summary.rows=[{label:'Set',value:String(c.setNumber??1)},{label:'Actuals',value:c.actuals?.weight?.value?c.actuals.weight.value+' '+c.actuals.weight.unit+' · '+c.actuals.reps+' reps':'No new actuals'}];}
    if(['skip_exercise','restore_exercise','swap_exercise','finish_workout','reopen_workout'].includes(c.type)){summary.title=c.replacement||c.exercise||'Upper body';summary.list='Train';summary.detail=c.date+' · '+c.type;summary.rows=[{label:'Change',value:c.type==='swap_exercise'?'Replace '+c.exercise:c.type==='finish_workout'?'Unchecked sets stay unchecked':'Existing values kept'}];}
    if(['add_exercise','edit_exercise_prescription'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · '+c.type;summary.rows=[{label:'Prescription',value:c.type==='add_exercise'?c.sets+' sets · '+c.target:(c.changes.sets||3)+' sets · '+(c.changes.target||'original target')}];}
+   if(c.type==='plan_meals'){
+    if(mealPlanFilled){mealPlanFilled=false;throw {code:'functions/already-exists',message:'All selected meal types already have meals. Choose a different date or edit them in Nutrition.'};}
+    summary.title='Meal plan';summary.list='Nutrition';summary.detail=c.date+' · New meals';summary.rows=[{label:'Existing meals',value:'All existing meals stay unchanged.'}];
+    summary.meals=c.meals.map((m,i)=>({...m,kind:i===0&&c.meals.length>1?'keep':'add',name:i===0&&c.meals.length>1?'Existing breakfast':m.name,recipe:i===0&&c.meals.length>1?null:m.recipe,detail:i===0&&c.meals.length>1?'Existing meal kept':'Add as planned'}));
+   }
    if(c.type==='plan_workout'){
     if(planPreviewExists&&c.mode==='create'){planPreviewExists=false;throw {code:'functions/already-exists',message:'A workout is already saved on that date. Choose Replace unstarted workout to review a replacement.'};}
     summary.title=c.title;summary.list='Train';summary.detail=c.date+' · '+(c.mode==='replace'?'Replace workout':'New workout');summary.replacement=c.mode==='replace';summary.rows=[{label:'Change',value:summary.replacement?'Replace unstarted workout: Original workout':'Create new workout'}];
@@ -265,6 +281,14 @@ class El{
  els['plan-schedule'].checked=true;els['plan-schedule'].handlers.change();assert.equal(els['plan-context-list'].hidden,true);assert.equal(els['plan-go'].textContent,'Review workout context');await click('plan-go');assert.equal(planContexts().length,2);assert.deepEqual(planContexts().at(-1).payload.scopes,['history','schedule']);
  planContextStale=true;await click('plan-go');assert.equal(plans().length,3);assert.equal(els['plan-context-list'].hidden,true);assert.equal(els['plan-go'].textContent,'Review workout context');assert.ok(els['plan-context-feedback'].textContent.includes('changed'));
  await click('plan-go');assert.equal(planContexts().length,3);await click('plan-go');assert.equal(plans().length,4);assert.equal(els['action-panel'].hidden,false);assert.equal(els['plan-context-list'].textContent,'');assert.equal(ac().length,plannedBefore+2);await click('action-cancel');
+ const mealPlans=()=>requests.filter(r=>r.name===mealPlanName);
+ const mealSavesBefore=ac().length;
+ await ask('Generate a meal plan for tomorrow');assert.equal(els['mealplan-panel'].hidden,false);assert.equal(mealPlans().length,0);
+ assert.equal(els['mealplan-type-0'].checked,true);assert.equal(els['mealplan-type-1'].checked,false);els['mealplan-type-3'].checked=false;els['mealplan-type-3'].handlers.change();
+ await click('mealplan-go');assert.equal(mealPlans().length,1);assert.deepEqual(mealPlans().at(-1).payload.mealTypes,['Breakfast','Lunch','Dinner']);assert.equal(els['mealplan-panel'].hidden,true);assert.equal(els['action-panel'].hidden,false);assert.equal(els['action-confirm'].textContent,'Save meal plan');assert.equal(ac().length,mealSavesBefore);assert.ok(els['mealplan-review'].textContent.includes('Existing breakfast'));assert.ok(els['mealplan-review'].textContent.includes('Rice <img src=x>'));assert.ok(els['mealplan-review'].textContent.includes('Cook and serve.'));
+ await click('mealplan-edit');assert.equal(els['mealplan-go'].textContent,'Review meals');assert.equal(els['mealplan-types'].hidden,true);await click('mealplan-go');assert.equal(mealPlans().length,1);await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'plan_meals');assert.ok(els.log.textContent.includes('Meal plan saved: 2 planned meal(s)'));
+ mealPlanFilled=true;await ask('Generate a dinner for tomorrow');await click('mealplan-go');assert.equal(mealPlans().length,2);assert.equal(els['mealplan-panel'].hidden,false);assert.ok(els.feedback.textContent.includes('already have meals'));assert.equal(els['mealplan-go'].textContent,'Review meals');
+ await click('mealplan-go');assert.equal(mealPlans().length,2);assert.equal(els['action-panel'].hidden,false);await click('action-cancel');
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);

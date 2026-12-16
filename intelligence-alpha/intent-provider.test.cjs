@@ -65,3 +65,7 @@ test('full workout intent returns planning request only, not a generated or exec
  assert.throws(()=>parse({kind:'workout_plan_request',date:'2026-12-14',mode:'replace'}),{code:'invalid-intent'});
  assert.throws(()=>parse({kind:'action',command:{type:'plan_workout',date:today,mode:'replace',title:'Unexpected',exercises:[]}}),{code:'invalid-intent'});
 });
+test('daily meal plan intent selects one date and known slots but cannot generate or write meals',()=>{
+ assert.deepEqual(parse({kind:'meal_plan_request',date:today,mealTypes:['Dinner','Lunch']}),{kind:'meal_plan_request',date:today,mealTypes:['Lunch','Dinner']});
+ for(const bad of [{kind:'meal_plan_request',date:'2026-12-14',mealTypes:['Dinner']},{kind:'meal_plan_request',date:today,mealTypes:['Snack']},{kind:'meal_plan_request',date:today,mealTypes:['Dinner'],meals:[]},{kind:'action',command:{type:'plan_meals',date:today,meals:[]}}])assert.throws(()=>parse(bad),{code:'invalid-intent'});
+});

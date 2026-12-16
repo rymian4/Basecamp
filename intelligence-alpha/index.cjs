@@ -13,6 +13,7 @@ const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedC
 const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfirm: authorizeActionConfirm, fieldsFor: actionFieldsFor, sessionKey, createReview, checkReview, confirmPlan } = require('./action-provider.cjs');
 const {authorizeEstimate,requestMealEstimate}=require('./meal-estimate-provider.cjs');
 const {authorizeIntent,requestIntent}=require('./intent-provider.cjs');
+const {authorizeMealPlan,requestMealPlan}=require('./meal-plan-provider.cjs');
 const {authorizeWorkoutPlan,requestWorkoutPlan}=require('./workout-plan-provider.cjs');
 const {authorizePlanContextPreview,fieldsFor:workoutContextFields,buildPlanContext,digest:workoutContextDigest,verifyPlanContext}=require('./workout-plan-context.cjs');
 
@@ -128,6 +129,12 @@ exports.basecampIntelligenceMealEstimate=onCall(options,makeHandler({
 exports.basecampIntelligenceInterpretIntent=onCall(options,makeHandler({
  validate:authorizeIntent,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
  callProvider:payload=>requestIntent(payload,{apiKey:apiKey.value()})
+}));
+
+// Single-day recipe generation is separately consented, with no planner records or writes.
+exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:60},makeHandler({
+ validate:authorizeMealPlan,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:payload=>requestMealPlan(payload,{apiKey:apiKey.value()})
 }));
 
 // Preview is read-only, has no provider secret, and uses the verified owner's UID.

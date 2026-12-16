@@ -93,3 +93,23 @@ test('described meal can add a reusable library copy only with explicit opt-in, 
  assert.equal(writes[1].value.name,described.name);
  for(const bad of [{...described,nutrition:{source:'label',calories:200}},{...described,nutrition:{source:'estimated',calories:-1}},{...described,nutrition:{source:'estimated',freeText:'bad'}},{...described,nutrition:{source:'estimated'}},{...described,date:'2026-12-16'},{...described,mealType:''},{...described,saveToLibrary:'yes'}])assert.throws(()=>validateCommand(bad,now),{code:'invalid-argument'});
 });
+const dailyRecipe={servings:2,portion:1,ingredients:[{name:'Oats',quantity:1,unit:'cup',category:'Bread & grains'}],instructions:'Cook oats and serve warm.'};
+const fullDay={type:'plan_meals',date:today,today,meals:['Breakfast','Lunch','Afternoon snack','Dinner','Evening snack'].map(mealType=>({mealType,name:'New '+mealType,recipe:dailyRecipe}))};
+test('daily meal plan fills only empty types, preserves existing planned/logged records, and writes native recipes atomically',()=>{
+ const p=structuredClone(template);p.mealEntries[lunch].status='eaten';p.prepMealChecks={[dinner]:'already prepared'};
+ const before=structuredClone(p),r=review(fullDay,p);assert.deepEqual(p,before);
+ assert.deepEqual(fieldsFor(fullDay),['data.mealEntries']);
+ assert.deepEqual(r.summary.meals.map(x=>[x.mealType,x.kind]),[['Breakfast','add'],['Lunch','keep'],['Afternoon snack','keep'],['Dinner','keep'],['Evening snack','add']]);
+ const result=confirm(fullDay,p,r);assert.equal(result.writes.length,2);assert.notEqual(result.writes[0].path[2],result.writes[1].path[2]);
+ for(const w of result.writes){assert.deepEqual(w.path.slice(0,2),['data','mealEntries']);assert.match(w.path[2],/^2026-12-15\|extra-[a-f0-9-]{36}$/);assert.deepEqual(w.value.recipe,dailyRecipe);assert.equal(w.value.status,'planned');assert.equal(w.value.calories,undefined);}
+ assert.ok(!JSON.stringify(r.summary).includes('already prepared'));assert.deepEqual(p,before);
+});
+test('daily meal plan fails closed on all filled slots, duplicate types, bad date and concurrent changes',()=>{
+ const filled={...fullDay,meals:fullDay.meals.filter(m=>['Lunch','Dinner'].includes(m.mealType))};
+ assert.throws(()=>review(filled),{code:'already-exists'});
+ for(const bad of [{...fullDay,date:'2026-12-14'},{...fullDay,meals:[fullDay.meals[0],fullDay.meals[0]]},{...fullDay,meals:[{...fullDay.meals[0],nutrition:{calories:1}}]},{...fullDay,meals:[{...fullDay.meals[0],recipe:{...dailyRecipe,ingredients:[{...dailyRecipe.ingredients[0],category:'Invented'}]}}]}])assert.throws(()=>review(bad),{code:'invalid-argument'});
+ const p=structuredClone(template),r=review(fullDay,p);p.mealEntries[today+'|0']={name:'Someone just logged breakfast',status:'eaten'};
+ assert.throws(()=>confirm(fullDay,p,r),{code:'failed-precondition'});
+ const changed=structuredClone(template);changed.mealEntries['2026-12-14|1'].name='Different yesterday';assert.equal(confirm(fullDay,changed,r).writes.length,2);
+ const malformed=structuredClone(template);malformed.mealEntries[today+'|unknown']={name:'Unknown slot'};assert.throws(()=>review(fullDay,malformed),{code:'failed-precondition'});
+});
