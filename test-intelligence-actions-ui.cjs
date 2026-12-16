@@ -265,14 +265,18 @@ class El{
  const deviceStorage=new Map(),storageWrites=[];let storageFailure=false;
  const localStore={getItem:k=>deviceStorage.get(k)??null,setItem:(k,v)=>{if(storageFailure)throw Error('Quota');storageWrites.push(['set',k]);deviceStorage.set(k,v);},removeItem:k=>{if(storageFailure)throw Error('Quota');storageWrites.push(['remove',k]);deviceStorage.delete(k);}};
  const copied=[];let clipboardFails=false;const nav={clipboard:{writeText:async text=>{if(clipboardFails)throw Error('Denied');copied.push(text);}}};
- const names=['navigator','localStorage','document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
- const args=[nav,localStore,doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
+ let returnBack=0;const windowMock={location:{search:'?from=fitness',href:'https://example.test/Basecamp/intelligence-actions.html?from=fitness'},history:{length:2,back:()=>{returnBack++;}},addEventListener:()=>{}};doc.referrer='https://example.test/Basecamp/alpha.html?section=fitness';
+ const names=['window','navigator','localStorage','document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
+ const args=[windowMock,nav,localStore,doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
  await new (Object.getPrototypeOf(async function(){}).constructor)(...names,code)(...args);
  const click=async id=>{await els[id].handlers.click();};
  const ask=async q=>{els.question.value=q;els.question.handlers.input();els.composer.handlers.submit({preventDefault(){}});await new Promise(r=>setImmediate(r));};
  const reviews=()=>requests.filter(r=>r.name===previewName);
  const models=()=>requests.filter(r=>r.name===modelName);
- assert.equal(els.question.disabled,true);await ask('How am I doing today?');assert.equal(requests.length,0);
+ assert.equal(els.question.disabled,true);assert.equal(els['intro-heading'].textContent,'How can I help with your training?');assert.equal(els['return-alpha'].textContent,'Back to Fitness');assert.equal(els['return-alpha'].href,'./alpha.html?build=10.10&section=fitness');assert.equal(starters[0].textContent,'What is my workout today?');assert.equal(requests.length,0);
+ let preventedReturn=false;els['return-alpha'].handlers.click({button:0,preventDefault:()=>{preventedReturn=true;}});assert.equal(returnBack,1);assert.equal(preventedReturn,true);
+ doc.referrer='https://outside.test/alpha.html?section=fitness';els['return-alpha'].handlers.click({button:0,preventDefault:()=>{throw Error('Unexpected history navigation');}});assert.equal(returnBack,1);
+ await ask('How am I doing today?');assert.equal(requests.length,0);
  await click('sign-in');await ask('How am I doing today?');
  assert.equal(reviews().length,1);assert.equal(models().length,0);assert.deepEqual(reviews()[0].payload.scopes,order);assert.deepEqual(Object.keys(reviews()[0].payload).sort(),['date','review','scopes']);
  assert.ok(els['context-list'].textContent.includes('<img src=x>'));assert.equal(els.approve.disabled,false);
@@ -673,5 +677,8 @@ class El{
  await click('thread-toggle');assert.equal(els.workspace.dataset.layout,'review');assert.equal(els['chat-window'].hidden,true);await click('thread-toggle');assert.equal(els.workspace.dataset.layout,'chat');
  await ask('Generate a dinner for tomorrow');assert.equal(els.workspace.dataset.layout,'review');await click('mealplan-go');assert.equal(els.workspace.dataset.layout,'review');assert.ok(els['action-panel'].scrolls.length>0);await click('action-cancel');assert.equal(els.workspace.dataset.layout,'chat');
  await click('clear');assert.equal(els['jump-latest'].hidden,true);await click('sign-out');assert.equal(els.workspace.dataset.layout,'welcome');
- console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables and scroll anchoring.');
+ // An actual click on a section-specific starter follows the existing review gate.
+ await click('sign-in');const entryRequests=requests.length;assert.equal(starters[0].disabled,false);
+ await starters[0].handlers.click();assert.equal(requests.length,entryRequests+1);assert.equal(requests.at(-1).name,previewName);assert.deepEqual(requests.at(-1).payload.scopes,['fitness']);assert.equal(els['review-flow'].hidden,false);await click('cancel-review');await click('sign-out');
+ console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables, scroll anchoring and section-aware entry.');
 })().catch(e=>{console.error(e);process.exit(1)});

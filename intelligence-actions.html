@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.9.9</title>
+<title>Basecamp Intelligence · Alpha 10.10</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -103,10 +103,10 @@
  #workspace[data-layout="chat"] .chat-log{min-height:120px;max-height:50dvh}
 }
 </style></head><body><main class="outer" id="workspace">
-<header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a id="return-alpha" href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" aria-label="Clear current chat and its device copy" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.9</strong> · Private tester preview.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.10</strong> · Private tester preview.</span></div>
 <div class="thread-bar" id="thread-bar" hidden><strong id="thread-title">New chat</strong><button id="thread-new" type="button">+ New chat</button><button id="thread-toggle" type="button" aria-controls="thread-panel" aria-expanded="false">Chats</button><button id="memory-toggle" type="button" aria-controls="memory-panel" aria-expanded="false" aria-pressed="false">Memory</button></div>
 <div id="memory-panel" class="review-flow" hidden aria-labelledby="memory-heading">
 <h2 id="memory-heading">What Intelligence remembers</h2>
@@ -133,7 +133,7 @@
 <div id="thread-restored-note" class="thread-restore" hidden>Earlier app replies are historical. Review your current data again before using them for new changes.</div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Only related follow-ups can share approved, unchanged records and their related chat. General conversations never include these records. Clear to revoke access.</p></div>
-<div id="chat-window" class="chat-window"><div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>What makes a good recovery day?</button><button data-starter disabled>Should I use dumbbells or a barbell?</button></div></div></div>
+<div id="chat-window" class="chat-window"><div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2 id="intro-heading">How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>What makes a good recovery day?</button><button data-starter disabled>Should I use dumbbells or a barbell?</button></div></div></div>
 <button id="jump-latest" class="jump-latest" type="button" aria-label="Scroll to the latest messages" hidden>↓ Latest</button></div>
 <div id="reply-tools" class="reply-tools" hidden aria-label="Last reply controls">
 <div class="reply-row"><span>Last reply</span><button id="reply-copy" type="button">Copy</button><button id="reply-reuse" type="button" title="Fill the empty composer with the previous question">Reuse question</button><button id="reply-refine" type="button" aria-expanded="false" aria-controls="reply-options">Refine</button></div>
@@ -254,6 +254,29 @@ const functions=getFunctions(app,'us-central1'),previewCall=httpsCallable(functi
 const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlanContext',{timeout:35000}),mealPlanCall=httpsCallable(functions,'basecampIntelligenceMealPlan',{timeout:125000}),mealContextCall=httpsCallable(functions,'basecampIntelligenceMealPlanContext',{timeout:35000});
 const continueCall=httpsCallable(functions,'basecampIntelligenceContinueChat',{timeout:65000}),refineCall=httpsCallable(functions,'basecampIntelligenceRefinePlan',{timeout:125000});
 const $=id=>document.getElementById(id);
+// ENTRY_CONTEXT_START
+const ENTRY_CONTEXTS=Object.freeze({
+ home:{label:'Home',heading:'How can I help today?',prompts:['How am I doing today?','Plan my meals for tomorrow','What makes a good recovery day?','Should I use dumbbells or a barbell?']},
+ fitness:{label:'Fitness',heading:'How can I help with your training?',prompts:['What is my workout today?','Should I use dumbbells or a barbell?','Generate a workout for tomorrow','What are my goals?']},
+ nutrition:{label:'Nutrition',heading:'What are we planning or eating?',prompts:['What meals are planned today?','How much protein have I logged today?','Plan my meals for tomorrow','What are some easy high-protein dinner ideas?']},
+ health:{label:'Health & Wellness',heading:'How can I help with your wellness?',prompts:['How many steps today?','How many exercise minutes today?','What makes a good recovery day?','What are my goals?']},
+ life:{label:'Life',heading:'What is on your plate today?',prompts:['What tasks do I have left today?','What habits do I have left today?','How can I organize my week?','Build a grocery list for the next 3 days']}
+});
+function entrySection(search){
+ try{const values=new URLSearchParams(search).getAll('from');return values.length===1&&Object.hasOwn(ENTRY_CONTEXTS,values[0])?values[0]:'home';}catch{return 'home';}
+}
+function returnToPreview(section){
+ const key=Object.hasOwn(ENTRY_CONTEXTS,section)?section:'home';
+ return './alpha.html?build=10.10&section='+key;
+}
+function canReturnThroughHistory(referrer,href,length,section){
+ if(!Number.isInteger(length)||length<2||!referrer)return false;
+ try{
+  const previous=new URL(referrer),expected=new URL('./alpha.html',href);
+  return previous.origin===expected.origin&&previous.pathname===expected.pathname&&previous.searchParams.getAll('section').length===1&&previous.searchParams.get('section')===section;
+ }catch{return false;}
+}
+// ENTRY_CONTEXT_END
 // ROUTER_START
 const SCOPES_ORDER=['fitness','nutrition','activity','life','goals'];
 const SCOPE_LABELS={fitness:'Fitness',nutrition:'Nutrition',activity:'Activity',life:'Tasks & habits',goals:'Goals'};
@@ -671,6 +694,16 @@ function actionCommand(question,today=localDay(new Date()),lastMeal=null,lastSet
 
 
 const choices=[...document.querySelectorAll('#scope-choice input')],starters=[...document.querySelectorAll('[data-starter]')];
+// The launch hint is an allowlisted section name only. It never selects a record,
+// grants consent, pre-fills a private value, or sends a request.
+const launchSection=entrySection(typeof window!=='undefined'?window.location.search:''),entry=ENTRY_CONTEXTS[launchSection];
+$('intro-heading').textContent=entry.heading;starters.forEach((b,i)=>{if(entry.prompts[i])b.textContent=entry.prompts[i];});
+$('return-alpha').href=returnToPreview(launchSection);$('return-alpha').textContent=launchSection==='home'?'Back to Alpha preview':'Back to '+entry.label;
+$('return-alpha').addEventListener('click',e=>{
+ if(typeof window==='undefined'||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(typeof e.button==='number'&&e.button!==0))return;
+ if(canReturnThroughHistory(document.referrer,window.location.href,window.history.length,launchSection)){e.preventDefault();window.history.back();}
+});
+
 // No review IDs, approvals, action drafts, raw context, or credentials enter an archive.
 const MAX_THREADS=12,MAX_SESSION_TURNS=60,MAX_SESSION_CHARS=80000,MAX_DEVICE_TURNS=28,MAX_DEVICE_CHARS=24000;
 const turnInfo=new WeakMap();
