@@ -11,7 +11,7 @@ const ref=(db,uid,id='main')=>doc(db,'users',uid,'planner',id);
 test('real Firestore rules: owner compatibility, independent invited accounts and default-deny boundary',async t=>{
  const env=await initializeTestEnvironment({projectId,firestore:{rules:readFileSync('firestore.rules','utf8')}});
  try {
-  await env.clearFirestoreData();
+  await env.clearFirestore();
   await env.withSecurityRulesDisabled(async ctx=>{
    const db=ctx.firestore();
    for(const uid of [OWNER,ONE,TWO,UNKNOWN])await setDoc(ref(db,uid),fresh());
