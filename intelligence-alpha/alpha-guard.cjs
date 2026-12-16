@@ -7,12 +7,12 @@ class GuardError extends Error {
 function guard(code, message) { throw new GuardError(code, message); }
 function authorizedTester(auth, testerEmail) {
   if (!auth?.uid) guard('unauthenticated', 'Sign in with your Google account to test Intelligence.');
-  const expected = typeof testerEmail === 'string' ? testerEmail.trim().toLowerCase() : '';
-  if (!expected || !expected.includes('@')) guard('failed-precondition', 'Alpha access is not configured yet.');
+  const expected = typeof testerEmail === 'string' ? testerEmail.split(',').map(e=>e.trim().toLowerCase()).filter(Boolean) : [];
+  if (!expected.length || expected.length>20 || expected.some(e=>!/^[^\s,@]+@[^\s,@]+\.[^\s,@]+$/.test(e))) guard('failed-precondition', 'Beta access is not configured yet.');
   const token = auth.token || {};
   const actual = typeof token.email === 'string' ? token.email.trim().toLowerCase() : '';
-  if (!actual || actual !== expected || token.email_verified !== true || token.firebase?.sign_in_provider !== 'google.com') {
-    guard('permission-denied', 'This account is not authorized for the live Alpha test.');
+  if (!actual || !expected.includes(actual) || token.email_verified !== true || token.firebase?.sign_in_provider !== 'google.com') {
+    guard('permission-denied', 'This Google account is not invited to the private beta.');
   }
 }
 function authorizedPrompt(auth, data, testerEmail) {

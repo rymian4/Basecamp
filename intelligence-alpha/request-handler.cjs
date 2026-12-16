@@ -4,7 +4,7 @@ function makeHandler({validate,authorizeEmail,reserve,callProvider,mapError}) {
   try{
    const payload=validate(request.auth,request.data,authorizeEmail());
    // Persistent quota reservation must precede any billable operation.
-   await reserve();
+   await reserve(request.auth);
    return await callProvider(payload);
   }catch(error){throw mapError(error);}
  };

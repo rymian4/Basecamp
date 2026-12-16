@@ -22,10 +22,16 @@ const {authorizeMealContextPreview,fieldsFor:mealContextFields,buildMealContext,
 const {authorizeWorkoutPlan,requestWorkoutPlan}=require('./workout-plan-provider.cjs');
 const {authorizePlanContextPreview,fieldsFor:workoutContextFields,buildPlanContext,digest:workoutContextDigest,verifyPlanContext}=require('./workout-plan-context.cjs');
 
+const {MEMBERS,inviteList,isOriginalOwner,openBeta}=require('./beta-membership.cjs');
+
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
 const testerEmail = defineString('BASECAMP_ALPHA_TESTER_EMAIL', {
   description: 'Exact Google email used to sign in to Basecamp for this private live Alpha test.'
+});
+
+const betaEmails = defineString('BASECAMP_BETA_TESTER_EMAILS', {
+  default: '', description:'Comma-separated additional private beta Google emails; no wildcard entries.'
 });
 
 function safeError(error) {
@@ -40,17 +46,30 @@ function safeError(error) {
   return new HttpsError('unavailable', 'Intelligence is temporarily unavailable.');
 }
 
-async function reserveCounter(name, limits) {
-    const db = getFirestore();
-    const ref = db.collection('basecampIntelligenceAlphaUsage').doc(name);
-    await db.runTransaction(async transaction => {
-      const existing = await transaction.get(ref);
-      const next = reserveQuota(existing.exists ? existing.data() : null, Date.now(), limits);
-      transaction.set(ref, next);
-    });
+async function reserveCounter(name, limits, auth) {
+ const db = getFirestore();
+ const ref = db.collection('basecampIntelligenceAlphaUsage').doc(name);
+ await db.runTransaction(async transaction => {
+  const invited = !isOriginalOwner(auth,testerEmail.value());
+  let personal;
+  if(invited){
+   const member=await transaction.get(db.collection(MEMBERS).doc(auth.uid));
+   if(!member.exists||member.data()?.active!==true)throw new GuardError('permission-denied','Complete beta onboarding or contact your inviter.');
+   personal=db.collection('basecampIntelligenceAlphaUsage').doc('beta-'+name+'-'+auth.uid);
+  }
+  const existing=await transaction.get(ref);
+  const individual=personal?await transaction.get(personal):null;
+  const now=Date.now();
+  const next=reserveQuota(existing.exists?existing.data():null,now,limits);
+  if(personal){
+   const cap=name==='global'?{minute:3,day:30,month:200}:{minute:10,day:75,month:500};
+   transaction.set(personal,reserveQuota(individual.exists?individual.data():null,now,cap));
+  }
+  transaction.set(ref,next);
+ });
 }
-const reserveGlobalQuota = () => reserveCounter('global');
-const reserveReviewQuota = () => reserveCounter('awareness-review', {minute:25,day:250,month:2500});
+const reserveGlobalQuota=auth=>reserveCounter('global',undefined,auth);
+const reserveReviewQuota=auth=>reserveCounter('awareness-review',{minute:25,day:250,month:2500},auth);
 const options = {
   region: 'us-central1',
   secrets: [apiKey],
@@ -61,7 +80,12 @@ const options = {
   timeoutSeconds: 30,
   memory: '256MiB'
 };
-const authorizeEmail = () => testerEmail.value();
+const authorizeEmail = () => inviteList(testerEmail.value(),betaEmails.value());
+exports.basecampBetaOpen=onCall({...options,secrets:[]},async request=>{
+ try{return await openBeta({db:getFirestore(),auth:request.auth,data:request.data,
+  owner:testerEmail.value(),additional:betaEmails.value(),timestamp:()=>FieldValue.serverTimestamp()});}
+ catch(error){throw safeError(error);}
+});
 exports.basecampIntelligenceSample = onCall(options, makeHandler({
   validate: authorizedPrompt, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
   callProvider: promptId => requestSample(promptId, { apiKey: apiKey.value() })
@@ -98,7 +122,7 @@ async function loadReviewedContext(uid,scope,date){
 exports.basecampIntelligenceContextPreview=onCall({...options,secrets:[]},async request=>{
  try{
   const selection=authorizePreview(request.auth,request.data,authorizeEmail());
-  await reserveReviewQuota();
+  await reserveReviewQuota(request.auth);
   const context=await loadReviewedContext(request.auth.uid,selection.scope,selection.date);
   return {context,digest:digest(context),mode:'review-only'};
  }catch(error){throw safeError(error);}
@@ -106,9 +130,9 @@ exports.basecampIntelligenceContextPreview=onCall({...options,secrets:[]},async 
 exports.basecampIntelligenceAwareness=onCall(options,async request=>{
  try{
   const approved=authorizeQuestion(request.auth,request.data,authorizeEmail());
-  await reserveReviewQuota();
+  await reserveReviewQuota(request.auth);
   const context=verifyReview(await loadReviewedContext(request.auth.uid,approved.scope,approved.date),approved.digest);
-  await reserveGlobalQuota();
+  await reserveGlobalQuota(request.auth);
   return await requestPersonal(context,approved.question,{apiKey:apiKey.value()});
  }catch(error){throw safeError(error);}
 });
@@ -123,7 +147,7 @@ async function loadContextGroup(uid,scopes,date){
 exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async request=>{
  try{
   const selection=authorizedReview(request.auth,request.data,authorizeEmail());
-  await reserveReviewQuota();
+  await reserveReviewQuota(request.auth);
   const contexts=await loadContextGroup(request.auth.uid,selection.scopes,selection.date);
   return {contexts,date:selection.date,mode:'context-review-only'};
  }catch(error){throw safeError(error);}
@@ -131,9 +155,9 @@ exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async re
 exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},async request=>{
  try{
   const {payload:approved,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizedContextChat,p=>categoriesForScopes(p.scopes));
-  await reserveReviewQuota();
+  await reserveReviewQuota(request.auth);
   const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date),approved.digests);
-  await reserveGlobalQuota();
+  await reserveGlobalQuota(request.auth);
   return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value(),preferences});
  }catch(error){throw safeError(error);}
 });
@@ -162,7 +186,7 @@ async function loadMealPlanContext(uid,selection){
 exports.basecampIntelligenceMealPlanContext=onCall({...options,secrets:[]},async request=>{
  try{
   const selection=authorizeMealContextPreview(request.auth,request.data,authorizeEmail());
-  await reserveReviewQuota();
+  await reserveReviewQuota(request.auth);
   const context=await loadMealPlanContext(request.auth.uid,selection);
   return {mode:'meal-context-review',context,digest:mealContextDigest(context)};
  }catch(error){throw safeError(error);}
@@ -173,10 +197,10 @@ exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:120},asyn
   const {payload,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizeMealPlan,['nutrition']);
   let context=null;
   if(payload.scopes){
-   await reserveReviewQuota();
+   await reserveReviewQuota(request.auth);
    context=verifyMealContext(await loadMealPlanContext(request.auth.uid,payload),payload.digest);
   }
-  await reserveGlobalQuota();
+  await reserveGlobalQuota(request.auth);
   return await requestMealPlan(payload,{apiKey:apiKey.value(),context,preferences});
  }catch(error){throw safeError(error);}
 });
@@ -191,7 +215,7 @@ async function loadWorkoutPlanContext(uid,selection){
 exports.basecampIntelligenceWorkoutPlanContext=onCall({...options,secrets:[]},async request=>{
  try{
   const selection=authorizePlanContextPreview(request.auth,request.data,authorizeEmail());
-  await reserveReviewQuota();
+  await reserveReviewQuota(request.auth);
   const context=await loadWorkoutPlanContext(request.auth.uid,selection);
   return {mode:'workout-context-review',context,digest:workoutContextDigest(context)};
  }catch(error){throw safeError(error);}
@@ -202,10 +226,10 @@ exports.basecampIntelligenceWorkoutPlan=onCall({...options,timeoutSeconds:60},as
   const {payload,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizeWorkoutPlan,['fitness']);
   let context=null;
   if(payload.scopes){
-   await reserveReviewQuota();
+   await reserveReviewQuota(request.auth);
    context=verifyPlanContext(await loadWorkoutPlanContext(request.auth.uid,payload),payload.digest);
   }
-  await reserveGlobalQuota();
+  await reserveGlobalQuota(request.auth);
   return await requestWorkoutPlan(payload,{apiKey:apiKey.value(),context,preferences});
  }catch(error){throw safeError(error);}
 });
@@ -213,7 +237,7 @@ exports.basecampIntelligenceWorkoutPlan=onCall({...options,timeoutSeconds:60},as
 // Owner-only Alpha. Preview stores only hashes and an expiring review identifier,
 // not a copy of personal records. Confirm updates only the reviewed native planner fields and the
 // review receipt atomically; no model output or arbitrary document path is accepted.
-const reserveActionQuota = () => reserveCounter('action-usage', ACTION_LIMITS);
+const reserveActionQuota = auth => reserveCounter('action-usage', ACTION_LIMITS,auth);
 function actionRefs(uid){
  const db=getFirestore();
  return {db,planner:db.collection('users').doc(uid).collection('planner').doc('main'),
@@ -222,7 +246,7 @@ function actionRefs(uid){
 exports.basecampIntelligenceActionPreview=onCall({...options,secrets:[]},async request=>{
  try{
   const command=authorizeActionPreview(request.auth,request.data,authorizeEmail());
-  await reserveActionQuota();
+  await reserveActionQuota(request.auth);
   const {db,planner,review}=actionRefs(request.auth.uid);
   const [snapshot]=await db.getAll(planner,{fieldMask:actionFieldsFor(command)});
   if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
@@ -234,7 +258,7 @@ exports.basecampIntelligenceActionPreview=onCall({...options,secrets:[]},async r
 exports.basecampIntelligenceActionConfirm=onCall({...options,secrets:[]},async request=>{
  try{
   const {reviewId,command}=authorizeActionConfirm(request.auth,request.data,authorizeEmail());
-  await reserveActionQuota();
+  await reserveActionQuota(request.auth);
   const {db,planner,review}=actionRefs(request.auth.uid);
   const result=await db.runTransaction(async tx=>{
    const reviewSnapshot=await tx.get(review);
