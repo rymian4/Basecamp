@@ -6,7 +6,7 @@ const {embeddedPlanner,intelligenceEmbeddedContext}=new Function(entry+';return 
 const {intelligenceSheetUrl,intelligenceSheetMessage}=new Function(code+';return {intelligenceSheetUrl,intelligenceSheetMessage};')();
 const origin='https://example.test',base=origin+'/Basecamp/index.html',url='https://example.test/Basecamp/intelligence-actions.html?from=nutrition&source=planner&return=nutrition';
 const embedded=intelligenceSheetUrl(url,base);
-assert.equal(embedded.section,'nutrition');assert.equal(embedded.href,url+'&embed=1&build=10.10.4');
+assert.equal(embedded.section,'nutrition');assert.equal(embedded.href,url+'&embed=1&build=11.1');
 for(const bad of ['https://else.test/Basecamp/intelligence-actions.html?from=nutrition&source=planner&return=nutrition','./alpha.html?from=nutrition&source=planner&return=nutrition',url+'&from=life',url+'&private=secret',url.replace('return=nutrition','return=life'),url.replace('source=planner','source=alpha')])assert.equal(intelligenceSheetUrl(bad,base),null,bad);
 assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,base,true),true);
 assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,origin+'/Basecamp/',true),true);

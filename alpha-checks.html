@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Basecamp Alpha 11.1 · Sample interface checks</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#182436;background:#f4f6f8}
+body{max-width:920px;margin:30px auto;padding:0 16px}
+h1,h2,p{margin:0 0 10px} h1{font-size:23px}h2{font-size:18px}
+p{color:#536276}article{padding:16px;border-radius:13px;background:white;border:1px solid #dfe5eb;margin:14px 0}
+button{border:0;color:#fff;background:#253b55;border-radius:8px;font:inherit;padding:9px 13px}button:disabled{opacity:.6}
+li{font-size:13px;overflow-wrap:anywhere;margin:3px 0}ol{padding-left:22px}
+[data-kind=fail]{color:#a12225}[data-kind=review]{color:#864603}
+iframe{display:block;border:0;position:absolute;top:0;left:0}
+#lab{position:relative;overflow:hidden;height:1px;width:1px;pointer-events:none}
+summary{cursor:pointer;font-weight:600}
+</style></head><body>
+<h1>Basecamp Alpha 11.1 checks</h1>
+<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at two widths. Skips real accounts, saves, deletes, imports and live Intelligence.</p>
+<button id="again" type="button">Run again</button>
+<p id="result" role="status"></p><main id="reports"></main><div id="lab" aria-hidden="true" inert></div>
+<script>
+'use strict';
+// Everything in the two functions below runs inside an opaque, in-memory sample frame.
+function protectSample(){
+ const monitor=window.__qaMonitor={faults:[],listeners:new WeakSet()};
+ window.addEventListener('error',e=>{if(e.message&&monitor.faults.length<30)monitor.faults.push('line-'+(e.lineno||0)+'-'+(e.colno||0));});
+ window.addEventListener('unhandledrejection',()=>{if(monitor.faults.length<30)monitor.faults.push('async');});
+ const listen=EventTarget.prototype.addEventListener;
+ EventTarget.prototype.addEventListener=function(type,...args){
+  if(['click','keydown','pointerdown','change','input','submit'].includes(type))monitor.listeners.add(this);
+  return listen.call(this,type,...args);
+ };
+ window.alert=()=>{};window.confirm=()=>false;window.prompt=()=>null;window.open=()=>null;
+ window.addEventListener('click',e=>{if(e.target.closest?.('a,#a102-live,input[type="file"],[download]')){e.preventDefault();e.stopImmediatePropagation();}},true);
+ window.addEventListener('submit',e=>{e.preventDefault();e.stopImmediatePropagation()},true);
+}
+async function checkSample(token){
+ const q=(sel,root=document)=>root.querySelector(sel),all=(sel,root=document)=>[...root.querySelectorAll(sel)];
+ const stats={screens:0,clicks:0,dialogs:0,controls:0,patterns:0,errors:0,warnings:0},messages=[],visited=new Set(),dialogs=new Set(),unique=new Set(),seen=new Set();
+ const mon=window.__qaMonitor;
+ const wait=()=>new Promise(resolve=>setTimeout(resolve,8));
+ let screen='Boot';
+ const clean=t=>String(t).replace(/[^a-z0-9#_. +()/-]/gi,'').slice(0,68);
+ function report(level,problem,where){
+  const entry=[level,clean(screen),clean(problem),clean(where)],key=entry.join('|');
+  if(seen.has(key))return;
+  seen.add(key);stats[level==='fail'?'errors':'warnings']++;
+  if(messages.length<140||level==='fail')messages.push(entry);
+ }
+ function catchFaults(){for(const fault of mon.faults.splice(0))report('fail','Script error',fault)}
+ const visible=el=>!!(el&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0);
+ // Only structural locators are reported. No displayed text, form values, URLs or records.
+ const marker=el=>clean(el.id?'#'+el.id:el.localName+(el.classList[0]?'.'+el.classList[0]:'')+' '+(el.getAttributeNames().find(k=>k.startsWith('data-'))||''));
+ const target=el=>clean((el.closest('[id]')?.id!==el.id?'#'+(el.closest('[id]')?.id||'body')+' ':'')+marker(el));
+ const named=el=>!!(el.getAttribute('aria-label')?.trim()||el.title?.trim()||el.labels&&[...el.labels].some(l=>l.textContent.trim())||el.getAttribute('aria-labelledby')?.split(/\s+/).some(id=>document.getElementById(id)?.textContent.trim())||el.matches('button,summary,a,[role="button"]')&&el.textContent.trim()||el.matches('input[type=submit],input[type=button]')&&el.value);
+ function inspect(label,root){
+  screen=label;catchFaults();
+  if(!root||!visible(root)){report('fail','Screen hidden or absent',root?marker(root):'screen');return}
+  visited.add(label);stats.screens=visited.size;
+  if(root.matches('dialog')){dialogs.add(root.id);stats.dialogs=dialogs.size;}
+  const limit=document.documentElement.clientWidth;
+  if(root.scrollWidth>root.clientWidth+4&&getComputedStyle(root).overflowX!=='auto')report('review','Horizontal overflow '+(root.scrollWidth-root.clientWidth)+'px',target(root));
+  if(document.documentElement.scrollWidth>limit+4)report('review','Page overflow '+(document.documentElement.scrollWidth-limit)+'px',target(root));
+  const bounds=root.getBoundingClientRect();
+  if(root.matches('dialog')&&(bounds.top< -2||bounds.bottom>innerHeight+2||bounds.left< -2||bounds.right>limit+2))report('review','Dialog outside viewport',target(root));
+  for(const el of all('button,a[href],summary,[role=button],input:not([type=hidden]),select,textarea',root)){
+   if(!visible(el))continue;
+   stats.controls++;
+   const id=target(el),fn=el.getAttribute('onclick')?.match(/[a-zA-Z_$][\w$]*(?=\()/)?.[0]||'';
+   unique.add(id+' '+fn);
+   if(!named(el))report('review','Missing accessible name',id);
+   if(el.matches('button')&&!el.disabled&&!el.onclick&&!el.onpointerdown&&!el.onkeydown&&!mon.listeners.has(el)&&!(el.form&&el.type==='submit')&&!el.closest('label')&&!el.hasAttribute('popovertarget')){
+    let scope=el.parentElement;
+    while(scope&&scope!==document.body&&!mon.listeners.has(scope)&&!scope.onclick&&!scope.onpointerdown)scope=scope.parentElement;
+    if(!scope||scope===document.body)report('review','No direct control handler',id);
+   }
+   const box=el.getBoundingClientRect();
+   if(box.left< -3||box.right>limit+3){
+    let scroller=el.parentElement;while(scroller&&scroller!==document.body&&!['auto','scroll'].includes(getComputedStyle(scroller).overflowX))scroller=scroller.parentElement;
+    if(!scroller||scroller===document.body)report('review','Control outside viewport',id);
+   }
+  }
+  stats.patterns=unique.size;
+ }
+ function click(label,selector,required=true){
+  screen=label;
+  const list=typeof selector==='string'?all(selector):[selector];
+  const el=list.find(e=>visible(e)&&!e.disabled);
+  if(!el){if(required)report('fail','Missing or disabled control',typeof selector==='string'?selector:'button');return false;}
+  stats.clicks++;el.click();catchFaults();return true;
+ }
+ async function run(label,task){
+  screen=label;
+  try{await task();await wait();catchFaults()}
+  catch(err){screen=label;report('fail','Scenario error',err?.name||'Error');}
+  finally{for(const dialog of all('dialog[open]').reverse())dialog.close();await wait();catchFaults()}
+ }
+ const panel=id=>document.getElementById(id),active=()=>q('.tab-panel:not([hidden])');
+ const scan=(label,id)=>inspect(label,id?panel(id):active());
+ function go(label,selector,id,required=true){if(click(label,selector,required))scan(label,id)}
+ const nav=(key,id)=>go('Main '+key,'[data-app-tab="'+key+'"],[data-main="'+key+'"]',id);
+ const sub=(key,id)=>go('Section '+key,'[data-v6-view="'+key+'"]',id);
+ function open(label,id,trigger,required=true){
+  screen=label;
+  if(typeof trigger==='function')trigger();else if(!click(label,trigger,required))return false;
+  const dlg=panel(id);if(!dlg?.open){report('fail','Dialog did not open',id);return false}
+  inspect(label,dlg);return true;
+ }
+ function close(id){const d=panel(id);if(!d?.open)return;
+  const leave=all('button',d).find(b=>visible(b)&&!b.disabled&&(/^(Close|Cancel|Dismiss)\b/i.test(b.getAttribute('aria-label')||'')||/^Cancel$/i.test(b.textContent.trim()))&&!/save|delete|remove|submit|confirm/i.test(b.getAttribute('onclick')||''));
+  if(leave)click('Close '+id,leave,false);
+  if(d.open){if(leave)report('review','Check close action',id);d.close()}
+ }
+ function modal(label,id,trigger,required=true){if(open(label,id,trigger,required))close(id)}
+ function disclosures(label,root=active()){
+  const opened=[];
+  for(const summary of all('details:not([open]) > summary',root)){
+   if(!visible(summary)||summary.parentElement.open||summary.getAttribute('onclick'))continue;
+   if(click(label,summary,false)&&summary.parentElement.open)opened.push(summary);
+  }
+  if(opened.length)inspect(label,root);
+  for(const summary of opened.reverse())if(summary.isConnected&&summary.parentElement.open)click(label,summary,false);
+ }
+ function filter(label,selector,id){const input=all(selector).find(visible);if(!input)return;
+  const value=input.value;input.value='zz-no-sample-match-zz';input.dispatchEvent(new Event('input',{bubbles:true}));scan(label,id);
+  if(input.isConnected){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));}
+ }
+ await wait();
+ await run('Boot',()=>{
+  if(panel('planner-content')?.classList.contains('locked'))report('fail','Sample still locked','planner-content');
+  const ids=new Set();for(const el of all('[id]')){if(ids.has(el.id))report('review','Duplicate id',marker(el));ids.add(el.id)}
+  nav('home','home');disclosures('Home cards');
+  if(open('Customize Home','home-customize-dialog','[onclick="toggleHomeLayoutEditor()"]')){
+   modal('Shortcuts','home-actions-dialog',()=>openHomeActionsEditor());close('home-customize-dialog');
+  }
+ });
+ await run('Settings',()=>{
+  if(open('Settings','v6-settings-dialog','#app-settings-toggle')){
+   disclosures('Settings options',panel('v6-settings-dialog'));
+   modal('Navigation order','v6-nav-dialog',()=>v6OpenNavSettings());close('v6-settings-dialog');
+  }
+ });
+ await run('Offline chat',()=>modal('Offline chat','a102-dialog','#a102-open'));
+ await run('Training',()=>{
+  nav('workouts','workouts');sub('workouts','workouts');
+  go('Previous training day','[onclick="shiftWorkoutDate(-1)"]','workouts');go('Current training day','[onclick="shiftWorkoutDate(1)"]','workouts');
+  go('Workout tools','#a97-workout-options-toggle','workouts',false);disclosures('Workout details');
+  modal('Workout swap','a643-workout-swap','[onclick="a643OpenWorkoutSwap()"]',false);
+ });
+ await run('Training plan',()=>{
+  nav('workouts','workouts');sub('training-plan','training-plan');
+  go('Programs','[data-a610-view="programs"]','training-plan');
+  modal('New program','a610-program-dialog','[onclick="a610OpenProgram()"]');
+  modal('Schedule program','a610-schedule-dialog','[onclick^="a610ScheduleProgram("]',false);
+  go('Training schedule','[data-a610-view="schedule"]','training-plan');disclosures('Training week');
+  modal('Move workout','a610-move-dialog','[onclick^="a610OpenMove("]',false);
+ });
+ await run('Fitness progress',()=>{
+  nav('workouts','workouts');sub('fitness','progress');
+  for(const view of ['fitness','fitness-goals','fitness-analytics','fitness-records','fitness-insights']){
+   go(view,'[data-fitness-progress-view="'+view+'"]','progress');disclosures(view+' details');
+   if(view==='fitness-goals')modal('Exercise goal','a65-goal-dialog','[onclick="a65OpenGoal()"]',false);
+  }
+  modal('Fitness modules','v6-module-dialog',()=>v6OpenModules('fitness'));
+ });
+ await run('Fitness library',()=>{
+  nav('workouts','workouts');sub('history','history');
+  modal('Session summary','a644-history-dialog','[onclick^="a644OpenHistory("]',false);
+  sub('fitness-library','fitness-library');go('Workouts','#fl-workouts','fitness-library');filter('Workout search','#fl-search','fitness-library');
+  if(open('Workout template','fl-editor','#fl-create')){
+   modal('Exercise picker','fl-pick-dialog','#fl-editor [onclick="flAdd()"]');close('fl-editor');
+  }
+  go('Exercises','#fl-exercises','fitness-library');filter('Exercise search','#fl-search','fitness-library');
+  modal('New exercise','fl-ex-editor','#fl-create');
+ });
+ await run('Daily log',()=>{
+  nav('meals','menu');sub('plan','menu');go('Previous meal day','[onclick="shiftMealDate(-1)"]','menu');go('Current meal day','[onclick="shiftMealDate(1)"]','menu');
+  disclosures('Meal options');
+  modal('Daily meal order','meal-reorder-dialog','[onclick="openMealReorder()"]',false);
+  modal('Nutrition modules','v6-module-dialog',()=>v6OpenModules('nutrition'));
+  if(open('Add meal','a71-add-dialog','#meal-extra-add')){
+   for(const kind of ['saved','food','recipe','recent','all']){click('Meal source '+kind,'[data-a71-source="'+kind+'"]');scan('Meal source '+kind,'a71-add-dialog')}
+   if(open('Manual meal','meal-editor','#a72-manual-choice')){
+    disclosures('Meal fields',panel('meal-editor'));
+    modal('Meal builder','a73-builder-dialog','[onclick="a73OpenMealBuilder()"]');close('meal-editor');
+   }
+  }
+ });
+ await run('Meal planning',()=>{
+  nav('meals','menu');sub('meal-plan','meal-plan');disclosures('Meal plan options');
+  if(open('Meal actions','a72-action-dialog','.a72-more',false))modal('Copy meal','a72-batch-dialog','#a72-action-dialog [onclick*="copy-meal"]');
+  go('Saved meal plans','[data-a72-view="templates"]','meal-plan');
+  modal('Meal template','a72-template-dialog','[onclick="a72OpenTemplate()"]');
+  go('Meal schedule','[data-a72-view="schedule"]','meal-plan');
+  go('Prep','#meal-plan [onclick*="prep"]','prep');
+  for(const days of [1,3,7])go('Prep '+days+' days','[data-prep-days="'+days+'"]','prep');
+  for(const view of ['day','batch'])go('Prep '+view,'[data-a74-prep-view="'+view+'"]','prep');
+  disclosures('Prep details');
+  if(open('Groceries from plan','b533-dialog','[onclick="b53162PrepGroceries()"]')){
+   click('Review ingredients','#a74-review-button');inspect('Ingredient review',panel('b533-dialog'));close('b533-dialog');
+  }
+ });
+ await run('Nutrition progress',()=>{
+  nav('meals','menu');sub('nutrition','progress');
+  for(const view of ['overview','trends','targets']){go('Nutrition '+view,'[data-a75-nutrition-view="'+view+'"]','progress');disclosures('Nutrition '+view+' details')}
+  sub('mealhistory','menu');filter('History search','#b533-meal-history-query','menu');
+ });
+ await run('Nutrition library',()=>{
+  nav('meals','menu');sub('library','menu');
+  for(const kind of ['meals','recipes','foods']){
+   go('Library '+kind,'[data-a73-library="'+kind+'"]','menu');
+   filter(kind+' search',kind==='meals'?'#meal-library-search':'#a73-search','menu');
+   if(kind==='meals'){modal('Organize meals','meal-library-organizer','[onclick="openMealLibraryOrganizer()"]');modal('New saved meal','meal-editor','[onclick="openLibraryMeal()"]')}
+   else modal('New '+kind,kind==='recipes'?'a73-builder-dialog':'a73-food-dialog','#a73-new');
+  }
+ });
+ await run('Health',()=>{
+  nav('health','progress');
+  for(const view of ['today','trends','checkins','insights']){go('Health '+view,'[data-a81-view="'+view+'"]','progress');disclosures('Health '+view+' details')}
+  modal('Check-in','b533-dialog',()=>b5310OpenCheckin());modal('Body measurements','b533-dialog',()=>a83OpenBodyEditor());
+  modal('Health modules','v6-module-dialog',()=>v6OpenModules('health'));
+ });
+ await run('Life',()=>{
+  nav('lists');sub('lists','lists');disclosures('Life list details');
+  modal('Quick add','lists-quick-add-dialog','#lists-quick-add-button');
+  modal('New list','custom-list-editor',()=>openCustomListEditor());
+  modal('Life modules','v6-module-dialog',()=>v6OpenModules('life'));
+  modal('Reorder lists','a94-order-dialog',()=>a94OpenReorder('lists'));
+  const list=customLists(state).find(l=>!scheduledList(l));if(list){openCustomList(list.id);scan('Custom list','custom-list');disclosures('Custom list options')}
+  sub('life','progress');disclosures('Life progress');
+ });
+ await run('Tasks',()=>{
+  nav('lists');sub('tasks','todos');filter('Task search','#todo-search','todos');
+  for(const view of ['today','overdue','all','completed','upcoming'])go('Tasks '+view,'#todo-view-chips [data-view="'+view+'"]','todos',false);
+  modal('Task editor','todo-editor','#todo-new-button');modal('Categories','todo-category-manager',()=>openTodoCategoryManager());
+  sub('habits','todos');disclosures('Habit details');modal('Habit editor','todo-editor','#todo-new-button');
+  modal('Habit order','habit-reorder-dialog',()=>openHabitReorder());
+ });
+ await run('Shopping',()=>{
+  openListGroceries();scan('Groceries','groceries');disclosures('Shopping options');filter('Shopping search','#grocery-search','groceries');
+  modal('New grocery','grocery-add-dialog','#grocery-add-button');modal('Bulk groceries','a94-bulk-dialog',()=>a94OpenBulk('groceries'));
+  modal('Aisle order','a94-order-dialog',()=>a94OpenReorder('aisles'));
+  go('Shopping mode','#b533-shopping-mode','groceries');go('Normal shopping','#b533-shopping-mode','groceries');
+ });
+ await run('Overview',()=>{
+  openProgress('overview');scan('Overview','progress');disclosures('Overview details');
+  openProgress('reviews');scan('Reviews','progress');disclosures('Review details');
+  a651OpenDomainGoals('all');scan('Goals','progress');
+  for(const view of ['fitness','nutrition','health','life','all'])go('Goals '+view,'#a651-goal-domain [data-domain="'+view+'"]','progress',false);
+  modal('Goal editor','goals-dialog',()=>openGoalEditor());nav('home','home');
+ });
+ catchFaults();
+ parent.postMessage({type:'bc-sample-checks',token,stats,messages:messages.sort((a,b)=>a[0].localeCompare(b[0])).slice(0,150)},'*');
+}
+const byId=id=>document.getElementById(id);
+const make=(tag,content)=>{const node=document.createElement(tag);node.textContent=content;return node};
+const keys=['screens','clicks','dialogs','controls','patterns','errors','warnings'];
+function valid(d,token){
+ const exact=(o,ks)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
+ return exact(d,['type','token','stats','messages'])&&d.type==='bc-sample-checks'&&d.token===token&&exact(d.stats,keys)&&keys.every(k=>Number.isInteger(d.stats[k])&&d.stats[k]>=0&&d.stats[k]<1000000)&&Array.isArray(d.messages)&&d.messages.length<=150&&d.messages.every(m=>Array.isArray(m)&&m.length===4&&['fail','review'].includes(m[0])&&m.every(t=>typeof t==='string'&&/^[a-z0-9#_. +()/-]{0,68}$/i.test(t)));
+}
+async function viewport(source,width,height){
+ const frame=document.createElement('iframe'),card=document.createElement('article');
+ const title=make('h2',(width===390?'Phone':'Desktop')+' · '+width+' × '+height);
+ card.append(title,make('p','Checking sample screens…'));byId('reports').append(card);
+ const token=crypto.randomUUID();
+ const result=new Promise(resolve=>{
+  const timer=setTimeout(()=>finish(null),60000);
+  function finish(data){window.removeEventListener('message',receive);clearTimeout(timer);frame.remove();resolve(data)}
+  function receive(e){if(e.source===frame.contentWindow&&e.origin==='null'&&valid(e.data,token))finish(e.data)}
+  window.addEventListener('message',receive);
+ });
+ const embed=body=>'<script>'+body+'<\/script>';
+ const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+ frame.setAttribute('sandbox','allow-scripts allow-forms');frame.width=String(width);frame.height=String(height);frame.title='Disposable sample checks';
+ frame.srcdoc=source.replace('<head>',()=>'<head>'+policy+embed('('+protectSample.toString()+')()')).replace('</body>',()=>embed('('+checkSample.toString()+')('+JSON.stringify(token)+')')+'</body>');
+ byId('lab').append(frame);
+ const report=await result;card.replaceChildren(title);
+ if(!report){card.append(make('p','Timed out before a report arrived. Check the sample bootstrap and frame policy.'));return false}
+ const {screens,clicks,dialogs,controls,patterns,errors,warnings}=report.stats;
+ const summary=make('strong',errors+' failures · '+warnings+' review items');summary.dataset.kind=errors?'fail':warnings?'review':'ok';card.append(summary);
+ card.append(make('p',screens+' views · '+clicks+' button and disclosure clicks · '+dialogs+' dialogs · '+controls+' visible control observations across '+patterns+' control patterns'));
+ const list=make('ol','');
+ for(const [kind,view,reason,target] of report.messages){const li=make('li',view+' — '+reason+' · '+target);li.dataset.kind=kind;list.append(li)}
+ if(list.children.length)card.append(list);
+ return !errors;
+}
+// Two additional fixtures run the same offline renderer as My data. No sign-in, provider or real records.
+async function checkPrivate(source,withRecords){
+ const {sandboxPage,confirmedCopy,extractSnapshot}=await import('./alpha-sandbox.js?build=11.1');
+ const html=await extractSnapshot(source),frame=document.createElement('iframe'),card=document.createElement('article');
+ const title=make('h2','Planner copy · '+(withRecords?'Test records':'Empty account'));
+ card.append(title,make('p','Checking sandbox…'));byId('reports').append(card);
+ const sample={menu:{},groceries:[],prep:[],progress:[]};
+ if(withRecords){
+  const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  sample.groceries=[{id:'abc',name:'Cucumber',checked:false,qty:'1',category:'Produce'}];
+  sample.mealEntries={[date+'|0']:{name:'Fixture breakfast',status:'planned',mealType:'Breakfast'}};
+  sample.workoutLogs={[date]:{title:'Fixture session',status:'planned',exercises:[{id:'a',name:'Fixture movement',sets:2,reps:'8',rest:'30 sec',block:'Lift'}],sets:{}}};
+  sample.todoItems={id1:{type:'task',title:'Fixture reminder',id:'id1',date,listId:'builtin-todos'}};
+ }
+ const copy=confirmedCopy({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data:sample})});
+ const test=()=>{
+  const send=value=>window.parent.postMessage(value,'*');
+  window.addEventListener('error',e=>send('fixture-error-'+e.lineno+'-'+String(e.message).slice(0,130)));
+  window.addEventListener('unhandledrejection',()=>send('fixture-error-async'));
+  window.addEventListener('message',e=>{
+   if(e.source!==window.parent||e.data!=='fixture-run')return;
+   try{
+    const root=document.getElementById('home-dashboard');
+    if(!root?.textContent.trim()||root.textContent.includes('Pick up groceries')||root.textContent.includes('Upper body & core'))throw Error('Bad initial home state');
+    for(const id of ['workouts','training-plan','history','fitness-library','menu','meal-plan','prep','groceries','progress','lists','todos','home']){
+     showTab(id);
+     if(document.getElementById(id).hidden)throw Error('Unexpected tab '+id);
+    }
+    for(const area of ['fitness','nutrition','life','health','goals'])openProgress(area);
+    toggleAppSettings();toggleAppSettings();showTab('home');
+    if(Object.keys(state.workoutLogs).length&&(!root.textContent.includes('Fixture session')||!root.textContent.includes('Fixture breakfast')))throw Error('Missing record on dashboard');
+    send('fixture-passed');
+   }catch(e){send('fixture-error-'+String(e.message).slice(0,110)+' at '+String(e.stack?.split('\n')?.[1]).slice(0,85))}
+  });
+ };
+ const contents=sandboxPage(html,location.origin).replace('<head>',()=>'<head><script>('+test.toString()+')()<\/script>');
+ frame.setAttribute('sandbox','allow-scripts allow-forms');frame.width='390';frame.height='844';frame.title='Temporary preview checks';
+ const result=await new Promise(resolve=>{
+  let port,done=false;const timer=setTimeout(()=>finish('Timed out'),24000);
+  function finish(status){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);port?.close();frame.remove();resolve(status)}
+  function receive(event){
+   if(event.origin!=='null'||event.source!==frame.contentWindow)return;
+   if(typeof event.data==='string'&&event.data.startsWith('fixture-error-'))return finish(event.data.slice(14,215));
+   if(event.data==='fixture-passed')return finish('Passed');
+   if(event.data!=='basecamp:preview-port'||port||event.ports.length!==1)return;
+   port=event.ports[0];port.onmessage=e=>{if(e.data==='ready')frame.contentWindow.postMessage('fixture-run','*');else if(e.data==='failed')setTimeout(()=>finish('Boot error'),200)};
+   port.postMessage(copy);
+  }
+  window.addEventListener('message',receive);frame.srcdoc=contents;byId('lab').append(frame);
+ });
+ card.replaceChildren(title,make('p',result));return result==='Passed';
+}
+
+async function run(){
+ const button=byId('again');if(button.disabled)return;button.disabled=true;byId('reports').replaceChildren();
+ byId('result').textContent='Loading the public sample…';
+ try{
+  const request=await fetch('./alpha.html?build=11.1',{cache:'no-store',credentials:'omit',redirect:'error'});
+  if(!request.ok)throw Error('Sample unavailable');
+  const text=await request.text(),match=text.match(/const snapshot=("(?:\\.|[^"\\])*");\s*\/\/ LIVE_ENTRY_START/);
+  if(!match)throw Error('Could not locate sample');
+  const source=JSON.parse(match[1]);
+  if(!source.includes("connect-src 'none'")||!source.includes('const demoMemory=')||!source.includes('function seedDemo(')||!source.includes('<head>')||!source.includes('</body>')||source.includes('firebase-app.js'))throw Error('Expected offline sample');
+  byId('result').textContent='Running isolated sample checks…';
+  const result=await Promise.all([viewport(source,390,844),viewport(source,1280,900),checkPrivate(text,false),checkPrivate(text,true)]);
+  byId('result').textContent=result.every(Boolean)?'Navigation checks completed. Review any layout or control warnings below.':'One or more checks failed. See the details below.';
+ }catch{byId('result').textContent='Could not load the offline Alpha sample. Check its URL, wrapper and sandbox policy.'}
+ finally{button.disabled=false}
+}
+byId('again').onclick=run;run();
+</script></body></html>
