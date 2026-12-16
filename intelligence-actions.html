@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.9.3</title>
+<title>Basecamp Intelligence · Alpha 10.9.4</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -31,22 +31,31 @@
 #mealplan-review>details{border-top:1px solid var(--border);padding:8px 0}#mealplan-review>details>summary{font-size:13px;font-weight:650;cursor:pointer;color:var(--ink)}
 .composer-caption{gap:7px;align-items:center}.composer-caption #composer-caption{flex:1;min-width:0}.data-link{padding:2px 4px;font-size:11px;background:transparent;border:0;color:var(--accent);white-space:nowrap;text-decoration:underline;text-underline-offset:2px}.data-link:disabled{opacity:.5;text-decoration:none}.turn.assistant{overflow-wrap:anywhere}.turn.assistant pre{white-space:pre-wrap;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px;margin:6px 0;overflow:auto}.turn.assistant p{line-height:1.5}
 #continue-receipt,#continue-history{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}#continue-receipt{padding:9px 10px;border:1px solid var(--border);border-radius:9px}#continue-history{max-height:20dvh;overflow:auto;margin:6px 0}#continue-prior{width:auto;min-height:0;vertical-align:middle;margin-right:6px}#continue-details,#refine-tools{font-size:13px;margin:8px 0}#continue-details summary,#refine-tools summary{cursor:pointer;font-weight:600;color:var(--ink)}#refine-message{width:100%;min-height:60px;resize:vertical;font:inherit;font-size:14px;padding:9px 10px;color:var(--ink);border:1px solid var(--border);border-radius:9px;background:var(--card)}
+.thread-bar{display:flex;align-items:center;gap:7px;padding:9px 18px;border-bottom:1px solid var(--border)}.thread-bar[hidden],#thread-panel[hidden],#thread-restored-note[hidden],#log[hidden],#composer-area[hidden]{display:none!important}.thread-bar strong{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:650}.thread-bar button{min-height:34px;padding:6px 10px;font-size:12px;white-space:nowrap}.thread-list{display:grid;gap:6px;max-height:45dvh;overflow:auto;margin:8px 0 12px}.thread-row{display:flex;align-items:stretch;gap:6px;min-width:0}.thread-row>.thread-open{flex:1;min-width:0;display:grid;gap:3px;overflow:hidden;padding:9px 11px}.thread-open strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thread-open small{font-size:11px;color:var(--muted);font-weight:450}.thread-open[aria-current="true"]{border-color:var(--accent);background:var(--accent2)}.thread-row>.thread-remove{font-size:12px;padding:6px 10px;color:var(--muted);min-height:40px;white-space:nowrap}.thread-history-settings{border-top:1px solid var(--border);padding-top:10px}.thread-history-settings button{font-size:12px;min-height:36px}.thread-history-settings .share-copy{margin:6px 0 8px}#chat-consent-history{font-size:12px;margin:8px 0}#chat-consent-history summary{cursor:pointer;font-weight:600}#chat-consent-history-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;margin:6px 0}.thread-restore{padding:8px 18px;color:var(--muted);font-size:11.5px;border-bottom:1px solid var(--border)}#thread-delete-panel{margin:6px 0 12px;border:1px solid var(--border);border-radius:9px;padding:10px}#thread-delete-panel p{font-size:13px;margin:0 0 8px}@media(max-width:520px){.thread-bar{padding:8px 13px}.thread-restore{padding:8px 13px}.thread-bar button{padding:6px 9px}}
 </style></head><body><main class="outer">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
-<div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.3 · Conversational continuity.</strong> Discuss confirmed changes and refine drafts before saving. Nothing changes before you review and confirm.</span></div>
+<div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" aria-label="Clear current chat and its device copy" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.4 · Conversation history.</strong> Start a new chat or revisit earlier discussions. Review data and changes before sharing or saving.</span></div>
+<div class="thread-bar" id="thread-bar" hidden><strong id="thread-title">New chat</strong><button id="thread-new" type="button">+ New chat</button><button id="thread-toggle" type="button" aria-controls="thread-panel" aria-expanded="false">Chats</button></div>
+<div id="thread-panel" class="review-flow" hidden aria-labelledby="thread-heading">
+<h2 id="thread-heading">Your chats</h2>
+<div id="thread-list" class="thread-list"></div>
+<div id="thread-delete-panel" hidden><p id="thread-delete-question"></p><div class="review-actions"><button id="thread-delete-cancel" type="button">Cancel</button><button id="thread-delete-confirm" type="button">Delete chat</button></div></div>
+<div class="thread-history-settings"><strong id="thread-storage-state">Session history</strong><p class="share-copy">Chats stay in this session by default. Optional device history keeps recent general-chat messages in this browser, even after sign-out. Planner replies, action receipts, drafts and permissions are never saved. Not encrypted or synced; anyone with access to this browser profile may read it. Use only on a private device.</p><button id="thread-storage-toggle" type="button">Save general chats on this device</button><p id="thread-feedback" class="feedback" role="status" hidden></p></div>
+</div>
+<div id="thread-restored-note" class="thread-restore" hidden>Earlier app replies are historical. Review your current data again before using them for new changes.</div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Only related follow-ups can share approved, unchanged records and their related chat. General conversations never include these records. Clear to revoke access.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>What makes a good recovery day?</button><button data-starter disabled>Should I use dumbbells or a barbell?</button></div></div></div>
 <div id="chat-consent" class="review-flow" hidden aria-labelledby="chat-consent-heading">
 <h2 id="chat-consent-heading">Chat with Intelligence</h2><p class="review-question" id="chat-consent-question"></p>
-<p class="share-copy">Send your message and recent general chat to OpenAI, including when you ask to apply a discussed change. No Basecamp records are included. Conversations aren't saved by Basecamp; OpenAI may retain request data. Avoid entering private details.</p>
-<div class="review-actions"><button id="chat-cancel" type="button">Cancel</button><button id="chat-enable" class="primary" type="button">Enable chat &amp; send</button></div>
+<p class="share-copy">Send your message and recent general chat to OpenAI, including when you ask to apply a discussed change. No Basecamp records are included. General chats are saved on this device only if you enable device history. OpenAI may retain request data. Avoid entering private details.</p>
+<details id="chat-consent-history" hidden><summary>Review earlier general messages to be sent</summary><p id="chat-consent-history-text"></p></details><div class="review-actions"><button id="chat-cancel" type="button">Cancel</button><button id="chat-enable" class="primary" type="button">Enable chat &amp; send</button></div>
 </div>
 <div id="continue-consent" class="review-flow" hidden aria-labelledby="continue-heading">
 <h2 id="continue-heading">Continue from your change</h2><p class="review-question" id="continue-question"></p>
-<p class="share-copy">Share this previous confirmation and related follow-ups with OpenAI, including requests to apply a discussed change. It is not a fresh read of your planner. Conversations are not saved by Basecamp; OpenAI may retain request data.</p>
+<p class="share-copy">Share this previous confirmation and related follow-ups with OpenAI, including requests to apply a discussed change. It is not a fresh read of your planner. Receipt conversations are session-only; OpenAI may retain request data.</p>
 <div class="context-list" id="continue-receipt"></div>
 <label class="field"><span><input id="continue-prior" type="checkbox"> Include recent discussion</span></label>
 <details id="continue-details"><summary>View recent discussion</summary><p id="continue-history"></p></details>
@@ -57,7 +66,7 @@
 <div class="scope-choice" id="scope-choice" aria-label="Data categories"><label><input type="checkbox" value="fitness">Fitness</label><label><input type="checkbox" value="nutrition">Nutrition</label><label><input type="checkbox" value="activity">Activity</label><label><input type="checkbox" value="life">Tasks &amp; habits</label><label><input type="checkbox" value="goals">Goals</label></div>
 <div class="review-controls"><label class="field">Date<input type="date" id="review-date"></label><button id="refresh-review">Review selected</button></div>
 <div id="context-list" class="context-list" hidden aria-label="Exact reduced records"></div><p id="review-feedback" class="feedback" role="status" hidden></p>
-<p class="share-copy">Approval allows the displayed records and related questions and replies to be sent to OpenAI during this session, including related requests to apply a discussed change. Separate general-chat history is not included. Don't enter private contact details or credentials. Basecamp does not save chats; OpenAI may retain request data. New categories, changed records or dates require a new review.</p>
+<p class="share-copy">Approval allows the displayed records and related questions and replies to be sent to OpenAI during this session, including related requests to apply a discussed change. Separate general-chat history is not included. Don't enter private contact details or credentials. Planner conversations stay in this session; OpenAI may retain request data. New categories, changed records or dates require a new review.</p>
 <div class="review-actions"><button id="cancel-review">Cancel</button><button class="primary" id="approve" disabled>Approve &amp; send</button></div>
 </div>
 <div id="describe-panel" class="action-review describe-panel" hidden aria-labelledby="describe-heading">
@@ -131,7 +140,7 @@
 </details>
 <div class="review-actions"><button id="action-cancel" type="button">Cancel</button><button class="primary" id="action-confirm" type="button" disabled>Confirm change</button></div>
 </div>
-<div class="composer-area"><form class="compose" id="composer"><textarea id="question" placeholder="Ask Intelligence…" aria-label="Message Intelligence" rows="1" maxlength="800" disabled></textarea><button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form><div class="composer-caption"><span id="composer-caption">Review changes before saving</span><button type="button" id="use-my-data" class="data-link">Use my data</button><span id="chars">0/800</span></div><p id="feedback" class="feedback" role="status" hidden></p></div>
+<div class="composer-area" id="composer-area"><form class="compose" id="composer"><textarea id="question" placeholder="Ask Intelligence…" aria-label="Message Intelligence" rows="1" maxlength="800" disabled></textarea><button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form><div class="composer-caption"><span id="composer-caption">Review changes before saving</span><button type="button" id="use-my-data" class="data-link">Use my data</button><span id="chars">0/800</span></div><p id="feedback" class="feedback" role="status" hidden></p></div>
 </section><div class="link-row"><a href="./intelligence-context.html">Read-only Intelligence (10.6)</a><a href="./intelligence-conversation.html">Fictional sample chat</a></div><noscript>JavaScript is required to review your data.</noscript></main><script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
@@ -560,6 +569,10 @@ function actionCommand(question,today=localDay(new Date()),lastMeal=null,lastSet
 
 
 const choices=[...document.querySelectorAll('#scope-choice input')],starters=[...document.querySelectorAll('[data-starter]')];
+// No review IDs, approvals, action drafts, raw context, or credentials enter an archive.
+const MAX_THREADS=12,MAX_SESSION_TURNS=60,MAX_SESSION_CHARS=80000,MAX_DEVICE_TURNS=28,MAX_DEVICE_CHARS=24000;
+const turnInfo=new WeakMap();
+let threads=[],activeThreadId=null,threadsOpen=false,deleteThreadId=null,threadSequence=0,deviceHistory=false,deviceKey='',deviceRaw=null,deviceBlocked=false,deviceNeedsRepair=false,deviceNotice='',generalTranscript=[],reopenedAppHistory=false,threadHasAppHistory=false;
 let lastChange=null,continuationProposal=null,continuationAllowed=false,continuationHistory=[];
 const REFINABLE=new Set(['plan_workout','plan_meals','replace_planned_meals','plan_weekly_meals']);
 let user=null,authReady=false,pending=false,generation=0,verified=false,approved=null,proposal=null,previewed=null,actionProposal=null,mealDraft=null,exerciseDraft=null,planRequest=null,mealPlanRequest=null,intentProposal=null,intentAllowed=false,chatAllowed=false,chatProposal=null,generalHistory=[],activeLane='general',lastMealReceipt=null,lastSetReceipt=null,history=[],lastScopes=[],lastDate='',failedNodes=[];
@@ -570,18 +583,19 @@ $('review-date').min=localDay(min);$('review-date').max=today;$('review-date').v
 function status(text,kind=''){$('status').dataset.kind=kind;$('status-label').textContent=text;}
 function feedback(text=''){ $('feedback').textContent=text;$('feedback').hidden=!text;}
 function reviewFeedback(text=''){ $('review-feedback').textContent=text;$('review-feedback').hidden=!text;}
-function ready(){return !!user&&!pending&&!proposal&&!actionProposal&&!mealDraft&&!intentProposal&&!chatProposal&&!continuationProposal&&!exerciseDraft&&!planRequest&&!mealPlanRequest;}
+function canManageThreads(){return !!user&&!pending&&!proposal&&!actionProposal&&!mealDraft&&!intentProposal&&!chatProposal&&!continuationProposal&&!exerciseDraft&&!planRequest&&!mealPlanRequest;}
+function ready(){return canManageThreads()&&!threadsOpen;}
 function selected(){return SCOPES_ORDER.filter(s=>choices.find(c=>c.value===s)?.checked);}
 function sameSelection(a,b){return a&&b&&a.date===b.date&&a.scopes.join('|')===b.scopes.join('|');}
 function controls(){
  $('sign-in').hidden=!!user;$('sign-in').disabled=!authReady||pending;
- $('sign-out').hidden=!user;$('sign-out').disabled=pending;$('clear').hidden=!user;$('clear').disabled=pending;
+ $('sign-out').hidden=!user;$('sign-out').disabled=pending;$('clear').hidden=!user||threadsOpen;$('clear').disabled=pending;
  $('question').disabled=!ready();$('send').disabled=!ready()||!$('question').value.trim();
  $('chars').textContent=$('question').value.length+'/800';starters.forEach(b=>b.disabled=!ready());
  $('continue-consent').hidden=!continuationProposal;$('continue-enable').disabled=pending||!continuationProposal;$('continue-cancel').disabled=pending;$('continue-prior').disabled=pending||!lastChange?.prior.length;
  $('refine-tools').hidden=!(actionProposal?.reviewId&&REFINABLE.has(actionProposal.command.type));$('refine-message').disabled=pending||!!actionProposal?.uncertain;$('refine-submit').disabled=pending||!!actionProposal?.uncertain||!$('refine-message').value.trim();
  $('chat-consent').hidden=!chatProposal;$('chat-enable').disabled=pending||!chatProposal;$('chat-cancel').disabled=pending;$('use-my-data').disabled=!ready()||!$('question').value.trim();
- $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
+ $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved||threadsOpen;
  if(approved){$('approved-label').textContent='Reviewed: '+approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
  $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal||!!chatProposal||!!continuationProposal||!!exerciseDraft||!!planRequest||!!mealPlanRequest;
  $('mealplan-panel').hidden=!mealPlanRequest;$('mealplan-date').disabled=pending||!!mealPlanRequest?.draft?.end;$('mealplan-end').disabled=pending||!!mealPlanRequest?.draft?.end;$('mealplan-end-label').hidden=!mealPlanRequest?.weekly;$('mealplan-heading').textContent=mealPlanRequest?.weekly?'Plan meals for multiple days':'Plan meals';$('mealplan-mode').disabled=pending;$('mealplan-cancel').disabled=pending;$('mealplan-go').disabled=pending||!mealPlanRequest||!mealPlanReady();$('mealplan-go').textContent=mealPlanRequest?.draft?'Review meals':mealPlanScopes().length?(mealPlanContextCurrent()?'Approve & generate':'Review meal context'):'Generate meals';$('mealplan-types').hidden=!!mealPlanRequest?.draft;for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).disabled=pending;$('mealplan-context-options').hidden=!!mealPlanRequest?.draft;for(const scope of MEAL_PLAN_SCOPES)$('mealplan-'+scope).disabled=pending;
@@ -606,6 +620,7 @@ function controls(){
  $('refresh-review').disabled=!proposal||pending||!valid;
  $('cancel-review').disabled=pending;
  $('approve').disabled=!proposal||pending||!previewed||!sameSelection(previewed,{scopes:selected(),date:$('review-date').value});
+ threadControls();
  $('composer-caption').textContent=activeLane==='continuation'&&continuationAllowed?'Related follow-ups use the previous change':activeLane==='context'&&approved?'Related follow-ups use reviewed data':chatAllowed?'Chat enabled · No records by default':'General chat or use reviewed data';
 }
 function latest(){$('log').scrollTop=$('log').scrollHeight;}
@@ -642,14 +657,170 @@ function renderReply(target,text){
 }
 
 
-function add(text,kind){const el=document.createElement('div');el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
+function add(text,kind){const el=document.createElement('div');turnInfo.set(el,{role:kind,text:String(text)});el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
 function initialStatus(){status(!user?'Sign in to test':activeLane==='continuation'&&continuationAllowed?'Live AI · Previous change':activeLane==='context'&&approved?(verified?'Live AI · Reviewed data':'Context approved'):chatAllowed?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
 function resetAll(){
+ generalTranscript=[];reopenedAppHistory=false;threadHasAppHistory=false;$('chat-consent-history').hidden=true;$('chat-consent-history-text').textContent='';$('chat-consent-history').open=false;
  lastChange=null;continuationProposal=null;continuationAllowed=false;continuationHistory=[];$('continue-receipt').textContent='';$('continue-question').textContent='';$('continue-history').textContent='';$('continue-prior').checked=false;$('refine-message').value='';$('refine-tools').open=false;
  approved=null;proposal=null;previewed=null;actionProposal=null;mealDraft=null;exerciseDraft=null;clearExerciseFields();planRequest=null;clearPlanFields();mealPlanRequest=null;clearMealPlanFields();intentProposal=null;intentAllowed=false;chatProposal=null;chatAllowed=false;generalHistory=[];activeLane='general';$('chat-consent-question').textContent='';lastMealReceipt=null;lastSetReceipt=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
- $('question').value='';$('context-list').replaceChildren();$('context-list').hidden=true;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
+ $('question').value='';$('review-question').textContent='';$('intent-question').textContent='';$('approved-label').textContent='';$('context-list').replaceChildren();$('context-list').hidden=true;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
  [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;feedback();reviewFeedback();actionFeedback();$('action-title').textContent='';$('action-detail').textContent='';$('action-kind').textContent='';$('action-question').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;$('action-plan-exercises').replaceChildren();$('action-plan-exercises').hidden=true;$('grocery-start').value='';$('grocery-end').value='';$('grocery-dates').hidden=true;$('grocery-review').replaceChildren();$('grocery-review').hidden=true;$('mealplan-review').replaceChildren();$('mealplan-review').hidden=true;clearMealDraftFields();controls();
 }
+// THREADS_START
+function exactThreadObject(x,keys){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x))&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));}
+function validGeneralPair(pair){
+ return Array.isArray(pair)&&pair.length===2&&pair.every((m,i)=>exactThreadObject(m,['role','text'])&&m.role===(i?'assistant':'user')&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=(i?7000:800)&&!checkSensitive(m.text)&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(m.text));
+}
+function boundedGeneral(turns,max=MAX_DEVICE_TURNS,chars=MAX_DEVICE_CHARS){
+ if(!Array.isArray(turns)||turns.length%2||turns.some((_,i)=>i%2===0&&!validGeneralPair(turns.slice(i,i+2))))return [];
+ const result=turns.slice(-max).map(m=>({role:m.role,text:m.text}));
+ while(result.length&&result.reduce((sum,m)=>sum+m.text.length,0)>chars)result.splice(0,2);
+ return result;
+}
+function decodeDeviceHistory(raw){
+ if(raw===null)return {enabled:false,threads:[]};
+ if(typeof raw!=='string'||raw.length>600000)throw Error('Invalid history');
+ const d=JSON.parse(raw);
+ if(!exactThreadObject(d,['version','threads'])||d.version!==1||!Array.isArray(d.threads)||d.threads.length>MAX_THREADS)throw Error('Invalid history');
+ const ids=new Set();
+ const saved=d.threads.map(t=>{
+  if(!exactThreadObject(t,['id','updated','messages'])||typeof t.id!=='string'||!/^[a-z0-9-]{1,64}$/.test(t.id)||ids.has(t.id)||!Number.isFinite(t.updated)||t.updated<0||!Array.isArray(t.messages)||t.messages.length<2||t.messages.length>MAX_DEVICE_TURNS)throw Error('Invalid thread');
+  const messages=boundedGeneral(t.messages);if(messages.length!==t.messages.length)throw Error('Invalid messages');
+  ids.add(t.id);return {id:t.id,updated:t.updated,turns:messages,general:messages,generalHistory:boundedGeneral(messages,14),draft:'',appHistory:false,title:threadName(messages)};
+ });
+ return {enabled:true,threads:saved};
+}
+function visibleTurns(){
+ const all=[...$('log').querySelectorAll('.turn')].filter(n=>!failedNodes.includes(n)).map(n=>turnInfo.get(n)).filter(t=>t&&['user','assistant','system'].includes(t.role));
+ const result=all.slice(-MAX_SESSION_TURNS).map(t=>({role:t.role,text:t.text.slice(0,10000)}));
+ while(result.length&&result.reduce((sum,m)=>sum+m.text.length,0)>MAX_SESSION_CHARS)result.shift();
+ return result;
+}
+function threadName(turns){const first=turns.find(t=>t.role==='user')?.text||'New chat';return first.replace(/\s+/g,' ').trim().slice(0,64)||'New chat';}
+function newThread(){
+ const id='c-'+Date.now().toString(36)+'-'+(++threadSequence).toString(36)+'-'+Math.random().toString(36).slice(2,10);
+ return {id,updated:Date.now(),turns:[],general:[],generalHistory:[],draft:'',appHistory:false,title:''};
+}
+function currentThread(){return threads.find(t=>t.id===activeThreadId);}
+function captureThread(){
+ const t=currentThread();if(!t)return;
+ const turns=visibleTurns(),changed=JSON.stringify(t.turns)!==JSON.stringify(turns);
+ if(changed)t.updated=Date.now();
+ if(!t.title&&turns.some(m=>m.role==='user'))t.title=threadName(turns);t.turns=turns;t.general=boundedGeneral(generalTranscript);t.generalHistory=activeLane==='general'?boundedGeneral(generalHistory,14):[];
+ t.draft=$('question').value.slice(0,800);t.appHistory=threadHasAppHistory||activeLane!=='general';
+}
+function threadMessage(text=''){deviceNotice=text;$('thread-feedback').textContent=text;$('thread-feedback').hidden=!text;}
+function storageChanged(){
+ if(!deviceKey||deviceBlocked)return true;
+ try{if(localStorage.getItem(deviceKey)===deviceRaw)return false;}catch{}
+ deviceBlocked=true;deviceHistory=false;threadMessage('Device history changed or is unavailable. Reload to manage saved chats. Current chats remain in this session.');return true;
+}
+function writeDeviceHistory(next=deviceHistory){
+ if(!deviceKey||deviceBlocked||deviceNeedsRepair||storageChanged())return false;
+ try{
+  if(!next){localStorage.removeItem(deviceKey);deviceRaw=null;deviceHistory=false;return true;}
+  const saved=threads.filter(t=>t.general.length).sort((a,b)=>b.updated-a.updated).map(t=>({id:t.id,updated:t.updated,messages:boundedGeneral(t.general)})).filter(t=>t.messages.length);
+  const raw=JSON.stringify({version:1,threads:saved});localStorage.setItem(deviceKey,raw);deviceRaw=raw;deviceHistory=true;return true;
+ }catch{threadMessage('Could not update device history. Previous saved chats may still be on this browser. Try again or clear browser site data.');return false;}
+}
+function rememberGeneral(question,answer){
+ const pair=[{role:'user',text:question},{role:'assistant',text:answer.slice(0,7000)}];
+ // Sensitive-looking replies are not written to local storage. They remain visible in the current chat.
+ if(!validGeneralPair(pair))return;
+ generalTranscript=boundedGeneral([...generalTranscript,...pair]);
+ const t=currentThread();if(!t)return;
+ t.general=generalTranscript;t.updated=Date.now();
+ if(deviceHistory&&!writeDeviceHistory())feedback('Device history could not be updated. Open Chats to manage saved conversations.');
+}
+function loadThreads(){
+ threads=[];activeThreadId=null;threadsOpen=false;deleteThreadId=null;deviceHistory=false;deviceRaw=null;deviceBlocked=false;deviceNeedsRepair=false;deviceKey=typeof user?.uid==='string'&&user.uid?'basecamp.intelligence.chats.v1:'+user.uid:'';threadMessage();
+ if(!user)return;
+ if(deviceKey){
+  try{deviceRaw=localStorage.getItem(deviceKey);
+   try{const saved=decodeDeviceHistory(deviceRaw);deviceHistory=saved.enabled;threads=saved.threads;}
+   catch{deviceNeedsRepair=true;threadMessage('Saved chat history could not be read. Delete only the unreadable history to start fresh.');}
+  }catch{deviceBlocked=true;threadMessage('Device history is unavailable. Chats are session-only.');}
+ }
+ if(threads.length<MAX_THREADS){const t=newThread();threads.push(t);activeThreadId=t.id;}
+ else {restoreThread(threads[0]);}
+}
+function restoreThread(t){
+ generation++;threadsOpen=false;deleteThreadId=null;activeThreadId=t.id;
+ resetAll();
+ generalTranscript=boundedGeneral(t.general);generalHistory=boundedGeneral(t.generalHistory,14);reopenedAppHistory=!!t.appHistory;threadHasAppHistory=reopenedAppHistory;
+ for(const m of t.turns)add(m.text,m.role);
+ $('intro').hidden=!!t.turns.length;$('question').value=t.draft||'';
+ // Reopened history is display-only until the next explicit general-chat opt-in.
+ initialStatus();controls();
+}
+function renderThreads(){
+ const list=$('thread-list');list.replaceChildren();
+ for(const t of [...threads].filter(t=>t.id===activeThreadId||t.turns.length||t.draft).sort((a,b)=>b.updated-a.updated)){
+  const row=document.createElement('div');row.className='thread-row';
+  const open=document.createElement('button');open.type='button';open.className='thread-open';open.setAttribute('aria-current',String(t.id===activeThreadId));
+  const title=document.createElement('strong'),hint=document.createElement('small');title.textContent=t.title||(t.turns.length?threadName(t.turns):t.draft&&!checkSensitive(t.draft)?threadName([{role:'user',text:t.draft}]):'New chat');hint.textContent=(t.id===activeThreadId?'Current · ':'')+(deviceHistory&&t.general.length?'General chat saved on device':'Session only');open.append(title,hint);
+  open.addEventListener('click',()=>{if(!canManageThreads())return;switchThread(t.id);});
+  const remove=document.createElement('button');remove.type='button';remove.className='thread-remove';remove.textContent='Delete';remove.setAttribute('aria-label','Delete '+title.textContent);remove.addEventListener('click',()=>{if(!canManageThreads())return;deleteThreadId=t.id;$('thread-delete-question').textContent=(deviceBlocked?'Delete session copy of “':'Delete “')+title.textContent+'”?'+(deviceBlocked?' Reload to remove any saved device copy.':'');threadControls();});
+  row.append(open,remove);list.append(row);
+ }
+}
+function threadControls(){
+ $('thread-bar').hidden=!user;$('thread-title').textContent=currentThread()?.title||threadName(visibleTurns());$('thread-new').disabled=!canManageThreads();$('thread-toggle').disabled=!canManageThreads();$('thread-toggle').textContent=threadsOpen?'Close chats':'Chats';$('thread-toggle').setAttribute('aria-expanded',String(threadsOpen));
+ $('thread-panel').hidden=!user||!threadsOpen;$('log').hidden=!!user&&threadsOpen;$('composer-area').hidden=!!user&&threadsOpen;$('thread-restored-note').hidden=!user||threadsOpen||!reopenedAppHistory;
+ $('thread-delete-panel').hidden=!deleteThreadId;$('thread-delete-confirm').disabled=!canManageThreads()||!deleteThreadId;$('thread-delete-cancel').disabled=!canManageThreads();
+ $('thread-storage-state').textContent=deviceBlocked?'Device history unavailable':deviceNeedsRepair?'Unreadable device history':deviceHistory?'Device history on':'Session history';
+ $('thread-storage-toggle').textContent=deviceNeedsRepair?'Delete unreadable device history':deviceHistory?'Turn off & delete device history':'Save general chats on this device';$('thread-storage-toggle').disabled=!canManageThreads()||deviceBlocked||!deviceKey;
+ $('thread-feedback').hidden=!deviceNotice;
+ if(threadsOpen)renderThreads();else $('thread-list').replaceChildren();
+ if(!deleteThreadId)$('thread-delete-question').textContent='';
+}
+function switchThread(id){
+ if(!canManageThreads())return;
+ captureThread();
+ const t=threads.find(x=>x.id===id);if(!t)return;
+ if(id===activeThreadId){threadsOpen=false;deleteThreadId=null;controls();return;}
+ threads=threads.filter(x=>x.id===id||x.turns.length||x.draft);
+ restoreThread(t);
+}
+$('thread-toggle').addEventListener('click',()=>{
+ if(!canManageThreads())return;
+ if(!threadsOpen){captureThread();$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');if(deviceHistory)storageChanged();}
+ threadsOpen=!threadsOpen;deleteThreadId=null;controls();
+});
+$('thread-new').addEventListener('click',()=>{
+ if(!canManageThreads())return;captureThread();
+ const active=currentThread();
+ if(active&&!active.turns.length&&!active.draft){restoreThread(active);return;}
+ threads=threads.filter(t=>t.turns.length||t.draft);
+ if(threads.length>=MAX_THREADS){threadsOpen=true;threadMessage('Up to '+MAX_THREADS+' conversations. Delete a chat to start another.');controls();return;}
+ const t=newThread();threads.push(t);restoreThread(t);
+});
+$('thread-storage-toggle').addEventListener('click',()=>{
+ if(!canManageThreads()||deviceBlocked||!deviceKey)return;captureThread();threadMessage();
+ if(deviceNeedsRepair){
+  if(storageChanged()){controls();return;}
+  try{localStorage.removeItem(deviceKey);deviceRaw=null;deviceNeedsRepair=false;threadMessage('Unreadable device history deleted.');}catch{threadMessage('Could not delete unreadable device history. Try again.');}
+  controls();return;
+ }
+ if(deviceHistory){if(writeDeviceHistory(false))threadMessage('Device history deleted. Open chats remain in this session.');}
+ else if(writeDeviceHistory(true))threadMessage('General-chat history is now saved only in this browser.');
+ controls();
+});
+$('thread-delete-cancel').addEventListener('click',()=>{deleteThreadId=null;controls();});
+$('thread-delete-confirm').addEventListener('click',()=>{
+ if(!canManageThreads()||!deleteThreadId)return;captureThread();
+ const id=deleteThreadId,old=threads;threads=threads.filter(t=>t.id!==id);deleteThreadId=null;
+ if(deviceHistory&&!writeDeviceHistory()){threads=old;controls();return;}
+ if(id===activeThreadId){const t=newThread();threads.push(t);restoreThread(t);threadsOpen=true;}
+ controls();
+});
+function clearCurrentThread(){
+ if(pending)return;
+ const t=currentThread(),old=threads;
+ if(t){captureThread();threads=threads.filter(x=>x.id!==t.id);if(deviceHistory&&!writeDeviceHistory()){threads=old;restoreThread(t);feedback('Approvals cleared, but device history could not be deleted. Open Chats to retry.');controls();return;}}
+ if(user){const blank=newThread();threads.push(blank);restoreThread(blank);if(deviceBlocked)feedback('Current session chat cleared. Reload Chats to remove any saved device history.');}else{resetAll();initialStatus();}
+}
+ // THREADS_END
 function drawContexts(target,contexts){
  target.replaceChildren();
  for(const {context} of contexts){const section=document.createElement('section');section.className='context-section';const h=document.createElement('h3');h.textContent=context.category+' · '+context.date;section.append(h);
@@ -690,7 +861,7 @@ async function sendApproved(question,scopes,date){
  try{
  const result=await contextCall({scopes,date,digests,consent:'context-chat-v1',messages});if(generation!==ticket)return;
  if(result.data?.mode!=='live-contextual'||typeof result.data.text!=='string'||!result.data.text.trim())throw Error('Invalid response');
- wait.remove();add(result.data.text,'assistant');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';verified=true;status('Live AI · Contextual response','live');
+ wait.remove();add(result.data.text,'assistant');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;status('Live AI · Contextual response','live');
  }catch(e){
  if(generation!==ticket)return;wait.remove();
  if(String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){
@@ -1068,7 +1239,7 @@ $('action-confirm').addEventListener('click',async()=>{
   // An action receipt is local UI feedback, not model history. Force a fresh
   // context review after any real record change; prior chat remains on screen.
   const prior=(activeLane==='context'?history:activeLane==='continuation'?continuationHistory:generalHistory).slice(-2);
-  approved=null;previewed=null;history=[];lastScopes=[];lastDate='';activeLane='action';verified=false;
+  approved=null;previewed=null;history=[];lastScopes=[];lastDate='';activeLane='action';threadHasAppHistory=true;verified=false;
   $('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
   clearActionPanel();$('intro').hidden=true;$('question').value='';add(original.question,'user');
   const title=original.summary.title,type=original.command.type;
@@ -1129,17 +1300,17 @@ async function sendGeneral(question){
  try{
   const reply=await chatCall({consent:'general-chat-v1',messages});if(ticket!==generation)return;
   const d=reply.data;if(d?.mode!=='live-general-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid chat reply');
-  wait.remove();add(d.text,'assistant');generalHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='general';verified=true;status('Live AI · General chat','live');
+  wait.remove();add(d.text,'assistant');generalHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='general';verified=true;rememberGeneral(question,d.text);status('Live AI · General chat','live');
  }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
 }
 async function startGeneral(question){
  if(!ready())return;
  if(chatAllowed)return sendGeneral(question);
- chatProposal={question};$('chat-consent-question').textContent=question;$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');status('Enable chat for this session','ready');controls();
+ chatProposal={question};$('chat-consent-question').textContent=question;const earlier=generalMessages(question).slice(0,-1);$('chat-consent-history').hidden=!earlier.length;$('chat-consent-history').open=false;$('chat-consent-history-text').textContent=earlier.map(m=>(m.role==='user'?'You: ':'Intelligence: ')+m.text).join('\n\n');$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');status(generalHistory.length?'Enable chat · Recent general messages included':'Enable chat for this session','ready');controls();
 }
-$('chat-enable').addEventListener('click',async()=>{if(!chatProposal||pending||!user)return;const question=chatProposal.question;chatAllowed=true;chatProposal=null;$('chat-consent-question').textContent='';controls();await sendGeneral(question);});
-$('chat-cancel').addEventListener('click',()=>{if(!chatProposal||pending)return;$('question').value=chatProposal.question;chatProposal=null;$('chat-consent-question').textContent='';initialStatus();controls();});
+$('chat-enable').addEventListener('click',async()=>{if(!chatProposal||pending||!user)return;const question=chatProposal.question;chatAllowed=true;chatProposal=null;$('chat-consent-question').textContent='';$('chat-consent-history-text').textContent='';$('chat-consent-history').hidden=true;controls();await sendGeneral(question);});
+$('chat-cancel').addEventListener('click',()=>{if(!chatProposal||pending)return;$('question').value=chatProposal.question;chatProposal=null;$('chat-consent-question').textContent='';$('chat-consent-history-text').textContent='';$('chat-consent-history').hidden=true;initialStatus();controls();});
 function relatedChange(question){
  return !!lastChange&&['action','continuation'].includes(activeLane)&&(/^(?:what about\b|how about\b|what if\b|can you explain(?: more)?[.!?]*$|why[.!?]*$|and (?:why|how|what|would|could)\b)/i.test(question)||/\b(?:that|those|this|the (?:change|swap|plan|recommendation|replacement)|instead|same one)\b/i.test(question)||/^(?:is|would|was|could|why is|why was|how does) it\b/i.test(question));
 }
@@ -1156,7 +1327,7 @@ async function sendContinuation(question){
  try{
   const reply=await continueCall({consent:'receipt-chat-v1',receipt:lastChange.receipt,messages});if(ticket!==generation)return;
   const d=reply.data;if(d?.mode!=='live-receipt-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid reply');
-  wait.remove();add(d.text,'assistant');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';verified=true;status('Live AI · Previous change','live');
+  wait.remove();add(d.text,'assistant');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';threadHasAppHistory=true;verified=true;status('Live AI · Previous change','live');
  }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
 }
@@ -1244,6 +1415,7 @@ function handoffSource(question){
 }
 function handoffClarification(question,text,source){
  $('intro').hidden=true;$('question').value='';add(question,'user');add(text,'assistant');
+ if(source?.lane==='context'||source?.lane==='continuation')threadHasAppHistory=true;
  if(source?.lane==='context')history=[...source.messages,{role:'assistant',text}].slice(-8);
  else if(source?.lane==='continuation')continuationHistory=[...source.messages,{role:'assistant',text}].slice(-14);
  else if(source?.lane==='general')generalHistory=[...source.messages,{role:'assistant',text}].slice(-14);
@@ -1301,11 +1473,11 @@ $('approve').addEventListener('click',async()=>{
 $('cancel-review').addEventListener('click',()=>{if(pending||!proposal)return;$('question').value=proposal.question;proposal=null;previewed=null;$('context-list').replaceChildren();reviewFeedback();initialStatus();controls();});
 $('refresh-review').addEventListener('click',loadReview);
 choices.forEach(c=>c.addEventListener('change',invalidateReview));$('review-date').addEventListener('change',invalidateReview);
-$('view-context').addEventListener('click',()=>{if(!approved||pending||proposal||actionProposal||mealDraft||intentProposal||chatProposal||exerciseDraft||planRequest||mealPlanRequest)return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));});
+$('view-context').addEventListener('click',()=>{if(!approved||threadsOpen||!canManageThreads())return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));});
 $('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
 $('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
-$('clear').addEventListener('click',()=>{if(!pending){resetAll();initialStatus();}});
-try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;generation++;pending=false;authReady=true;resetAll();$('intro-copy').textContent=user?'Ask a question, talk through ideas, or review a change to your planner.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
+$('clear').addEventListener('click',clearCurrentThread);
+try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;generation++;pending=false;authReady=true;threadsOpen=false;resetAll();loadThreads();$('intro-copy').textContent=user?'Ask a question, talk through ideas, or review a change to your planner.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
 $('question').addEventListener('input',()=>{feedback();controls();});$('composer').addEventListener('submit',e=>{e.preventDefault();ask($('question').value);});
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask($('question').value);}});
 starters.forEach(b=>b.addEventListener('click',()=>ask(b.textContent)));
