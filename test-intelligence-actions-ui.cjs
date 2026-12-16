@@ -15,6 +15,18 @@ assert.ok(actionRoute('Remind me to call dentist every Monday',today).error);
 assert.ok(actionRoute('Delete my workouts',today).error);
 assert.equal(actionRoute('Can you add up my calories?',today),null);
 assert.equal(actionRoute('How many steps today?',today),null);
+assert.deepEqual(actionRoute('Complete my morning habits',today),{command:{type:'complete_habit_category',category:'morning',today}});
+assert.deepEqual(actionRoute('Mark all my Morning habits as done today',today),{command:{type:'complete_habit_category',category:'Morning',today}});
+assert.deepEqual(actionRoute('Complete my habit Drink water today',today),{command:{type:'complete_habit',title:'Drink water',today}});
+assert.deepEqual(actionRoute('Mark habit Drink water as not done today',today),{command:{type:'miss_habit',title:'Drink water',today}});
+assert.deepEqual(actionRoute('Mark Stretch habit as done',today),{command:{type:'complete_habit',title:'Stretch',today}});
+assert.deepEqual(actionRoute('Mark Stretch as not done',today),{command:{type:'miss_habit',title:'Stretch',today}});
+assert.deepEqual(actionRoute('Add screws to my hardware list',today),{command:{type:'add_custom_item',name:'screws',list:'hardware'}});
+assert.deepEqual(actionRoute('Add screws to my custom Shopping list',today),{command:{type:'add_custom_item',name:'screws',list:'Shopping'}});
+assert.deepEqual(actionRoute('Check off screws in my hardware list',today),{command:{type:'complete_custom_item',name:'screws',list:'hardware'}});
+assert.deepEqual(actionRoute('Mark screws in my Hardware list as done',today),{command:{type:'complete_custom_item',name:'screws',list:'Hardware'}});
+assert.ok(actionRoute('Mark morning habits as not done',today).error);
+assert.ok(actionRoute('Add tape and screws to my hardware list',today).error);
 const order=['fitness','nutrition','activity','life','goals'];
 assert.deepEqual(plan('How am I doing today?',opts).scopes,order);
 assert.deepEqual(plan('How many steps today?',opts).scopes,['activity']);
@@ -42,7 +54,11 @@ class El{
  const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm';
  const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
-  if(n===actionPreview){const c=payload.command;return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary:{type:c.type,title:c.title||c.name,list:c.type==='add_grocery'?'Groceries':'To-Dos',detail:c.date||'Other · unchecked'},expiresAt:1234567890}};}
+  if(n===actionPreview){
+   const c=payload.command,batch=c.type==='complete_habit_category',summary={type:c.type,title:batch?'Morning habits':c.title||c.name,list:c.list||(c.type==='add_grocery'?'Groceries':c.type.includes('habit')?'Habits':'To-Dos'),detail:c.date||'Other · unchecked'};
+   if(batch)summary.items=[{title:'Stretch',detail:'07:00'},{title:'Drink water <img src=x>',detail:''}];
+   return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary,expiresAt:1234567890}};
+  }
   if(n===actionConfirm){if(actionFailure){const code=actionFailure;actionFailure='';throw {code,message:code.endsWith('failed-precondition')?'The target changed after review. Ask again before confirming.':'Unavailable'};}return {data:{mode:'action-committed',replayed:false}};}
   if(n===previewName)return {data:{mode:'context-review-only',date:payload.date,contexts:payload.scopes.map(scope=>({scope,digest:String(order.indexOf(scope)+1).repeat(64),context:{category:scope,date:payload.date,rows:[{label:'Sample',value:'5120 <img src=x>'}],limitations:['Partial day.']}}))}};
   if(stale){stale=false;throw {code:'functions/failed-precondition',message:'Your Basecamp records changed after review. Review the updated data before sending.'};}
@@ -86,7 +102,18 @@ class El{
  await ask('Add milk to my grocery list');actionFailure='functions/failed-precondition';await click('action-confirm');assert.equal(els['action-panel'].hidden,true);assert.ok(els.feedback.textContent.includes('changed after review'));
  const before=ap().length;await ask('Delete my workouts');assert.equal(ap().length,before);assert.ok(els.feedback.textContent.includes('For now'));assert.equal(models().length,modelBefore);
  await ask('How many steps today?');assert.equal(reviews().length,reviewBefore+1);
- await click('cancel-review');await ask('Add eggs to my grocery list');
- await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
- console.log('PASS: contextual chat regression, action routing, preview-only, confirm/cancel, stale/retry handling, no model calls for actions, cleared context and sign-out.');
+ await click('cancel-review');
+ const beforeBatch=ac().length;await ask('Complete my morning habits');
+ assert.equal(ac().length,beforeBatch);assert.equal(els['action-targets'].hidden,false);
+ assert.equal(els['action-targets'].children.length,2);assert.ok(els['action-targets'].textContent.includes('Stretch'));assert.ok(els['action-targets'].textContent.includes('<img src=x>'));assert.equal(els['action-confirm'].textContent,'Confirm 2 habits');
+ await click('action-cancel');assert.equal(ac().length,beforeBatch);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);
+ await ask('Complete my morning habits');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'complete_habit_category');assert.ok(els.log.textContent.includes('Completed 2 Morning habits'));
+ await ask('Mark habit Stretch as not done');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'miss_habit');assert.ok(els.log.textContent.includes('Habit marked not done'));
+ await ask('Complete habit Stretch');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'complete_habit');
+ await ask('Add screws to my hardware list');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'add_custom_item');assert.ok(els.log.textContent.includes('Added to hardware'));
+ await ask('Mark screws as done in my hardware list');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'complete_custom_item');assert.ok(els.log.textContent.includes('Completed in hardware'));
+ assert.equal(models().length,modelBefore);
+ await ask('Complete my morning habits');assert.equal(els['action-targets'].children.length,2);
+ await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
+ console.log('PASS: contextual and earlier action regressions; individual/batch habits; explicit not-done; custom-list add/check-off; complete reviewed target list; cancel, retry, stale and sign-out.');
 })().catch(e=>{console.error(e);process.exit(1)});

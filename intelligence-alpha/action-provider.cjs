@@ -3,10 +3,18 @@
 const {createHash,randomUUID}=require('node:crypto');
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
 const {hasObviousSensitiveContent}=require('./conversation-provider.cjs');
+const {todoDateValid,todoDue,habitLogStatus}=require('./awareness-provider.cjs');
 const REVIEW_TTL_MS=5*60*1000;
 const ACTION_LIMITS=Object.freeze({minute:20,day:100,month:1000});
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const COMMAND_FIELDS={add_task:['type','title','date'],complete_task:['type','title','today'],add_grocery:['type','name']};
+const COMMAND_FIELDS={
+ add_task:['type','title','date'],complete_task:['type','title','today'],add_grocery:['type','name'],
+ complete_habit:['type','title','today'],miss_habit:['type','title','today'],complete_habit_category:['type','category','today'],
+ add_custom_item:['type','name','list'],complete_custom_item:['type','name','list']
+};
+const HABIT_ACTIONS=new Set(['complete_habit','miss_habit','complete_habit_category']);
+const CUSTOM_ACTIONS=new Set(['add_custom_item','complete_custom_item']);
+const MAX_HABIT_BATCH=20;
 function fail(code,message){throw new GuardError(code,message);}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));}
 function exact(x,keys){return plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));}
@@ -26,7 +34,9 @@ function cleanLabel(x){
 function validateCommand(command,now=Date.now()){
  if(!plain(command)||typeof command.type!=='string'||!Object.hasOwn(COMMAND_FIELDS,command.type)||!exact(command,COMMAND_FIELDS[command.type]))fail('invalid-argument','That action is not supported in this Alpha.');
  if(command.type==='add_task')return {type:command.type,title:cleanLabel(command.title),date:validateDate(command.date,now,'due')};
- if(command.type==='complete_task')return {type:command.type,title:cleanLabel(command.title),today:validateDate(command.today,now,'today')};
+ if(command.type==='complete_task'||command.type==='complete_habit'||command.type==='miss_habit')return {type:command.type,title:cleanLabel(command.title),today:validateDate(command.today,now,'today')};
+ if(command.type==='complete_habit_category')return {type:command.type,category:cleanLabel(command.category),today:validateDate(command.today,now,'today')};
+ if(CUSTOM_ACTIONS.has(command.type))return {type:command.type,name:cleanLabel(command.name),list:cleanLabel(command.list)};
  return {type:command.type,name:cleanLabel(command.name)};
 }
 function authorizePreview(auth,data,email,now=Date.now()){
@@ -54,10 +64,72 @@ function recordMap(planner,key){
  return v;
 }
 function fieldsFor(command){
+ if(CUSTOM_ACTIONS.has(command.type))return ['data.customLists','data.customListEntries'];
+ if(HABIT_ACTIONS.has(command.type))return ['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays','data.customLists'];
  return command.type==='add_grocery'?['data.groceries']:command.type==='add_task'?['data.todoItems']:['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays'];
+}
+function activeHabit(item,lists){
+ if(!item.listId||['builtin-habits','builtin-todos'].includes(item.listId))return true;
+ const list=lists[item.listId];return plain(list)&&list.id===item.listId&&!list.archived&&list.type==='habits';
+}
+function habitCategory(item){return typeof item.category==='string'&&item.category.trim()?item.category.trim():'Uncategorized';}
+function habitTarget(planner,item,day,maps){
+ const key=item.id+'|'+day,done=maps.done[key],missed=maps.missed[key];
+ if(maps.recurring[key]||[done,missed].some(v=>v&& (typeof v!=='string'||!Number.isFinite(Date.parse(v)))))fail('failed-precondition','The habit check-in is unavailable. Edit it in Basecamp instead.');
+ return {key,item,done,missed,status:habitLogStatus(planner,item.id,day),hadDone:Object.hasOwn(maps.done,key),hadMissed:Object.hasOwn(maps.missed,key)};
+}
+function habitMutation(target,status){
+ const writes=[{path:['data',status==='done'?'todoCompletions':'habitMissed',target.key],operation:'stamp'}];
+ // Match the native's state transition: old opposite outcomes must be removed.
+ if(status==='done'&&target.hadMissed)writes.push({path:['data','habitMissed',target.key],operation:'delete'});
+ if(status==='missed'&&target.hadDone)writes.push({path:['data','todoCompletions',target.key],operation:'delete'});
+ return writes;
+}
+function targetProof(target){
+ return {key:target.key,itemHash:hash(target.item),done:target.done??null,missed:target.missed??null,hadDone:target.hadDone,hadMissed:target.hadMissed};
+}
+function habitPlan(planner,command){
+ const items=recordMap(planner,'todoItems'),lists=recordMap(planner,'customLists');
+ const maps={done:recordMap(planner,'todoCompletions'),missed:recordMap(planner,'habitMissed'),recurring:recordMap(planner,'recurringCompletionDays')};
+ const batch=command.type==='complete_habit_category',day=command.today,status=command.type==='miss_habit'?'missed':'done';
+ const eligible=Object.entries(items).filter(([id,item])=>plain(item)&&item.type==='habit'&&item.id===id&&safeId(id)&&activeHabit(item,lists)&&todoDateValid(item.date)&&todoDue(item,day)&&(batch?sameLabel(habitCategory(item),command.category):sameLabel(item.title,command.title)))
+   .sort(([a],[b])=>a.localeCompare(b)).map(([,item])=>habitTarget(planner,item,day,maps));
+ if(batch){
+  const pending=eligible.filter(t=>t.status==='pending');
+  if(!pending.length)fail('failed-precondition','No pending habits are due in that category today.');
+  if(pending.length>MAX_HABIT_BATCH)fail('failed-precondition','Too many habits match. Complete a smaller set individually.');
+  const done=eligible.filter(t=>t.status==='done').length,missed=eligible.filter(t=>t.status==='missed').length;
+  const rows=pending.map(t=>({title:cleanLabel(t.item.title),detail:/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t.item.time||'')?t.item.time:''}));
+  return {summary:{type:command.type,title:cleanLabel(habitCategory(pending[0].item))+' habits',list:'Habits',detail:day+' · '+pending.length+' to complete'+(done?' · '+done+' already done':'')+(missed?' · '+missed+' marked not done (unchanged)':''),items:rows},writes:pending.flatMap(t=>habitMutation(t,'done')),targets:pending.map(targetProof)};
+ }
+ if(eligible.length!==1)fail('failed-precondition',eligible.length?'More than one due habit matched. Choose its exact unique name in Basecamp.':'No unique habit with that name is due today.');
+ const target=eligible[0];
+ if(target.status===status)fail('already-exists',status==='done'?'That habit is already complete today.':'That habit is already marked not done today.');
+ const change=status==='done'?(target.status==='missed'?'change Not done to Complete':'mark complete'):(target.status==='done'?'change Complete to Not done':'mark not done');
+ return {summary:{type:command.type,title:cleanLabel(target.item.title),list:'Habits',detail:day+' · '+change},writes:habitMutation(target,status),targets:[targetProof(target)]};
+}
+function customPlan(planner,command,reviewId){
+ const lists=recordMap(planner,'customLists'),entries=recordMap(planner,'customListEntries');
+ const matches=Object.entries(lists).filter(([id,list])=>plain(list)&&list.id===id&&safeId(id)&&!list.archived&&sameLabel(list.name,command.list));
+ if(matches.length!==1)fail('failed-precondition','No unique active custom list matches that name.');
+ const [listId,list]=matches[0];
+ if(!['checklist','shopping'].includes(list.type))fail('failed-precondition','Only custom checklist and shopping lists support these item actions.');
+ const matchingEntries=Object.entries(entries).filter(([,item])=>plain(item)&&item.listId===listId&&sameLabel(item.name,command.name));
+ if(command.type==='add_custom_item'){
+  if(matchingEntries.length)fail('already-exists','An item with that name already exists in the selected list.');
+  if(Object.hasOwn(entries,reviewId))fail('already-exists','This item was already added.');
+  const item={id:reviewId,listId,done:false,name:command.name,date:'',qty:'',category:''};
+  return {summary:{type:command.type,title:item.name,list:cleanLabel(list.name),detail:'Unchecked · no date'},writes:[{path:['data','customListEntries',reviewId],operation:'value',value:item}],listHash:hash(list)};
+ }
+ const open=matchingEntries.filter(([id,item])=>item.id===id&&safeId(id)&&item.done===false);
+ if(open.length!==1)fail('failed-precondition',open.length?'More than one open item matches in that list. Complete it in Basecamp instead.':'No unique open item matches in that list.');
+ const [id,item]=open[0];
+ return {summary:{type:command.type,title:cleanLabel(item.name),list:cleanLabel(list.name),detail:'Mark complete'+(todoDateValid(item.date||'')?' · '+item.date:'')},writes:[{path:['data','customListEntries',id,'done'],operation:'value',value:true}],listHash:hash(list),targetHash:hash(item)};
 }
 function buildPlan(planner,command,reviewId){
  if(!plain(planner)||!UUID.test(reviewId))fail('failed-precondition','The saved planner format is not supported. No change was made.');
+ if(HABIT_ACTIONS.has(command.type))return habitPlan(planner,command);
+ if(CUSTOM_ACTIONS.has(command.type))return customPlan(planner,command,reviewId);
  if(command.type==='add_grocery'){
   const rows=planner.groceries;
   if(!Array.isArray(rows)||rows.some(r=>!plain(r)||typeof r.name!=='string'||!safeId(r.id))||rows.length>=1500)fail('failed-precondition','The grocery list is unavailable or too large. No change was made.');
@@ -95,7 +167,8 @@ function confirmPlan(record,reviewId,command,planner,now=Date.now()){
  let plan;
  try{plan=buildPlan(planner,command,reviewId);}catch(e){if(e instanceof GuardError)fail('failed-precondition','The target changed after review. Ask again before confirming.');throw e;}
  if(hash(plan)!==record.planHash)fail('failed-precondition','The target changed after review. Ask again before confirming.');
- const value=command.type==='add_grocery'?[...planner.groceries,plan.item]:command.type==='add_task'?plan.item:new Date(now).toISOString();
- return {path:plan.path,value,record:{...record,status:'committed'},replayed:false};
+ const stamp=new Date(now).toISOString();
+ const writes=plan.writes?plan.writes.map(w=>w.operation==='delete'?{path:w.path,remove:true}:{path:w.path,value:w.operation==='stamp'?stamp:w.value}):[{path:plan.path,value:command.type==='add_grocery'?[...planner.groceries,plan.item]:command.type==='add_task'?plan.item:stamp}];
+ return {writes,record:{...record,status:'committed'},replayed:false};
 }
 module.exports={ACTION_LIMITS,REVIEW_TTL_MS,validateCommand,authorizePreview,authorizeConfirm,fieldsFor,sessionKey,buildPlan,createReview,checkReview,confirmPlan};

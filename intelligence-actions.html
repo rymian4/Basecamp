@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.7</title>
+<title>Basecamp Intelligence · Alpha 10.7.1</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -25,14 +25,14 @@
 @media(max-width:520px){.chat-log{padding:14px 13px;max-height:37dvh;min-height:132px}.approved-bar,.review-flow,.review-view,.composer-area{padding:10px 13px}.context-list{max-height:28dvh}.scope-choice{gap:5px}.scope-choice label{font-size:11px}.review-actions button{min-height:40px}.context-section .data-row{font-size:11.5px}.review-question{font-size:11.5px}.head .account button{padding:6px 8px}.head .account{gap:5px}}
 /* Confirmable actions reuse the same compact review surface. */
 .action-review{padding:13px 18px 15px;border-top:1px solid var(--border);background:var(--card)}.action-review h2{font-size:14px;margin:0 0 8px;letter-spacing:-.01em}.action-card{padding:12px 13px;background:var(--bg);border:1px solid var(--border);border-radius:10px;margin:8px 0}.action-kind{font-size:11px;color:var(--muted);font-weight:650;display:block;margin-bottom:4px}.action-title{font-size:15px;font-weight:700;overflow-wrap:anywhere;display:block}.action-detail{font-size:12px;color:var(--muted);display:block;margin-top:3px}.action-review .share-copy{margin:9px 0;color:var(--muted)}.action-review .review-actions{display:flex;justify-content:flex-end;gap:8px}.action-review .review-actions button{min-height:42px}.action-review .feedback{margin:6px 0}.action-review[hidden],.action-card[hidden]{display:none!important}@media(max-width:520px){.action-review{padding:10px 13px}.action-card{padding:10px 11px}}
-</style></head><body><main class="outer">
+.action-targets{list-style:none;margin:9px 0 0;padding:0;max-height:160px;overflow:auto;border-top:1px solid var(--border)}.action-targets li{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.action-targets li:last-child{border-bottom:0}.action-targets li span:last-child{color:var(--muted);font-size:11px;flex-shrink:0}.action-targets[hidden]{display:none!important}</style></head><body><main class="outer">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.7 · Action Intelligence.</strong> Ask about your day, or make a change. Actions require your confirmation.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.7.1 · Habits &amp; lists.</strong> Ask about your day, complete habits or manage lists. Changes require confirmation.</span></div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Follow-ups can share only approved, unchanged data plus recent chat. Clear to revoke access in this session.</p></div>
-<div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>What's my workout today?</button><button data-starter disabled>How many steps today?</button><button data-starter disabled>Add eggs to my grocery list</button></div></div></div>
+<div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>What's my workout today?</button><button data-starter disabled>How many steps today?</button><button data-starter disabled>Complete my morning habits</button></div></div></div>
 <div id="review-flow" class="review-flow" hidden>
 <h2>Review relevant data</h2><p class="review-question" id="review-question"></p>
 <div class="scope-choice" id="scope-choice" aria-label="Data categories"><label><input type="checkbox" value="fitness">Fitness</label><label><input type="checkbox" value="nutrition">Nutrition</label><label><input type="checkbox" value="activity">Activity</label><label><input type="checkbox" value="life">Tasks &amp; habits</label><label><input type="checkbox" value="goals">Goals</label></div>
@@ -43,7 +43,7 @@
 </div>
 <div id="action-panel" class="action-review" hidden aria-labelledby="action-heading">
 <h2 id="action-heading">Review action</h2><p class="review-question" id="action-question"></p>
-<div id="action-card" class="action-card" hidden><span id="action-kind" class="action-kind"></span><strong id="action-title" class="action-title"></strong><span id="action-detail" class="action-detail"></span></div>
+<div id="action-card" class="action-card" hidden><span id="action-kind" class="action-kind"></span><strong id="action-title" class="action-title"></strong><span id="action-detail" class="action-detail"></span><ul id="action-targets" class="action-targets" aria-label="Habits to complete" hidden></ul></div>
 <p id="action-feedback" class="feedback" role="status" hidden></p><p class="share-copy">This will update your real, synchronized Basecamp planner. This action uses Firebase, not OpenAI. No change is made until you confirm.</p>
 <div class="review-actions"><button id="action-cancel" type="button">Cancel</button><button class="primary" id="action-confirm" type="button" disabled>Confirm change</button></div>
 </div>
@@ -110,13 +110,31 @@ function actionCommand(question,today=localDay(new Date())){
   if(!title||title.length>120)return unsupported('Enter a to-do name under 120 characters.');
   return {command:{type:'add_task',title,date}};
  }
+ // Explicit habit commands precede task completion so no habit can be mistaken for a to-do.
+ m=q.match(/^(?:complete|check off)\s+(?:all\s+(?:of\s+)?)?(?:my\s+|the\s+)?(.+?)\s+habits(?:\s+today)?$/i)||q.match(/^mark\s+(?:all\s+(?:of\s+)?)?(?:my\s+|the\s+)?(.+?)\s+habits\s+(?:as\s+)?(?:done|complete|completed)(?:\s+today)?$/i);
+ if(m){const category=m[1].trim();if(!category||/^(?:all|my|the)$/i.test(category)||category.length>120)return unsupported('Choose an exact habit category, such as Morning.');return {command:{type:'complete_habit_category',category,today}};}
+ if(/\bhabits\b.*\bnot done\b/i.test(q))return unsupported('Mark one habit not done at a time by its exact name.');
+ m=q.match(/^mark\s+(?:my\s+)?habit\s+(?:called\s+|named\s+)?(.+?)\s+(?:as\s+)?(not done|done|complete|completed)(?:\s+today)?$/i)
+  ||q.match(/^mark\s+(?:my\s+)?(.+?)\s+habit\s+(?:as\s+)?(not done|done|complete|completed)(?:\s+today)?$/i);
+ if(m){const title=m[1].trim();if(!title||title.length>120)return unsupported('Enter the exact habit name.');return {command:{type:m[2].toLowerCase()==='not done'?'miss_habit':'complete_habit',title,today}};}
+ m=q.match(/^(?:complete|check off)\s+(?:my\s+)?habit\s+(?:called\s+|named\s+)?(.+?)(?:\s+today)?$/i)||q.match(/^(?:complete|check off)\s+(?:my\s+)?(.+?)\s+habit(?:\s+today)?$/i);
+ if(m){const title=m[1].trim();if(!title||title.length>120)return unsupported('Enter the exact habit name.');return {command:{type:'complete_habit',title,today}};}
+ m=q.match(/^mark\s+(.+?)\s+(?:as\s+)?not done(?:\s+today)?$/i);
+ if(m){const title=m[1].trim();if(!title||title.length>120)return unsupported('Enter the exact habit name.');return {command:{type:'miss_habit',title,today}};}
+ // Custom checklists and shopping lists are resolved by exact name on the server.
+ m=q.match(/^add\s+(.+?)\s+to\s+(?:my\s+|the\s+)?(?:custom\s+)?(.+?)\s+list$/i);
+ if(m){const name=m[1].trim(),list=m[2].trim();if(/,|\s+and\s+|\s*&\s*/i.test(name))return unsupported('Add one list item at a time.');if(!name||!list||name.length>120||list.length>120)return unsupported('Use a short item name and the exact custom list name.');return {command:{type:'add_custom_item',name,list}};}
+ m=q.match(/^mark\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed)\s+(?:in|on)\s+(?:my\s+|the\s+)?(?:custom\s+)?(.+?)\s+list$/i)
+  ||q.match(/^mark\s+(.+?)\s+(?:in|on)\s+(?:my\s+|the\s+)?(?:custom\s+)?(.+?)\s+list\s+(?:as\s+)?(?:done|complete|completed)$/i)
+  ||q.match(/^(?:complete|check off)\s+(.+?)\s+(?:in|on)\s+(?:my\s+|the\s+)?(?:custom\s+)?(.+?)\s+list$/i);
+ if(m){const name=m[1].trim(),list=m[2].trim();if(!name||!list||name.length>120||list.length>120)return unsupported('Use the exact item and custom list names.');return {command:{type:'complete_custom_item',name,list}};}
  m=q.match(/^mark\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed)$/i)||q.match(/^(?:complete|check off)\s+(.+)$/i);
  if(m){
   const title=m[1].trim().replace(/^(?:my\s+)?(?:to[- ]?do|task)\s+(?:called\s+|named\s+)?/i,'');
   if(!title||title.length>120)return unsupported('Enter the exact name of a due one-time to-do.');
   return {command:{type:'complete_task',title,today}};
  }
- return unsupported('For now, Intelligence can add one to-do, complete one due to-do by its exact name, or add one grocery item.');
+ return unsupported('For now, Intelligence supports to-dos, grocery additions, habit check-ins and custom checklist or shopping list items.');
 }
 // ACTION_ROUTER_END
 
@@ -139,7 +157,7 @@ function controls(){
  $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
  if(approved){$('approved-label').textContent=approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
  $('view-context').disabled=pending||!!proposal||!!actionProposal;
- $('action-panel').hidden=!actionProposal;$('action-card').hidden=!actionProposal?.reviewId;$('action-cancel').disabled=pending;$('action-cancel').textContent=actionProposal?.uncertain?'Close':'Cancel';$('action-confirm').disabled=pending||!actionProposal?.reviewId;
+ $('action-panel').hidden=!actionProposal;$('action-card').hidden=!actionProposal?.reviewId;$('action-cancel').disabled=pending;$('action-cancel').textContent=actionProposal?.uncertain?'Close':'Cancel';$('action-confirm').disabled=pending||!actionProposal?.reviewId;$('action-confirm').textContent=actionProposal?.summary?.items?'Confirm '+actionProposal.summary.items.length+' habit'+(actionProposal.summary.items.length===1?'':'s'):'Confirm change';
  choices.forEach(c=>c.disabled=pending);$('review-date').disabled=pending;
  const valid=selected().length&&$('review-date').validity.valid&&$('review-date').value;
  $('refresh-review').disabled=!proposal||pending||!valid;
@@ -184,7 +202,7 @@ function initialStatus(){status(!user?'Sign in to test':approved?(verified?'Live
 function resetAll(){
  approved=null;proposal=null;previewed=null;actionProposal=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
  $('question').value='';$('context-list').replaceChildren();$('context-list').hidden=true;$('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
- [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;feedback();reviewFeedback();actionFeedback();$('action-title').textContent='';$('action-detail').textContent='';$('action-kind').textContent='';$('action-question').textContent='';controls();
+ [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;feedback();reviewFeedback();actionFeedback();$('action-title').textContent='';$('action-detail').textContent='';$('action-kind').textContent='';$('action-question').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;controls();
 }
 function drawContexts(target,contexts){
  target.replaceChildren();
@@ -236,10 +254,10 @@ async function sendApproved(question,scopes,date){
  if(stale&&generation===ticket)await beginReview(question,{scopes,date,unsupported:false});
 }
 function actionFeedback(message=''){$('action-feedback').textContent=message;$('action-feedback').hidden=!message;}
-const ACTION_NAMES={add_task:'Add to-do',complete_task:'Complete to-do',add_grocery:'Add grocery item'};
-const ACTION_MESSAGES=new Set(['An item with that name is already on your grocery list. Edit it in Basecamp instead.','A to-do with that name and due date already exists.','More than one open to-do matches. Complete it in Basecamp instead.','No unique open, due one-time to-do matched that name.','This action review is no longer current. Ask again.','This action review expired. Ask again.','The target changed after review. Ask again before confirming.','No synchronized Basecamp planner was found for this account.','The grocery list is unavailable or too large. No change was made.','The saved planner format is not supported. No change was made.','Choose a current or upcoming task date.','Use a short item name without links, credentials or contact details.']);
+const ACTION_NAMES={add_task:'Add to-do',complete_task:'Complete to-do',add_grocery:'Add grocery item',complete_habit:'Complete habit',miss_habit:'Mark habit not done',complete_habit_category:'Complete habits',add_custom_item:'Add item',complete_custom_item:'Complete item'};
+const ACTION_MESSAGES=new Set(['An item with that name is already on your grocery list. Edit it in Basecamp instead.','A to-do with that name and due date already exists.','More than one open to-do matches. Complete it in Basecamp instead.','No unique open, due one-time to-do matched that name.','This action review is no longer current. Ask again.','This action review expired. Ask again.','The target changed after review. Ask again before confirming.','No synchronized Basecamp planner was found for this account.','The grocery list is unavailable or too large. No change was made.','The saved planner format is not supported. No change was made.','Choose a current or upcoming task date.','Use a short item name without links, credentials or contact details.','The habit check-in is unavailable. Edit it in Basecamp instead.','No pending habits are due in that category today.','Too many habits match. Complete a smaller set individually.','More than one due habit matched. Choose its exact unique name in Basecamp.','No unique habit with that name is due today.','That habit is already complete today.','That habit is already marked not done today.','No unique active custom list matches that name.','Only custom checklist and shopping lists support these item actions.','An item with that name already exists in the selected list.','More than one open item matches in that list. Complete it in Basecamp instead.','No unique open item matches in that list.']);
 function actionError(error){const message=String(error?.message||'');return ACTION_MESSAGES.has(message)?message:errorMessage(error);}
-function clearActionPanel(){actionProposal=null;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';actionFeedback();controls();}
+function clearActionPanel(){actionProposal=null;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;actionFeedback();controls();}
 async function beginAction(question,command){
  if(!ready())return;
  const ticket=generation;actionProposal={question,command,reviewId:null,summary:null,uncertain:false};pending=true;
@@ -249,6 +267,11 @@ async function beginAction(question,command){
   const result=await actionPreviewCall({command});if(generation!==ticket||!actionProposal)return;
   const data=result.data,summary=data?.summary;
   if(data?.mode!=='action-review-only'||typeof data.reviewId!=='string'||!/^[0-9a-f-]{36}$/.test(data.reviewId)||!summary||summary.type!==command.type||typeof summary.title!=='string'||typeof summary.list!=='string'||typeof summary.detail!=='string'||!Number.isFinite(data.expiresAt))throw Error('Invalid action review');
+  const batch=command.type==='complete_habit_category';
+  if(batch&&(!Array.isArray(summary.items)||!summary.items.length||summary.items.length>20||summary.items.some(item=>!item||typeof item.title!=='string'||!item.title.trim()||item.title.length>120||typeof item.detail!=='string'||item.detail.length>20)))throw Error('Invalid habit review');
+  if(!batch&&summary.items!==undefined)throw Error('Unexpected items in action review');
+  $('action-targets').replaceChildren();$('action-targets').hidden=!batch;
+  if(batch){for(const item of summary.items){const li=document.createElement('li'),name=document.createElement('span'),time=document.createElement('span');name.textContent=item.title;time.textContent=item.detail;li.append(name,time);$('action-targets').append(li);}}
   actionProposal.reviewId=data.reviewId;actionProposal.summary=summary;
   $('action-kind').textContent=ACTION_NAMES[command.type]+' · '+summary.list;$('action-title').textContent=summary.title;$('action-detail').textContent=summary.detail;actionFeedback();status('Action ready · Review before saving','ready');
  }catch(e){if(generation===ticket){clearActionPanel();$('question').value=question;feedback(actionError(e));status('Action not prepared','error');}}
@@ -267,7 +290,8 @@ $('action-confirm').addEventListener('click',async()=>{
   $('context-view').hidden=true;$('approved-rows').replaceChildren();$('view-context').setAttribute('aria-expanded','false');
   clearActionPanel();$('intro').hidden=true;$('question').value='';add(original.question,'user');
   const title=original.summary.title,type=original.command.type;
-  add(type==='complete_task'?'Completed: '+title+'.':type==='add_task'?'Added to To-Dos: '+title+' · '+original.command.date+'.':'Added to Groceries: '+title+'.','assistant');
+  const receipt=type==='complete_task'?'Completed: '+title+'.':type==='add_task'?'Added to To-Dos: '+title+' · '+original.command.date+'.':type==='add_grocery'?'Added to Groceries: '+title+'.':type==='complete_habit'?'Habit completed: '+title+'.':type==='miss_habit'?'Habit marked not done: '+title+'.':type==='complete_habit_category'?'Completed '+original.summary.items.length+' '+title+'.':type==='add_custom_item'?'Added to '+original.summary.list+': '+title+'.':'Completed in '+original.summary.list+': '+title+'.';
+  add(receipt,'assistant');
   status('Action saved to Basecamp','live');feedback();
  }catch(e){
   if(generation!==ticket)return;
@@ -282,7 +306,7 @@ $('action-confirm').addEventListener('click',async()=>{
 async function ask(value){
  if(!ready())return;const question=value.trim();if(!question)return;if(question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
  feedback();
- const action=actionCommand(question,today);if(action){if(action.error){feedback(action.error);return;}await beginAction(question,action.command);return;}
+ const action=actionCommand(question,localDay(new Date()));if(action){if(action.error){feedback(action.error);return;}await beginAction(question,action.command);return;}
  // Do not send a free-form question or personal context to OpenAI before review.
  const plan=planContext(question,{today,lastScopes,lastDate:lastDate||today});
  if(!plan.unsupported&&plan.scopes.length&&approved&&plan.date===approved.date&&plan.scopes.every(s=>approved.scopes.includes(s)))await sendApproved(question,plan.scopes,plan.date);
@@ -302,7 +326,7 @@ $('view-context').addEventListener('click',()=>{if(!approved||pending||proposal|
 $('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
 $('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
 $('clear').addEventListener('click',()=>{if(!pending){resetAll();initialStatus();}});
-try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;generation++;pending=false;authReady=true;resetAll();$('intro-copy').textContent=user?'Ask about your day, or add a task or grocery item. Changes are reviewed before saving.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
+try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;generation++;pending=false;authReady=true;resetAll();$('intro-copy').textContent=user?'Ask about your day, check off habits, or manage tasks and lists.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
 $('question').addEventListener('input',()=>{feedback();controls();});$('composer').addEventListener('submit',e=>{e.preventDefault();ask($('question').value);});
 $('question').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask($('question').value);}});
 starters.forEach(b=>b.addEventListener('click',()=>ask(b.textContent)));

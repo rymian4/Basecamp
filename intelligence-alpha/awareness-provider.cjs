@@ -222,4 +222,5 @@ function buildPersonalRequest(context,question,model=DEFAULT_MODEL){
 async function requestPersonal(context,question,options={}){
  return requestResponse(buildPersonalRequest(context,question,options.model),{...options,mode:'live-awareness'});
 }
-module.exports={CONSENT,SCOPES,validateSelection,authorizePreview,authorizeQuestion,buildContext,digest,verifyReview,buildPersonalRequest,requestPersonal};
+module.exports={CONSENT,SCOPES,validateSelection,authorizePreview,authorizeQuestion,buildContext,digest,verifyReview,buildPersonalRequest,requestPersonal,todoDateValid,todoDue,habitLogStatus};
+

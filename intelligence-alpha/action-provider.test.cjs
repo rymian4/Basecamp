@@ -6,7 +6,7 @@ const email='tester@example.invalid',auth={uid:'user-1',token:{email,email_verif
 const add={type:'add_task',title:'Call dentist',date:'2026-12-16'},done={type:'complete_task',title:'Call dentist',today:'2026-12-15'},grocery={type:'add_grocery',name:'Eggs'};
 const existing={id:'todo-1',title:'Call dentist',type:'task',date:'2026-12-15',notes:'Private notes',listId:'builtin-todos'};
 const planner={todoItems:{'todo-1':existing},todoCompletions:{},groceries:[{id:'g-1',name:'Milk',category:'Other',qty:'1',checked:false}],mealEntries:{untouched:'yes'}};
-test('only three exact commands, bounded labels and date range; no inherited fields or arbitrary paths',()=>{
+test('closed set of exact commands, bounded labels and date range; no inherited fields or arbitrary paths',()=>{
  assert.deepEqual(validateCommand(add,now),add);
  assert.deepEqual(validateCommand(done,now),done);
  assert.deepEqual(validateCommand(grocery,now),grocery);
@@ -31,8 +31,8 @@ test('preview scopes exactly the fields required, stores only hashes and does no
 test('add a normal native one-time task with only its own field; preserves independent edits',()=>{
  const p=createReview(add,planner,now,id),later={...planner,todoItems:{...planner.todoItems,other:{id:'other',title:'Other',type:'task',date:add.date}}};
  const result=confirmPlan(p.record,id,add,later,now+2);
- assert.deepEqual(result.path,['data','todoItems',id]);
- assert.deepEqual(result.value,{id,title:add.title,type:'task',listId:'builtin-todos',icon:'',category:'Uncategorized',date:add.date,time:'',interval:1,frequency:'days',days:[],priority:'normal',notes:''});
+ assert.deepEqual(result.writes[0].path,['data','todoItems',id]);
+ assert.deepEqual(result.writes[0].value,{id,title:add.title,type:'task',listId:'builtin-todos',icon:'',category:'Uncategorized',date:add.date,time:'',interval:1,frequency:'days',days:[],priority:'normal',notes:''});
  assert.equal(result.record.status,'committed');assert.equal(result.replayed,false);
  assert.deepEqual(confirmPlan(result.record,id,add,later,now+3),{replayed:true});
 });
@@ -45,15 +45,15 @@ test('reject changed command, stale review, expired review and duplicate task',(
 });
 test('complete exact due one-time task only, never toggle or advance a habit or recurring occurrence',()=>{
  const p=createReview(done,planner,now,id),result=confirmPlan(p.record,id,done,planner,now+1);
- assert.deepEqual(result.path,['data','todoCompletions','todo-1|2026-12-15']);
- assert.equal(result.value,new Date(now+1).toISOString());
+ assert.deepEqual(result.writes[0].path,['data','todoCompletions','todo-1|2026-12-15']);
+ assert.equal(result.writes[0].value,new Date(now+1).toISOString());
  for(const changed of [{...planner,todoItems:{'todo-1':{...existing,notes:'changed'}}},{...planner,todoItems:{'todo-1':{...existing,type:'habit'}}},{...planner,todoItems:{'todo-1':{...existing,type:'recurring'}}},{...planner,todoItems:{'todo-1':{...existing,date:'2026-12-16'}}},{...planner,todoCompletions:{'todo-1|2026-12-15':'done'}},{...planner,todoItems:{...planner.todoItems,other:{...existing,id:'other'}}}])assert.throws(()=>confirmPlan(p.record,id,done,changed,now+1),{code:'failed-precondition'});
 });
 test('grocery append never overwrites existing items and refuses duplicate names, including checked',()=>{
  const p=createReview(grocery,planner,now,id),later={...planner,groceries:[...planner.groceries,{id:'g-2',name:'Bread',checked:false}]};
  const result=confirmPlan(p.record,id,grocery,later,now+1);
- assert.deepEqual(result.path,['data','groceries']);
- assert.deepEqual(result.value,[...later.groceries,{id,name:'Eggs',category:'Other',qty:'',checked:false}]);
+ assert.deepEqual(result.writes[0].path,['data','groceries']);
+ assert.deepEqual(result.writes[0].value,[...later.groceries,{id,name:'Eggs',category:'Other',qty:'',checked:false}]);
  assert.throws(()=>createReview(grocery,{...planner,groceries:[...planner.groceries,{id:'g-2',name:' EGGS ',checked:true}]},now,id),{code:'already-exists'});
  assert.throws(()=>confirmPlan(p.record,id,grocery,{...planner,groceries:[...planner.groceries,{id:'g-2',name:'Eggs',checked:false}]},now+1),{code:'failed-precondition'});
  assert.throws(()=>createReview(grocery,{groceries:{}},now,id),{code:'failed-precondition'});

@@ -114,7 +114,7 @@ exports.basecampIntelligenceContextual=onCall(options,async request=>{
 
 
 // Owner-only Alpha. Preview stores only hashes and an expiring review identifier,
-// not a copy of personal records. Confirm updates one native planner field and the
+// not a copy of personal records. Confirm updates only the reviewed native planner fields and the
 // review receipt atomically; no model output or arbitrary document path is accepted.
 const reserveActionQuota = () => reserveCounter('action-usage', ACTION_LIMITS);
 function actionRefs(uid){
@@ -148,7 +148,7 @@ exports.basecampIntelligenceActionConfirm=onCall({...options,secrets:[]},async r
    const current=snapshot.data()?.data;
    if(!current||typeof current!=='object'||Array.isArray(current)||!Array.isArray(current.groceries)||!current.menu||typeof current.menu!=='object'||Array.isArray(current.menu))throw new GuardError('failed-precondition','The saved planner format is not supported. No change was made.');
    const update=confirmPlan(record,reviewId,command,current);
-   tx.update(planner,new FieldPath(...update.path),update.value,'updatedAt',FieldValue.serverTimestamp());
+   tx.update(planner,...update.writes.flatMap(w=>[new FieldPath(...w.path),w.remove===true?FieldValue.delete():w.value]),'updatedAt',FieldValue.serverTimestamp());
    tx.set(review,update.record);
    return {mode:'action-committed',replayed:false};
   });

@@ -15,14 +15,14 @@ function makeHarness(){
   runTransaction:async fn=>{const records=[],tx={
    get:async ref=>{reads.push({path:ref.path,transaction:true});return snap(ref.path);},
    set:(ref,value)=>records.push({kind:'set',ref,value:structuredClone(value)}),
-   update:(ref,field,value,updatedAt,stamp)=>records.push({kind:'update',ref,field,value:structuredClone(value),updatedAt,stamp})
+   update:(ref,...pairs)=>{assert.equal(pairs.length%2,0);records.push({kind:'update',ref,pairs});}
   };const result=await fn(tx);if(records.some(x=>x.kind==='update')&&db.failCommit){db.failCommit=false;throw Error('transaction failed');}
-  for(const r of records){writes.push({path:r.ref.path,kind:r.kind,field:r.field?.segments});if(r.kind==='set')docs.set(r.ref.path,r.value);else{const target=structuredClone(docs.get(r.ref.path));let o=target;for(const k of r.field.segments.slice(0,-1)){o[k]??={};o=o[k];}o[r.field.segments.at(-1)]=r.value;target[r.updatedAt]=r.stamp;docs.set(r.ref.path,target);}}
+  for(const r of records){if(r.kind==='set'){writes.push({path:r.ref.path,kind:r.kind,field:undefined});docs.set(r.ref.path,r.value);}else{const target=structuredClone(docs.get(r.ref.path));for(let i=0;i<r.pairs.length;i+=2){const field=r.pairs[i],value=r.pairs[i+1];if(typeof field==='string'){target[field]=value;continue;}writes.push({path:r.ref.path,kind:r.kind,field:field.segments});let o=target;for(const k of field.segments.slice(0,-1)){o[k]??={};o=o[k];}const k=field.segments.at(-1);if(value==='<delete sentinel>')delete o[k];else o[k]=structuredClone(value);}docs.set(r.ref.path,target);}}
   return result;}
  };
  class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
  const localRequire=createRequire(path.join(__dirname,'index.cjs'));
- const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db,FieldPath,FieldValue:{serverTimestamp:()=>'<server timestamp>'}},'firebase-functions/v2/https':{onCall:(options,fn)=>{calls.push(options);return fn;},HttpsError},'firebase-functions/params':{defineSecret:()=>({value:()=>{throw Error('Action must not access provider secret');}}),defineString:()=>({value:()=>email})}};
+ const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db,FieldPath,FieldValue:{serverTimestamp:()=>'<server timestamp>',delete:()=>'<delete sentinel>'}},'firebase-functions/v2/https':{onCall:(options,fn)=>{calls.push(options);return fn;},HttpsError},'firebase-functions/params':{defineSecret:()=>({value:()=>{throw Error('Action must not access provider secret');}}),defineString:()=>({value:()=>email})}};
  const exports={};const code=fs.readFileSync(path.join(__dirname,'index.cjs'),'utf8');
  // Execute index with fake Admin and Functions modules, using the actual guards/providers.
  new vm.Script('(function(require,exports){'+code+'\n})').runInThisContext()(name=>mocks[name]||localRequire(name),exports);
@@ -64,4 +64,40 @@ test('a changed completion target or malformed cloud planner rejects before any 
  const r2=await h.preview({command:{type:'add_grocery',name:'Eggs'}});delete h.docs.get(h.plannerPath).data.menu;
  await assert.rejects(h.confirm({command:{type:'add_grocery',name:'Eggs'},reviewId:r2.reviewId,confirm:true}),{code:'failed-precondition'});
  assert.equal(h.writes.filter(r=>r.path===h.plannerPath).length,0);
+});
+
+test('habit outcome transaction removes opposing state, writes receipt and preserves unrelated logs',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ p.todoItems.habit={id:'habit',title:'Stretch',type:'habit',date:h.day,frequency:'days',interval:1,category:'Morning'};
+ const key='habit|'+h.day;p.todoCompletions={other:'preserve',[key]:new Date().toISOString()};p.habitMissed={other:'preserve'};
+ const command={type:'miss_habit',title:'Stretch',today:h.day},r=await h.preview({command}),payload={command,reviewId:r.reviewId,confirm:true};
+ assert.match(r.summary.detail,/change Complete to Not done/);
+ h.db.failCommit=true;const before=structuredClone(h.docs.get(h.plannerPath));await assert.rejects(h.confirm(payload));assert.deepEqual(h.docs.get(h.plannerPath),before);
+ assert.equal((await h.confirm(payload)).replayed,false);
+ const current=h.docs.get(h.plannerPath).data;assert.equal(current.todoCompletions[key],undefined);assert.ok(current.habitMissed[key]);assert.equal(current.todoCompletions.other,'preserve');assert.equal(current.habitMissed.other,'preserve');
+ assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','habitMissed',key],['data','todoCompletions',key]]);
+ assert.equal((await h.confirm(payload)).replayed,true);
+});
+test('category completion is all-or-nothing and a changed reviewed set invalidates the confirmation',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ for(const [id,title] of [['one','Stretch'],['two','Water']])p.todoItems[id]={id,title,type:'habit',date:h.day,frequency:'days',interval:1,category:'Morning'};
+ p.habitMissed={['two|'+h.day]:new Date().toISOString()};
+ const command={type:'complete_habit_category',category:'Morning',today:h.day},r=await h.preview({command});
+ assert.deepEqual(r.summary.items.map(x=>x.title),['Stretch']);assert.match(r.summary.detail,/marked not done \(unchanged\)/);
+ p.todoItems.three={id:'three',title:'Journal',type:'habit',date:h.day,frequency:'days',interval:1,category:'Morning'};
+ await assert.rejects(h.confirm({command,reviewId:r.reviewId,confirm:true}),{code:'failed-precondition'});
+ assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,0);
+ const r2=await h.preview({command});assert.equal(r2.summary.items.length,2);
+ await h.confirm({command,reviewId:r2.reviewId,confirm:true});
+ const current=h.docs.get(h.plannerPath).data;assert.ok(current.todoCompletions['one|'+h.day]);assert.ok(current.todoCompletions['three|'+h.day]);assert.equal(current.todoCompletions['two|'+h.day],undefined);assert.ok(current.habitMissed['two|'+h.day]);
+});
+test('custom list item create and check-off update only native entry fields',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ p.customLists={hardware:{id:'hardware',name:'Hardware',type:'shopping',archived:false}};
+ p.customListEntries={tape:{id:'tape',name:'Tape',listId:'hardware',done:false,date:'',qty:'1',category:'Tools'}};
+ const add={type:'add_custom_item',name:'Screws',list:'Hardware'},review=await h.preview({command:add});
+ assert.deepEqual(h.reads.find(r=>r.mask).mask,['data.customLists','data.customListEntries']);await h.confirm({command:add,reviewId:review.reviewId,confirm:true});
+ const complete={type:'complete_custom_item',name:'Screws',list:'Hardware'},r=await h.preview({command:complete});await h.confirm({command:complete,reviewId:r.reviewId,confirm:true});
+ const after=h.docs.get(h.plannerPath).data;assert.equal(after.customListEntries[review.reviewId].done,true);assert.deepEqual(after.customListEntries.tape,p.customListEntries.tape);assert.deepEqual(after.customLists,p.customLists);
+ assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','customListEntries',review.reviewId],['data','customListEntries',review.reviewId,'done']]);
 });
