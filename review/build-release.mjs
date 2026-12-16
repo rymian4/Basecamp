@@ -6,7 +6,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {extractSnapshot,sandboxPage} from '../alpha-sandbox.js';
 const read=f=>readFileSync(f,'utf8'),write=(f,s)=>writeFileSync(f,s);
-const version='6.0.0',folder='releases/'+version,origin='https://rymian4.github.io';
+const version='6.0.1',folder='releases/'+version,origin='https://rymian4.github.io';
 const source=await extractSnapshot(read('alpha.html'));
 const markup=source.match(/<button type="button" id="app-sync-indicator".*?<\/button>/)[0]
  .replace('app-sync-indicator','release-sync').replace('data-state="attention"','data-state="connected"')
@@ -46,7 +46,7 @@ const page=freeze(read('alpha-connected.html')).replace('<title>My data · Basec
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/basecamp-mountain-192.png">`)
  .replace('<body>',`<body data-release="${version}" data-editor-hash="${hash}">`)
  .replace('<strong id="brand">Basecamp · Alpha 11.4</strong>','<strong id="brand">Basecamp</strong>')
- .replace('<a href="./alpha.html?build=11.4" id="back">Sample preview</a>','<a href="./classic.html" id="back">Classic</a>')
+ .replace('<a href="./alpha.html?build=11.4" id="back">Sample preview</a>','<a href="./beta.html" id="back">Beta welcome</a>')
  .replace('role="status">Alpha 11.4</span>','role="status">Synced</span><span id="update-dot" hidden>Update available</span>')
  .replace(/<h1>Open your planner<\/h1>[\s\S]*?<p id="account"/,`<div class="brand-art"><img src="./icons/basecamp-mountain-192.png" alt="" width="44" height="44"></div>
   <h1>Open your planner</h1>
@@ -62,7 +62,7 @@ const page=freeze(read('alpha-connected.html')).replace('<title>My data · Basec
   <button id="update-check" type="button">Check for updates</button>
   <button id="update-install" class="primary" type="button" hidden>Update now</button>
   <button id="planner-backup" type="button">Download saved planner</button>
-  <a id="classic-tools" href="./classic.html">Classic tools &amp; imports</a>
+  <a id="beta-tools" href="./beta.html">Beta welcome &amp; tour</a>
   <button id="manage-session" type="button">Close planner &amp; manage account</button>
   <p id="account-note" role="status"></p>
  </div>
@@ -78,7 +78,7 @@ const page=freeze(read('alpha-connected.html')).replace('<title>My data · Basec
    #login{width:100%;min-height:46px}
    #activity-dialog{overflow-y:auto}
    #release-tools{margin-top:14px;border-top:1px solid #dfe5eb;padding-top:6px}
-   #release-tools button,#classic-tools{display:flex;background:none;border:none;align-items:center;width:100%;min-height:44px;text-align:left;color:#253d5c;font-size:14px;line-height:1.3;font-weight:600;padding:6px 0;text-decoration:none}
+   #release-tools button,#beta-tools{display:flex;background:none;border:none;align-items:center;width:100%;min-height:44px;text-align:left;color:#253d5c;font-size:14px;line-height:1.3;font-weight:600;padding:6px 0;text-decoration:none}
    #release-tools button.primary{background:#243447;padding:8px 10px;color:white;justify-content:center}
    #activity-dialog footer{position:sticky;bottom:0;background:white}
    #release-tools p:empty{display:none}

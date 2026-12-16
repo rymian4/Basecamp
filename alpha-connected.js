@@ -5,9 +5,9 @@ import {createAlphaSheet} from './alpha-sheet.js?build=11.4';
 import {mergePlanner} from './alpha-merge.js?build=11.4';
 import {installUpdates} from './release-update.js?build=11.4';
 import {unprotectedRestDates,protectRestDates,readPlanner,validateEdit,equal,describeChanges,proposedPlanner,syncPlanner,draftText,recoverDraft} from './alpha-sync.js?build=11.4';
-const CONFIG={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-planner-e6f56.firebaseapp.com",projectId:"meal-planner-e6f56",storageBucket:"meal-planner-e6f56.firebasestorage.app",messagingSenderId:"352648482315",appId:"1:352648482315:web:3e0bbf95531543b82a410e"};
+const CONFIG={apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"};
 const byId=id=>document.getElementById(id);
-const production=document.body.dataset?.release==='6.0.0';
+const production=document.body.dataset?.release==='6.0.1';
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 async function releaseEditor(text){
  const {editor}=JSON.parse(text);
@@ -25,7 +25,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,signInWithRedirect,G
  const eligible=u=>!!(u?.uid&&u.emailVerified&&u.providerData?.some(p=>p.providerId==='google.com'));
  const review=byId('changes');
  const storage=()=>production?window.localStorage:window.sessionStorage;
- const recoveryKey=uid=>(production?'basecamp.pending.v6:':'basecamp.alpha.draft.11.2:')+encodeURIComponent(uid);
+ const recoveryKey=uid=>(production?'basecamp.pending.v6:basecamp-app-beta:':'basecamp.alpha.draft.11.2:')+encodeURIComponent(uid);
  function readDraft(uid){try{return storage().getItem(recoveryKey(uid))}catch{return null}}
  function legacyPending(uid){
   if(!production)return false;
@@ -99,12 +99,12 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,signInWithRedirect,G
   return true;
  }
  if(production){
-  installUpdates({win:window,doc:document,build:'6.0.0',canUpdate});
-  byId('classic-tools').onclick=async event=>{
+  installUpdates({win:window,doc:document,build:'6.0.1',canUpdate});
+  byId('beta-tools').onclick=async event=>{
    event.preventDefault();
    const note=await canUpdate();
    if(!details.open)return;
-   if(note===true)window.location.assign('./classic.html');
+   if(note===true)window.location.assign('./beta.html');
    else byId('account-note').textContent=note;
   };
   byId('manage-session').onclick=async()=>{
@@ -477,7 +477,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,signInWithRedirect,G
   display();
   status(production?'Opening your planner…':'Preparing the preview…');
   try{
-   const response=await fetch(production?'./planner-6.0.0.json':'./alpha.html?build=11.4',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
+   const response=await fetch(production?'./planner-6.0.1.json':'./alpha.html?build=11.4',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
    if(!response.ok)throw Error();
    const html=production?await releaseEditor(await response.text()):await extractSnapshot(await response.text());
    if(!current(request))return;

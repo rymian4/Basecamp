@@ -8,10 +8,10 @@ const {createHash,webcrypto}=require('node:crypto');
 const path=require('node:path');
 globalThis.crypto ||= webcrypto;
 const read=file=>readFileSync(path.join(__dirname,'..',file),'utf8');
-const origin='https://example.test',build='6.0.0';
+const origin='https://example.test',build='6.0.1';
 const alice={uid:'a1',emailVerified:true,providerData:[{providerId:'google.com'}],email:'alice@example.test'};
 const bob={...alice,uid:'b2',email:'bob@example.test'};
-const key='basecamp.pending.v6:'+alice.uid,legacy='fitness-hub-pending-v1:'+alice.uid;
+const key='basecamp.pending.v6:basecamp-app-beta:'+alice.uid,legacy='fitness-hub-pending-v1:'+alice.uid;
 const groceries=(name='Oats',checked=false)=>({menu:{},groceries:[{id:'row',name,checked}]});
 const snapshot=data=>({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -119,7 +119,7 @@ test('installed app opens the saved account, honors one valid destination and ne
  h.change({...alice,emailVerified:false});h.change({...alice,providerData:[]});
  await h.advance();assert.equal(h.requests.length,0);
  const port=await h.open();
- assert.equal(h.requests[0].url,'./planner-6.0.0.json');
+ assert.equal(h.requests[0].url,'./planner-6.0.1.json');
  assert.equal(h.bindings.at(-1),alice.uid);
  assert.deepEqual(port.sent,[groceries(),{type:'navigate',destination:'groceries'}]);
  await h.advance();assert.equal(h.transactions.length,0);
@@ -219,7 +219,7 @@ test('the production chat sheet shares the signed-in account and refreshes only 
  const h=await harness(),port=await h.open();
  port.receive({type:'intelligence',section:'life',destination:'groceries'});
  const frame=h.el('chat-host').children.at(-1),source=frame.contentWindow,url=new URL(frame.src,origin);
- assert.equal(url.pathname,'/intelligence-6.0.0.html');
+ assert.equal(url.pathname,'/intelligence-6.0.1.html');
  assert.equal(url.searchParams.get('build'),build);
  assert.equal(url.searchParams.get('release'),'1');
  assert.equal(url.searchParams.get('return'),'groceries');
@@ -292,7 +292,7 @@ test('a pending edit while offline waits for a verified server snapshot before r
  assert.deepEqual(h.writes[0].patch,{'data.groceries':groceries('Fresh').groceries,updatedAt:'server'});
  assert.ok(!h.storage.has(key));
 });
-test('release, account and classic switches recheck the live editor and fail safely on timeout or a late edit',{timeout:5000},async()=>{
+test('release, account and beta welcome switches recheck the live editor and fail safely on timeout or a late edit',{timeout:5000},async()=>{
  const h=await harness(),port=await h.open();
  port.receive({type:'sync'});assert.ok(h.el('activity-dialog').open);
  const guard=ok=>port.receive({type:'can-leave',id:port.sent.findLast(m=>m.type==='guard').id,ok});

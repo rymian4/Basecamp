@@ -10,7 +10,7 @@
  });
  const names=Object.keys(options);
  const validId=uid=>typeof uid==='string'&&uid.length>0&&uid.length<=128;
- const key=uid=>'basecamp.intelligence.access.v1:'+encodeURIComponent(uid);
+ const key=uid=>'basecamp.intelligence.access.v1:basecamp-app-beta:'+encodeURIComponent(uid);
  const validList=v=>Array.isArray(v)&&v.length<=names.length&&v.every(n=>typeof n==='string'&&names.includes(n))&&new Set(v).size===v.length;
  const clean=scopes=>names.filter(name=>scopes.includes(name));
  function parse(raw){

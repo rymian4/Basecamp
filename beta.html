@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#243447">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://basecamp-app-beta.firebaseapp.com https://us-central1-basecamp-app-beta.cloudfunctions.net; frame-src https://basecamp-app-beta.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<title>Welcome to Basecamp</title>
+<link rel="icon" href="./icons/basecamp-mountain-192.png">
+<style>
+:root{color-scheme:light;--ink:#182b3b;--muted:#536777;--bg:#f3f6f8;--accent:#234c45;--outline:#d7e0e4;--green:#316a57;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.45;min-height:100dvh}
+.shell{max-width:480px;margin:auto;padding:24px 20px calc(30px + env(safe-area-inset-bottom));padding-top:calc(22px + env(safe-area-inset-top))}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;font-size:19px;letter-spacing:-.5px;margin-bottom:28px}.brand img{width:34px;height:34px;border-radius:9px}
+h1{font-size:32px;line-height:1.12;letter-spacing:-1.2px;margin:0 0 14px}h2{font-size:21px;line-height:1.25;margin:0 0 10px;letter-spacing:-.35px}p{margin:0 0 16px;color:var(--muted);font-size:15px}
+.card{border:1px solid var(--outline);background:#fff;border-radius:20px;padding:20px;box-shadow:0 6px 20px #18384a08;margin:22px 0}
+.intro{color:var(--muted);font-size:16px;max-width:360px}.row{display:flex;align-items:flex-start;gap:12px;margin:15px 0}.row p{font-size:13px;margin:2px 0 0}.row strong{font-size:15px}
+.icon{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:#e6efeb;color:var(--accent);font-size:19px;font-weight:700}
+button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;background:var(--accent);color:white;font:inherit;font-weight:650;padding:12px 14px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;margin-top:12px}
+.secondary{color:var(--ink);background:#fff;border:1px solid var(--outline)}button:disabled{opacity:.5;cursor:not-allowed}
+.link{background:none;color:var(--accent);border:0;margin-top:4px;font-size:14px;min-height:44px}
+.status{font-size:14px;margin-top:10px;min-height:1.4em;overflow-wrap:anywhere}.error{color:#a33b2e}.account{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.note{padding:13px 14px;border-radius:12px;background:#edf3f0;color:#2e4e42;font-size:13px;margin:16px 0}
+.check{display:flex;align-items:flex-start;gap:10px;font-size:14px;color:var(--ink);margin:16px 0}.check input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.dots{display:flex;gap:6px;margin-bottom:16px}.dot{height:5px;background:#ccd9d8;border-radius:5px;flex:1}.dot.active{background:var(--green)}
+.guide{border:1px solid var(--outline);border-radius:18px;overflow:hidden;margin:12px 0 18px;background:#fff}
+.guidebar{background:#243447;color:white;font-size:13px;padding:12px 15px;display:flex;justify-content:space-between;font-weight:700}
+.guidebody{padding:15px}.mockline{height:9px;width:72%;background:#d7e2e4;border-radius:5px;margin:9px 0}.mockline.short{width:39%}
+.minicard{padding:10px 12px;background:#f5f7f8;border:1px solid #e4eaee;border-radius:10px;margin:7px 0;font-size:13px;font-weight:600}.minicard em{font-size:11px;color:var(--muted);display:block;font-style:normal;font-weight:400}
+.controls{display:grid;grid-template-columns:1fr 1.5fr;gap:10px}.controls button{margin-top:0}.caption{font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #70a78f;outline-offset:3px}
+@media(max-width:360px){.shell{padding-inline:14px}.card{padding:16px}h1{font-size:29px}}
+</style>
+</head><body>
+<main class="shell">
+<header class="brand"><img src="./icons/basecamp-mountain-192.png" alt="">Basecamp</header>
+<section id="welcome">
+<h1>Welcome to your Basecamp.</h1>
+<p class="intro">A place to organize your training, nutrition, habits and everyday life.</p>
+<div class="card">
+<h2>Get started</h2>
+<div class="row"><span class="icon" aria-hidden="true">◎</span><div><strong>Your own account</strong><p>Start with a private, empty planner connected to your invited Google account.</p></div></div>
+<div class="row"><span class="icon" aria-hidden="true">↗</span><div><strong>Pick what matters to you</strong><p>Choose your routines, goals, lists and how your home screen is organized.</p></div></div>
+<div class="row"><span class="icon" aria-hidden="true">✦</span><div><strong>Intelligence, when you want it</strong><p>Use your own AI session to help plan and organize. You choose what data to share.</p></div></div>
+<button id="login" disabled>Continue with Google</button>
+<p id="status" class="status" role="status" aria-live="polite">Preparing sign-in…</p>
+<section id="signed" hidden>
+<p id="account" class="account"></p>
+<h2>Before you enter</h2>
+<p>Basecamp is an early private beta. Your planner is saved in Firebase, and only invited Google accounts can enroll. Avoid logging highly sensitive medical or financial details.</p>
+<p>Optional Intelligence requests use OpenAI. You control selected planner access and should review proposed changes before confirming. Your personal ChatGPT account is not needed. Basecamp is not medical advice.</p>
+<p class="note">Automatic Apple Health and daily workout delivery are not included in this beta. You can log and plan your own workouts, meals, habits and health information in the app.</p>
+<label class="check"><input id="ack" type="checkbox"><span>I've read this notice and want to open my private planner.</span></label>
+<button id="activate" disabled>Set up my Basecamp</button>
+<button class="link" id="switch">Use a different Google account</button>
+</section>
+</div>
+<button class="secondary" id="preview">Preview the quick tour</button>
+</section>
+<section id="tour" hidden>
+<div class="dots" aria-hidden="true" id="dots"></div>
+<p id="stepLabel" class="caption"></p>
+<h1 id="tourTitle"></h1>
+<p id="tourText"></p>
+<div class="guide" aria-label="Illustration of the section">
+<div class="guidebar"><span id="mockTitle"></span><span>Basecamp</span></div>
+<div class="guidebody" id="mockBody"></div>
+</div>
+<p class="note" id="tip"></p>
+<div class="controls"><button class="secondary" id="prev">Back</button><button id="next">Next</button></div>
+<button id="skip" class="link">Skip tour</button>
+</section>
+<section id="finish" hidden>
+<h1>You're ready.</h1><p>Your planner has been prepared for the selected Google account. Open Basecamp to start adding your own records.</p>
+<div class="card">
+<h2>Add Basecamp to your iPhone</h2>
+<p>Open the app in Safari, tap Share, then Add to Home Screen. Give it the name Basecamp, then tap Add.</p><p class="note">Install from the main app page, not from this welcome screen.</p>
+<a class="primary" id="open" href="./">Open Basecamp</a>
+<button class="link" id="again">Replay tour</button>
+<button class="link" id="finishSwitch">Switch Google account</button>
+</div>
+</section>
+</main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
+const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),openBeta=httpsCallable(getFunctions(app,'us-central1'),'basecampBetaOpen');
+const el=id=>document.getElementById(id);
+let user=null,readyUid='',busy=false,step=0,epoch=0;
+const slides=[
+ {title:'Make Home your own',text:'See what is planned today, check off habits and jump to your most-used actions.',tab:'Home',items:[['Today’s workout','Your training plan'],['Meals','Plan or log something you ate'],['Habits & tasks','See what needs doing']],tip:'Use module customization and Quick Actions to make Home work the way you do.'},
+ {title:'Train on your terms',text:'Use Fitness to build workouts, track exercise sets and see your progress. Start by creating or choosing a workout.',tab:'Fitness',items:[['Today','Create or log a workout'],['Progress','Review completed training'],['Library','Save exercises and templates']],tip:'Create a template once and reuse it. Nothing is scheduled for you automatically.'},
+ {title:'Plan meals, or just log them',text:'Nutrition brings meal planning, daily logging and grocery lists together.',tab:'Nutrition',items:[['Meals','Log what you ate'],['Library','Save food and recipes'],['Groceries','Add or check off groceries']],tip:'Build your own meals and grocery list. Tracking is optional.'},
+ {title:'Organize your everyday life',text:'Use Life for personal tasks, habits, and custom lists. Health & Wellness lets you view check-ins and manually entered activity.',tab:'Life & Health',items:[['Tasks','Plan your upcoming to-dos'],['Habits','Create routines that suit you'],['Health & Wellness','Log check-ins and activity']],tip:'Your beta starts without someone else’s goals, habits, or health history.'},
+ {title:'Meet Intelligence',text:'Ask for help planning a workout, making a meal plan, or organizing your lists. Review proposed changes before saving.',tab:'Intelligence',items:[['Ask a question','“Build a workout for tomorrow”'],['Review an action','Confirm the details before saving'],['Intelligence access','Choose which sections to share']],tip:'Optional AI access is controlled from Settings. Your remembered choices currently apply to this account in this browser.'}
+];
+function show(which){for(const id of ['welcome','tour','finish'])el(id).hidden=id!==which;window.scrollTo(0,0)}
+function setStatus(message,error=false){el('status').textContent=message;el('status').classList.toggle('error',error)}
+function update(){
+ el('login').hidden=!!user;el('login').disabled=busy;
+ el('signed').hidden=!user;
+ el('account').textContent=user?'Signed in as '+(user.email||'Google account'):'';
+ el('activate').disabled=busy||!user||!el('ack').checked;
+ el('switch').disabled=busy||!user;
+ el('finishSwitch').disabled=busy;
+}
+function renderTour(){
+ const s=slides[step];el('dots').replaceChildren(...slides.map((_,i)=>{const n=document.createElement('span');n.className='dot'+(i<=step?' active':'');return n}));
+ el('stepLabel').textContent='Quick tour · '+(step+1)+' of '+slides.length;
+ el('tourTitle').textContent=s.title;el('tourText').textContent=s.text;el('mockTitle').textContent=s.tab;
+ el('mockBody').replaceChildren(...s.items.map(([label,desc])=>{const n=document.createElement('div'),d=document.createElement('em');n.className='minicard';n.textContent=label;d.textContent=desc;n.append(d);return n}));
+ el('tip').textContent=s.tip;el('prev').textContent=step?'Back':'Welcome';el('next').textContent=step===slides.length-1?'Finish':'Next';show('tour');
+}
+function finishTour(){show(user&&readyUid===user.uid?'finish':'welcome')}
+onAuthStateChanged(auth,u=>{
+ if(user?.uid!==u?.uid){epoch++;readyUid='';el('ack').checked=false;show('welcome')}
+ user=u;busy=false;update();setStatus(u?'Review the beta notice below.':'Sign in using your invited Google account.');
+},()=>{busy=false;update();setStatus('Could not verify sign-in. Reload and try again.',true)});
+el('login').onclick=async()=>{if(busy)return;busy=true;update();setStatus('Opening Google sign-in…');try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(e){setStatus(e?.code==='auth/popup-blocked'?'Allow pop-ups in Safari, then tap Continue with Google again.':'Sign-in did not complete. Try again with your invited Google account.',true);}finally{busy=false;update()}};
+el('ack').onchange=update;
+el('activate').onclick=async()=>{if(busy||!user||!el('ack').checked)return;const uid=user.uid,request=++epoch;busy=true;update();setStatus('Checking your invitation and preparing your planner…');try{
+ const r=await openBeta({acknowledged:true});
+ if(request!==epoch||auth.currentUser?.uid!==uid)return;
+ if(r.data?.ready!==true)throw Error('Not ready');readyUid=uid;setStatus('Your private planner is ready.');step=0;renderTour();
+ }catch(e){if(request!==epoch)return;setStatus(e?.code==='functions/permission-denied'?'This Google account is not on the invitation list, or access has been revoked.':'Beta setup is not available right now. Your existing records were not intentionally changed. Contact your inviter before trying again.',true);}
+ finally{if(request===epoch){busy=false;update()}}
+};
+async function switchAccount(){if(busy)return;epoch++;readyUid='';show('welcome');busy=true;update();try{await signOut(auth)}catch{setStatus('Could not sign out. Reload and try again.',true)}finally{busy=false;update()}}
+el('switch').onclick=switchAccount;el('finishSwitch').onclick=switchAccount;
+el('preview').onclick=el('again').onclick=()=>{step=0;renderTour()};
+el('prev').onclick=()=>{if(step){step--;renderTour()}else finishTour()};
+el('next').onclick=()=>{if(step<slides.length-1){step++;renderTour()}else finishTour()};
+el('skip').onclick=finishTour;
+el('open').onclick=e=>{if(!user||readyUid!==user.uid){e.preventDefault();show('welcome');setStatus('Verify your invitation first.',true)}};
+</script><noscript>Basecamp onboarding requires JavaScript.</noscript></body></html>
