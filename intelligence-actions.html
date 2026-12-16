@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.9.6</title>
+<title>Basecamp Intelligence · Alpha 10.9.7</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -34,11 +34,23 @@
 .thread-bar{display:flex;align-items:center;gap:7px;padding:9px 18px;border-bottom:1px solid var(--border)}.thread-bar[hidden],#thread-panel[hidden],#thread-restored-note[hidden],#log[hidden],#composer-area[hidden]{display:none!important}.thread-bar strong{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:650}.thread-bar button{min-height:34px;padding:6px 10px;font-size:12px;white-space:nowrap}.thread-list{display:grid;gap:6px;max-height:45dvh;overflow:auto;margin:8px 0 12px}.thread-row{display:flex;align-items:stretch;gap:6px;min-width:0}.thread-row>.thread-open{flex:1;min-width:0;display:grid;gap:3px;overflow:hidden;padding:9px 11px}.thread-open strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thread-open small{font-size:11px;color:var(--muted);font-weight:450}.thread-open[aria-current="true"]{border-color:var(--accent);background:var(--accent2)}.thread-row>.thread-remove{font-size:12px;padding:6px 10px;color:var(--muted);min-height:40px;white-space:nowrap}.thread-history-settings{border-top:1px solid var(--border);padding-top:10px}.thread-history-settings button{font-size:12px;min-height:36px}.thread-history-settings .share-copy{margin:6px 0 8px}#chat-consent-history{font-size:12px;margin:8px 0}#chat-consent-history summary{cursor:pointer;font-weight:600}#chat-consent-history-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;margin:6px 0}.thread-restore{padding:8px 18px;color:var(--muted);font-size:11.5px;border-bottom:1px solid var(--border)}#thread-delete-panel{margin:6px 0 12px;border:1px solid var(--border);border-radius:9px;padding:10px}#thread-delete-panel p{font-size:13px;margin:0 0 8px}@media(max-width:520px){.thread-bar{padding:8px 13px}.thread-restore{padding:8px 13px}.thread-bar button{padding:6px 9px}}
 #memory-panel[hidden],.memory-preview[hidden]{display:none!important}.memory-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.memory-grid textarea{font:inherit;font-size:13px;line-height:1.4;color:var(--ink);background:var(--card);border:1px solid var(--border);border-radius:9px;min-height:86px;padding:9px 10px;resize:vertical;width:100%}.memory-grid textarea:focus{outline:2px solid #7598cc;outline-offset:1px}.memory-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:10px 0}.memory-check input{accent-color:var(--accent);margin-top:4px}.memory-preview{font-size:12px;margin:8px 0}.memory-preview summary{cursor:pointer;color:var(--muted);font-weight:600}.memory-preview p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:23dvh;overflow:auto;margin:6px 0;line-height:1.45}.memory-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}.memory-footer button{font-size:12px;min-height:34px}.memory-footer small{font-size:11px;color:var(--muted)}#memory-toggle[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}@media(max-width:520px){.memory-grid{grid-template-columns:1fr;gap:8px}.memory-grid textarea{min-height:60px}#memory-panel{max-height:65dvh;overflow:auto}.thread-bar{gap:5px}.thread-bar button{padding:6px 7px;font-size:11.5px}}
 .memory-suggestion{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:5px;margin:0;padding:10px 18px;border-top:1px solid var(--border);background:var(--bg)}.memory-suggestion[hidden],.memory-suggestion-note[hidden]{display:none!important}.memory-suggestion-copy{min-width:0}.memory-suggestion-title{display:flex;align-items:center;gap:6px;margin:0 0 3px;font-size:12px;font-weight:650;color:var(--ink)}.memory-suggestion-category{font-weight:450;color:var(--muted);font-size:11px}.memory-suggestion-text{font-size:12px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;margin:0;color:var(--ink)}.memory-suggestion-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}.memory-suggestion-actions button{font-size:11px;min-height:32px;padding:5px 9px;white-space:nowrap}.memory-suggestion-actions #suggestion-dismiss{border-color:transparent;background:transparent;color:var(--muted)}.memory-suggestion-help{font-size:11px;color:var(--muted);grid-column:1/-1;margin:0}.memory-suggestion-note{padding:6px 18px;margin:0;border-top:1px solid var(--border);color:var(--muted);font-size:12px}.memory-suggestion-note[data-kind="error"]{color:var(--error)}@media(max-width:520px){.memory-suggestion{padding:9px 13px;grid-template-columns:1fr;row-gap:7px}.memory-suggestion-actions{justify-content:flex-start}.memory-suggestion-note{padding:6px 13px}}
+
+/* A single compact toolbar for the most recent answer, not repeated on every turn. */
+.reply-tools{padding:6px 18px;border-top:1px solid var(--border);background:var(--card)}
+.reply-tools[hidden],.reply-options[hidden],.reply-note[hidden]{display:none!important}
+.reply-row,.reply-options{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.reply-row>span{color:var(--muted);font-size:11px;margin-right:auto}
+.reply-tools button{font-size:12px;line-height:1.25;padding:6px 9px;min-height:32px;border:0;background:transparent;color:var(--muted);white-space:nowrap}
+.reply-tools button:hover,.reply-tools button[aria-expanded="true"]{background:var(--accent2);color:var(--ink)}
+.reply-options{justify-content:flex-end;border-top:1px solid var(--border);margin-top:4px;padding-top:4px}
+.reply-options button{background:var(--accent2);color:var(--ink);border-radius:8px}
+.reply-note{margin:3px 0 0;color:var(--muted);font-size:11px}
+@media(max-width:520px){.reply-tools{padding:5px 13px}.reply-tools button{min-height:34px;padding:6px 8px}.reply-row>span{font-size:10.5px}}
 </style></head><body><main class="outer">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" aria-label="Clear current chat and its device copy" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.6 · Memory suggestions.</strong> Intelligence can suggest preferences you explicitly mention. You decide what to remember.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.7 · Conversation controls.</strong> Ask follow-ups, refine answers, or review changes to your planner. You control what is shared and saved.</span></div>
 <div class="thread-bar" id="thread-bar" hidden><strong id="thread-title">New chat</strong><button id="thread-new" type="button">+ New chat</button><button id="thread-toggle" type="button" aria-controls="thread-panel" aria-expanded="false">Chats</button><button id="memory-toggle" type="button" aria-controls="memory-panel" aria-expanded="false" aria-pressed="false">Memory</button></div>
 <div id="memory-panel" class="review-flow" hidden aria-labelledby="memory-heading">
 <h2 id="memory-heading">What Intelligence remembers</h2>
@@ -66,6 +78,11 @@
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Only related follow-ups can share approved, unchanged records and their related chat. General conversations never include these records. Clear to revoke access.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>What makes a good recovery day?</button><button data-starter disabled>Should I use dumbbells or a barbell?</button></div></div></div>
+<div id="reply-tools" class="reply-tools" hidden aria-label="Last reply controls">
+<div class="reply-row"><span>Last reply</span><button id="reply-copy" type="button">Copy</button><button id="reply-reuse" type="button" title="Fill the empty composer with the previous question">Reuse question</button><button id="reply-refine" type="button" aria-expanded="false" aria-controls="reply-options">Refine</button></div>
+<div id="reply-options" class="reply-options" hidden aria-label="Ask for a follow-up"><button id="reply-shorter" type="button">Shorter</button><button id="reply-detail" type="button">More detail</button><button id="reply-alternative" type="button">Alternatives</button></div>
+<p id="reply-note" class="reply-note" role="status" hidden></p>
+</div>
 <aside id="memory-suggestion" class="memory-suggestion" hidden aria-labelledby="suggestion-heading">
 <div class="memory-suggestion-copy"><p class="memory-suggestion-title" id="suggestion-heading">Remember this? <span id="suggestion-category" class="memory-suggestion-category"></span></p><p id="suggestion-text" class="memory-suggestion-text"></p></div>
 <div class="memory-suggestion-actions"><button id="suggestion-remember" class="primary" type="button">Remember</button><button id="suggestion-edit" type="button">Edit</button><button id="suggestion-dismiss" type="button">Dismiss</button></div>
@@ -595,6 +612,7 @@ const choices=[...document.querySelectorAll('#scope-choice input')],starters=[..
 // No review IDs, approvals, action drafts, raw context, or credentials enter an archive.
 const MAX_THREADS=12,MAX_SESSION_TURNS=60,MAX_SESSION_CHARS=80000,MAX_DEVICE_TURNS=28,MAX_DEVICE_CHARS=24000;
 const turnInfo=new WeakMap();
+let liveReply=null,replyAnchor=null,replyOptionsOpen=false,replyNote='';
 const MEMORY_CATEGORIES=['general','fitness','nutrition','life'],MEMORY_LABELS={general:'General',fitness:'Fitness',nutrition:'Nutrition',life:'Life & planning'};
 let memoryOpen=false,memoryEnabled=false,memorySuggestions=false,memorySuggestion=null,suggestionNote='',suggestionNoteKind='',suggestionSeen=new Set(),memoryItems=[],memoryKey='',memoryRaw=null,memoryBlocked=false,memoryUnreadable=false,memoryNotice='',memoryRequest='';
 let threads=[],activeThreadId=null,threadsOpen=false,deleteThreadId=null,threadSequence=0,deviceHistory=false,deviceKey='',deviceRaw=null,deviceBlocked=false,deviceNeedsRepair=false,deviceNotice='',generalTranscript=[],reopenedAppHistory=false,threadHasAppHistory=false;
@@ -646,7 +664,7 @@ function controls(){
  $('refresh-review').disabled=!proposal||pending||!valid;
  $('cancel-review').disabled=pending;
  $('approve').disabled=!proposal||pending||!previewed||!sameSelection(previewed,{scopes:selected(),date:$('review-date').value});
- threadControls();memoryControls();
+ threadControls();memoryControls();replyControls();
  $('composer-caption').textContent=activeLane==='continuation'&&continuationAllowed?'Related follow-ups use the previous change':activeLane==='context'&&approved?'Related follow-ups use reviewed data':chatAllowed?'Chat enabled · No records by default':'General chat or use reviewed data';
 }
 function latest(){$('log').scrollTop=$('log').scrollHeight;}
@@ -684,9 +702,72 @@ function renderReply(target,text){
 
 
 function add(text,kind){const el=document.createElement('div');turnInfo.set(el,{role:kind,text:String(text)});el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
+// REPLY_TOOLS_START
+function addLiveReply(text,lane){
+ const node=add(text,'assistant');liveReply={node,lane};return node;
+}
+function latestReply(){
+ const nodes=[...$('log').querySelectorAll('.turn')],node=nodes.at(-1),message=turnInfo.get(node);
+ if(!message||message.role!=='assistant')return null;
+ const previous=turnInfo.get(nodes.at(-2));
+ return {node,text:message.text,question:previous?.role==='user'?previous.text:''};
+}
+function refinableReply(reply){
+ if(!reply||!liveReply||liveReply.node!==reply.node||liveReply.lane!==activeLane)return false;
+ if(activeLane==='general')return chatAllowed&&generalHistory.at(-1)?.role==='assistant'&&generalHistory.at(-1).text===reply.text.slice(0,7000);
+ if(activeLane==='context')return !!approved&&lastScopes.length>0&&lastDate===approved.date&&lastScopes.every(s=>approved.scopes.includes(s))&&history.at(-1)?.role==='assistant'&&history.at(-1).text===reply.text.slice(0,4000);
+ if(activeLane==='continuation')return !!lastChange&&continuationAllowed&&continuationHistory.at(-1)?.role==='assistant'&&continuationHistory.at(-1).text===reply.text.slice(0,7000);
+ return false;
+}
+function replyControls(){
+ const reply=latestReply(),available=ready()&&!!reply,empty=!$('question').value.trim();
+ if(replyAnchor!==reply?.node){replyAnchor=reply?.node||null;replyOptionsOpen=false;replyNote='';}
+ const refine=available&&refinableReply(reply);
+ if(!refine||!empty)replyOptionsOpen=false;
+ $('reply-tools').hidden=!available;$('reply-copy').disabled=!available;
+ $('reply-reuse').hidden=!reply?.question||reply.question.length>800||checkSensitive(reply.question);
+ $('reply-reuse').disabled=!available||!empty||$('reply-reuse').hidden;
+ $('reply-refine').hidden=!refine;$('reply-refine').disabled=!refine||!empty;
+ $('reply-refine').setAttribute('aria-expanded',String(replyOptionsOpen));
+ $('reply-options').hidden=!replyOptionsOpen;
+ for(const id of ['reply-shorter','reply-detail','reply-alternative'])$(id).disabled=!refine||!empty||!replyOptionsOpen;
+ $('reply-note').hidden=!available||!replyNote;$('reply-note').textContent=available?replyNote:'';
+}
+$('reply-copy').addEventListener('click',async()=>{
+ const reply=latestReply();if(!ready()||!reply)return;
+ const ticket=generation;
+ let note='Copied to clipboard.';
+ try{await navigator.clipboard.writeText(reply.text);}catch{note='Could not copy. Select the answer text to copy it manually.';}
+ if(ticket===generation&&latestReply()?.node===reply.node){replyNote=note;replyControls();}
+});
+$('reply-reuse').addEventListener('click',()=>{
+ const reply=latestReply();if(!ready()||!reply?.question||$('question').value.trim()||reply.question.length>800||checkSensitive(reply.question))return;
+ $('question').value=reply.question;replyOptionsOpen=false;replyNote='Edit the question and send it as a new message.';feedback();controls();$('question').focus?.();
+});
+$('reply-refine').addEventListener('click',()=>{
+ if(!ready()||$('question').value.trim()||!refinableReply(latestReply()))return;
+ replyOptionsOpen=!replyOptionsOpen;replyNote='';replyControls();
+});
+const REPLY_FOLLOWUPS={
+ 'reply-shorter':'Can you make that answer shorter while keeping the important details?',
+ 'reply-detail':'Can you explain that answer in more detail?',
+ 'reply-alternative':'Can you offer alternatives to that answer, if appropriate, and explain the trade-offs?'
+};
+async function refineReply(id){
+ const reply=latestReply();if(!ready()||$('question').value.trim()||!replyOptionsOpen||!refinableReply(reply)||!Object.hasOwn(REPLY_FOLLOWUPS,id))return;
+ const question=REPLY_FOLLOWUPS[id],lane=activeLane;
+ replyOptionsOpen=false;replyNote='';clearMemorySuggestion();controls();
+ // Explicitly read-only follow-ups. Preserve only the current live answer's lane,
+ // approved scope/date or receipt. Never invoke intent/action/handoff routing.
+ if(lane==='general')return sendGeneral(question);
+ if(lane==='context')return sendApproved(question,[...lastScopes],lastDate);
+ if(lane==='continuation')return sendContinuation(question);
+}
+for(const id of Object.keys(REPLY_FOLLOWUPS))$(id).addEventListener('click',()=>refineReply(id));
+// REPLY_TOOLS_END
 function initialStatus(){status(!user?'Sign in to test':activeLane==='continuation'&&continuationAllowed?'Live AI · Previous change':activeLane==='context'&&approved?(verified?'Live AI · Reviewed data':'Context approved'):chatAllowed?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
 function resetAll(){
- clearMemorySuggestion();
+ liveReply=null;replyAnchor=null;replyOptionsOpen=false;replyNote='';clearMemorySuggestion();
  generalTranscript=[];reopenedAppHistory=false;threadHasAppHistory=false;$('chat-consent-history').hidden=true;$('chat-consent-history-text').textContent='';$('chat-consent-history').open=false;
  lastChange=null;continuationProposal=null;continuationAllowed=false;continuationHistory=[];$('continue-receipt').textContent='';$('continue-question').textContent='';$('continue-history').textContent='';$('continue-prior').checked=false;$('refine-message').value='';$('refine-tools').open=false;
  approved=null;proposal=null;previewed=null;actionProposal=null;mealDraft=null;exerciseDraft=null;clearExerciseFields();planRequest=null;clearPlanFields();mealPlanRequest=null;clearMealPlanFields();intentProposal=null;intentAllowed=false;chatProposal=null;chatAllowed=false;generalHistory=[];activeLane='general';$('chat-consent-question').textContent='';lastMealReceipt=null;lastSetReceipt=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
@@ -1105,7 +1186,7 @@ async function sendApproved(question,scopes,date){
  try{
  const result=await contextCall({scopes,date,digests,consent:'context-chat-v1',messages,...preferenceEnvelope(mappedMemoryScopes(scopes))});if(generation!==ticket)return;
  if(result.data?.mode!=='live-contextual'||typeof result.data.text!=='string'||!result.data.text.trim())throw Error('Invalid response');
- wait.remove();add(result.data.text,'assistant');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,mappedMemoryScopes(scopes));status('Live AI · Contextual response','live');
+ wait.remove();addLiveReply(result.data.text,'context');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,mappedMemoryScopes(scopes));status('Live AI · Contextual response','live');
  }catch(e){
  if(generation!==ticket)return;wait.remove();
  if(String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){
@@ -1544,7 +1625,7 @@ async function sendGeneral(question){
  try{
   const reply=await chatCall({consent:'general-chat-v1',messages,...preferenceEnvelope(generalMemoryCategories(question))});if(ticket!==generation)return;
   const d=reply.data;if(d?.mode!=='live-general-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid chat reply');
-  wait.remove();add(d.text,'assistant');generalHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='general';verified=true;rememberGeneral(question,d.text);maybeSuggestMemory(question,generalMemoryCategories(question));status('Live AI · General chat','live');
+  wait.remove();addLiveReply(d.text,'general');generalHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='general';verified=true;rememberGeneral(question,d.text);maybeSuggestMemory(question,generalMemoryCategories(question));status('Live AI · General chat','live');
  }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
 }
@@ -1571,7 +1652,7 @@ async function sendContinuation(question){
  try{
   const reply=await continueCall({consent:'receipt-chat-v1',receipt:lastChange.receipt,messages,...preferenceEnvelope(memoryTopic(lastChange.receipt+' '+question))});if(ticket!==generation)return;
   const d=reply.data;if(d?.mode!=='live-receipt-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid reply');
-  wait.remove();add(d.text,'assistant');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,memoryTopic(lastChange.receipt+' '+question));status('Live AI · Previous change','live');
+  wait.remove();addLiveReply(d.text,'continuation');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,memoryTopic(lastChange.receipt+' '+question));status('Live AI · Previous change','live');
  }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
 }
