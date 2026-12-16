@@ -264,3 +264,20 @@ test('confirmed saved-meal substitution reads own meal library and prep marks, u
  await h.confirm({command,reviewId:r.reviewId,confirm:true});
  const updated=h.docs.get(h.plannerPath).data;assert.equal(updated.mealEntries[slot].name,'Saved dinner');assert.equal(updated.mealEntries[slot].calories,600);assert.deepEqual(updated.mealEntries[slot].recipe,p.mealLibrary.saved.recipe);assert.deepEqual(updated.mealLibrary,p.mealLibrary);assert.deepEqual(updated.mealOrder,p.mealOrder);assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,1);
 });
+
+test('recipe groceries use narrow owner reads, atomically append only reviewed ingredients, and never call OpenAI',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ p.mealEntries[h.day+'|3']={name:'Dinner',mealType:'Dinner',status:'planned',recipe:{servings:2,portion:1,ingredients:[{name:'Rice',quantity:200,unit:'g',category:'Bread & grains'},{name:'Milk',quantity:2,unit:'cup',category:'Dairy & eggs'}],instructions:'Cook.'}};
+ const command={type:'plan_groceries',start:h.day,end:h.day,today:h.day,exclude:[]},before=structuredClone(h.docs.get(h.plannerPath)),r=await h.preview({command});
+ assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.mealEntries','data.prepMealChecks','data.groceries']);
+ assert.deepEqual(h.docs.get(h.plannerPath),before);
+ assert.equal(r.summary.groceryRows.find(x=>x.name==='Rice').qty,'100 g');assert.equal(r.summary.groceryRows.find(x=>x.name==='Milk').kind,'keep');
+ const payload={command,reviewId:r.reviewId,confirm:true};
+ h.db.failCommit=true;await assert.rejects(h.confirm(payload),{code:'unavailable'});assert.deepEqual(h.docs.get(h.plannerPath),before);
+ assert.equal((await h.confirm(payload)).replayed,false);assert.equal((await h.confirm(payload)).replayed,true);
+ const current=h.docs.get(h.plannerPath).data;
+ assert.deepEqual(current.mealEntries,before.data.mealEntries);assert.deepEqual(current.groceries.slice(0,1),before.data.groceries);assert.equal(current.groceries.at(-1).name,'Rice');
+ assert.deepEqual(h.writes.filter(w=>w.path===h.plannerPath).map(w=>w.field),[['data','groceries']]);
+ const r2=await h.preview({command});assert.ok(r2.summary.groceryRows.every(x=>x.kind==='keep'));await assert.rejects(h.confirm({command,reviewId:r2.reviewId,confirm:true}),{code:'failed-precondition'});
+ assert.deepEqual(h.calls.slice(-2).map(o=>o.secrets),[[],[]]);
+});

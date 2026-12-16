@@ -6,13 +6,14 @@ const {hasObviousSensitiveContent}=require('./conversation-provider.cjs');
 const {todoDateValid,todoDue,habitLogStatus}=require('./awareness-provider.cjs');
 const nutrition=require('./nutrition-action-plans.cjs');
 const workout=require('./workout-action-plans.cjs');
+const grocery=require('./grocery-action-plans.cjs');
 const REVIEW_TTL_MS=5*60*1000;
 const ACTION_LIMITS=Object.freeze({minute:20,day:100,month:1000});
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COMMAND_FIELDS={
  add_task:['type','title','date'],complete_task:['type','title','today'],add_grocery:['type','name'],
  complete_habit:['type','title','today'],miss_habit:['type','title','today'],complete_habit_category:['type','category','today'],
- add_custom_item:['type','name','list'],complete_custom_item:['type','name','list'],...nutrition.COMMAND_FIELDS,...workout.COMMAND_FIELDS
+ add_custom_item:['type','name','list'],complete_custom_item:['type','name','list'],...nutrition.COMMAND_FIELDS,...workout.COMMAND_FIELDS,...grocery.COMMAND_FIELDS
 };
 const HABIT_ACTIONS=new Set(['complete_habit','miss_habit','complete_habit_category']);
 const CUSTOM_ACTIONS=new Set(['add_custom_item','complete_custom_item']);
@@ -35,6 +36,7 @@ function cleanLabel(x){
 }
 function validateCommand(command,now=Date.now()){
  if(!plain(command)||typeof command.type!=='string'||!Object.hasOwn(COMMAND_FIELDS,command.type)||!exact(command,COMMAND_FIELDS[command.type]))fail('invalid-argument','That action is not supported in this Alpha.');
+ if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.validateCommand(command,now,{validateDate,dateValue,cleanLabel});
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.validateCommand(command,now,{validateDate,dateValue,cleanLabel});
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.validateCommand(command,now,{validateDate,dateValue});
  if(command.type==='add_task')return {type:command.type,title:cleanLabel(command.title),date:validateDate(command.date,now,'due')};
@@ -68,6 +70,7 @@ function recordMap(planner,key){
  return v;
 }
 function fieldsFor(command){
+ if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.fieldsFor();
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.fieldsFor(command);
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.fieldsFor(command);
  if(CUSTOM_ACTIONS.has(command.type))return ['data.customLists','data.customListEntries'];
@@ -134,6 +137,7 @@ function customPlan(planner,command,reviewId){
 }
 function buildPlan(planner,command,reviewId){
  if(!plain(planner)||!UUID.test(reviewId))fail('failed-precondition','The saved planner format is not supported. No change was made.');
+ if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.buildPlan(planner,command,reviewId,{hash,recordMap,cleanLabel});
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.buildPlan(planner,command,reviewId,{hash,recordMap});
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.buildPlan(planner,command,reviewId,{hash,recordMap});
  if(HABIT_ACTIONS.has(command.type))return habitPlan(planner,command);
@@ -175,6 +179,7 @@ function confirmPlan(record,reviewId,command,planner,now=Date.now()){
  let plan;
  try{plan=buildPlan(planner,command,reviewId);}catch(e){if(e instanceof GuardError)fail('failed-precondition','The target changed after review. Ask again before confirming.');throw e;}
  if(hash(plan)!==record.planHash)fail('failed-precondition','The target changed after review. Ask again before confirming.');
+ if(command.type==='plan_groceries'&&!plan.writes.length)fail('failed-precondition','There are no new grocery items to save.');
  const stamp=new Date(now).toISOString();
  const writes=plan.writes?plan.writes.map(w=>w.operation==='delete'?{path:w.path,remove:true}:{path:w.path,value:w.operation==='stamp'?stamp:w.value}):[{path:plan.path,value:command.type==='add_grocery'?[...planner.groceries,plan.item]:command.type==='add_task'?plan.item:stamp}];
  return {writes,record:{...record,status:'committed'},replayed:false};

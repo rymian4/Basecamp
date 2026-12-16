@@ -274,4 +274,4 @@ function buildPlan(planner,command,reviewId,{hash,recordMap}){
  if(norm(record.name)===norm(source.name)&&hash(record)===hash(replacement.record))fail('already-exists','That saved meal is already planned in this slot.');
  return {summary:{type:command.type,title:replacement.name,list:'Nutrition',detail:date+' · '+slotType+' · replace planned meal',rows:[{label:'Replace',value:title},...summarizeNutrition(replacement.record),{label:'Source',value:'Saved library; recipe and notes are copied if recorded.'}]},writes:[{path:['data','mealEntries',key],operation:'value',value:replacement.record}],target,source:{id,hash:hash(source)}};
 }
-module.exports={COMMAND_FIELDS,DAILY_TYPES,GROCERY_CATEGORIES,validateMealPlanningSelection,validateCommand,fieldsFor,buildPlan,validateNutritionOverride,descriptionLabel:label};
+module.exports={COMMAND_FIELDS,DAILY_TYPES,GROCERY_CATEGORIES,validateMealPlanningSelection,validateCommand,fieldsFor,buildPlan,validateNutritionOverride,descriptionLabel:label,copyRecipe};
