@@ -248,8 +248,10 @@ class El{
   if(stale){stale=false;throw {code:'functions/failed-precondition',message:'Your Basecamp records changed after review. Review the updated data before sending.'};}
   return {data:{mode:'live-contextual',text:'**Sample reply** <img src=x>'}};
  }};
- const names=['document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
- const args=[doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
+ const deviceStorage=new Map(),storageWrites=[];let storageFailure=false;
+ const localStore={getItem:k=>deviceStorage.get(k)??null,setItem:(k,v)=>{if(storageFailure)throw Error('Quota');storageWrites.push(['set',k]);deviceStorage.set(k,v);},removeItem:k=>{if(storageFailure)throw Error('Quota');storageWrites.push(['remove',k]);deviceStorage.delete(k);}};
+ const names=['localStorage','document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
+ const args=[localStore,doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
  await new (Object.getPrototypeOf(async function(){}).constructor)(...names,code)(...args);
  const click=async id=>{await els[id].handlers.click();};
  const ask=async q=>{els.question.value=q;els.question.handlers.input();els.composer.handlers.submit({preventDefault(){}});await new Promise(r=>setImmediate(r));};
@@ -450,5 +452,57 @@ class El{
  const mealDate=ac().at(-1).payload.command.date;await ask('Build a grocery list for that meal plan');assert.deepEqual(ap().at(-1).payload.command,{type:'plan_groceries',start:mealDate,end:mealDate,today:ac().at(-1).payload.command.today,exclude:[]});assert.equal(ac().length,saveBefore+2);await click('action-cancel');
  await click('clear');await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
- console.log('PASS: previous actions; described foods, meal type selection, direct log, optional estimate/manual macros, library opt-in, unlog-it follow-up, explicit confirmation, stale/retry/sign-out.');
+ // Conversation manager: separate topics, no device storage until explicitly enabled,
+ // no old data approval or intent consent when returning to a thread.
+ const key='basecamp.intelligence.chats.v1:test';
+ const rows=()=>els['thread-list'].children;
+ const rowFor=title=>{const row=rows().find(r=>r.children[0].children[0].textContent===title);assert.ok(row,'Missing conversation '+title);return row;};
+ const selectThread=async title=>{await rowFor(title).children[0].handlers.click();};
+ assert.equal(storageWrites.length,0);await click('sign-in');
+ assert.equal(els['thread-title'].textContent,'New chat');
+ await ask('Explain progressive overload');await click('chat-enable');
+ assert.equal(els['thread-title'].textContent,'Explain progressive overload');assert.equal(deviceStorage.has(key),false);
+ await click('thread-new');assert.equal(els.log.children.length,0);assert.equal(els['thread-title'].textContent,'New chat');
+ await ask('What is the capital of France?');assert.equal(els['chat-consent'].hidden,false);await click('chat-enable');
+ assert.equal(general().at(-1).payload.messages.length,1);
+ await click('thread-toggle');assert.equal(els['thread-panel'].hidden,false);assert.equal(els.question.disabled,true);assert.equal(els.log.hidden,true);
+ assert.equal(rows().length,2);await selectThread('Explain progressive overload');assert.equal(els['thread-panel'].hidden,true);assert.ok(els.log.textContent.includes('Explain progressive overload'));assert.ok(!els.log.textContent.includes('capital of France'));
+ const archivedGeneral=general().length;await ask('What about increasing reps?');assert.equal(general().length,archivedGeneral);assert.equal(els['chat-consent'].hidden,false);assert.ok(els['chat-consent-history-text'].textContent.includes('Explain progressive overload'));await click('chat-enable');
+ assert.equal(general().at(-1).payload.messages.length,3);assert.ok(!JSON.stringify(general().at(-1).payload).includes('capital of France'));
+ // A planner read and a confirmed action can be displayed in a session thread,
+ // but are excluded from device history and cannot carry old reviews into a reopened conversation.
+ await ask('What is my workout today?');assert.equal(els['thread-new'].disabled,true);await click('approve');assert.equal(els['approved-bar'].hidden,false);
+ await ask('Add eggs to my grocery list');await click('action-confirm');assert.ok(els.log.textContent.includes('Added to Groceries'));
+ await click('thread-toggle');assert.equal(els['thread-storage-state'].textContent,'Session history');await click('thread-storage-toggle');assert.equal(els['thread-storage-state'].textContent,'Device history on');
+ let saved=JSON.parse(deviceStorage.get(key));assert.equal(saved.version,1);assert.equal(saved.threads.length,2);
+ let raw=deviceStorage.get(key);for(const excluded of ['What is my workout today','Added to Groceries','Sample reply','Add eggs','reviewId','digest','consent','uid','action-committed'])assert.ok(!raw.includes(excluded),excluded);
+ await selectThread('What is the capital of France?');assert.equal(els['approved-bar'].hidden,true);await click('thread-toggle');await selectThread('Explain progressive overload');
+ assert.equal(els['thread-restored-note'].hidden,false);assert.ok(els.log.textContent.includes('Added to Groceries'));assert.equal(els['approved-bar'].hidden,true);assert.equal(els['action-panel'].hidden,true);
+ const previousReviews=reviews().length,previousModels=models().length;await ask('What is my workout today?');assert.equal(reviews().length,previousReviews+1);assert.equal(models().length,previousModels);await click('cancel-review');
+ // Sign-out clears the session, device opt-in reloads only general text for the same UID.
+ await click('sign-out');assert.equal(els['thread-bar'].hidden,true);assert.equal(els.log.children.length,0);assert.equal(els['thread-list'].children.length,0);assert.ok(deviceStorage.has(key));
+ listener({uid:'another-user'});await click('thread-toggle');assert.equal(rows().length,1);assert.equal(els['thread-storage-state'].textContent,'Session history');assert.ok(!els['thread-list'].textContent.includes('progressive overload'));
+ listener(null);await click('sign-in');await click('thread-toggle');assert.equal(els['thread-storage-state'].textContent,'Device history on');assert.ok(rowFor('Explain progressive overload'));assert.ok(rowFor('What is the capital of France?'));
+ await selectThread('Explain progressive overload');assert.ok(els.log.textContent.includes('increasing reps'));assert.ok(!els.log.textContent.includes('Added to Groceries'));assert.ok(!els.log.textContent.includes('What is my workout today'));
+ await ask('How often?');assert.equal(els['chat-consent'].hidden,false);await click('chat-enable');assert.equal(general().at(-1).payload.messages.length,5);assert.ok(!JSON.stringify(general().at(-1).payload).includes('Groceries'));
+ saved=JSON.parse(deviceStorage.get(key));assert.ok(saved.threads.some(t=>t.messages.some(m=>m.text==='How often?')));
+ // Delete is explicit and account scoped. A failed storage write leaves the chat intact.
+ await click('thread-toggle');await rowFor('What is the capital of France?').children[1].handlers.click();assert.equal(els['thread-delete-panel'].hidden,false);
+ await click('thread-delete-cancel');assert.ok(rowFor('What is the capital of France?'));
+ await rowFor('What is the capital of France?').children[1].handlers.click();storageFailure=true;await click('thread-delete-confirm');assert.ok(rowFor('What is the capital of France?'));assert.ok(els['thread-feedback'].textContent.includes('Could not update'));
+ storageFailure=false;await rowFor('What is the capital of France?').children[1].handlers.click();await click('thread-delete-confirm');assert.ok(!rows().some(r=>r.children[0].children[0].textContent==='What is the capital of France?'));assert.equal(JSON.parse(deviceStorage.get(key)).threads.length,1);
+ await click('thread-storage-toggle');assert.equal(deviceStorage.has(key),false);assert.ok(rowFor('Explain progressive overload'));assert.equal(els['thread-storage-state'].textContent,'Session history');
+ await click('thread-toggle');await click('clear');assert.equal(els.log.children.length,0);
+ // Invalid archives are not rendered or sent, and can be deleted without touching other storage.
+ deviceStorage.set(key,JSON.stringify({version:1,threads:[{id:'bad',updated:1,messages:[{role:'system',text:'malicious'}]}]}));deviceStorage.set('unrelated-key','keep');
+ listener(null);await click('sign-in');await click('thread-toggle');assert.equal(rows().length,1);assert.equal(els['thread-storage-state'].textContent,'Unreadable device history');await click('thread-storage-toggle');assert.equal(deviceStorage.has(key),false);assert.equal(deviceStorage.get('unrelated-key'),'keep');
+ // A stale tab must never overwrite a changed/removed archive from another tab.
+ await click('thread-storage-toggle');assert.ok(deviceStorage.has(key));deviceStorage.delete(key);await click('thread-toggle');await ask('Tell me a joke');await click('chat-enable');assert.equal(deviceStorage.has(key),false);await click('thread-toggle');assert.equal(els['thread-storage-state'].textContent,'Device history unavailable');assert.equal(els['thread-storage-toggle'].disabled,true);
+ await click('sign-out');
+ // Loaded archive cap is explicit, with no automatic eviction of saved chats.
+ const capArchive={version:1,threads:Array.from({length:12},(_,i)=>({id:'cap-'+i,updated:Date.now()-i,messages:[{role:'user',text:'Topic '+i},{role:'assistant',text:'Response '+i}]}))};
+ deviceStorage.set(key,JSON.stringify(capArchive));await click('sign-in');assert.equal(els['thread-title'].textContent,'Topic 0');await click('thread-new');assert.equal(rows().length,12);assert.ok(els['thread-feedback'].textContent.includes('Up to 12'));assert.equal(deviceStorage.get(key),JSON.stringify(capArchive));
+ await rowFor('Topic 11').children[1].handlers.click();await click('thread-delete-confirm');assert.equal(JSON.parse(deviceStorage.get(key)).threads.length,11);await click('thread-new');assert.equal(els['thread-title'].textContent,'New chat');assert.equal(els.log.children.length,0);
+ await click('thread-toggle');await click('thread-storage-toggle');assert.equal(deviceStorage.has(key),false);await click('sign-out');
+ console.log('PASS: action and conversation regressions; separate threads, consent on resume, device opt-in, account isolation, protected local deletion and malformed/concurrent history handling.');
 })().catch(e=>{console.error(e);process.exit(1)});
