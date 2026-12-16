@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.10.3</title>
+<title>Basecamp Intelligence · Alpha 10.10.4</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -111,11 +111,20 @@
 .planner-link:hover{text-decoration:underline}
 .planner-links summary{padding:5px 8px;text-align:right;color:var(--muted)}
 .planner-destinations{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin:4px 0}
+/* Embedded mode uses the parent sheet chrome, not a second app header. */
+#workspace[data-embedded="planner"]{max-width:none;margin:0;padding:0;min-height:100dvh}
+#workspace[data-embedded="planner"] .top,#workspace[data-embedded="planner"] .head h1{display:none}
+#workspace[data-embedded="planner"] .panel{border:0;border-radius:0;box-shadow:none}
+#workspace[data-embedded="planner"] .planner-link::after{content:"›"}
+#workspace[data-embedded="planner"][data-layout="chat"]{padding:0;min-height:0;height:100dvh}
+#workspace[data-embedded="planner"] .head{padding:8px 14px}
+#workspace[data-embedded="planner"] .composer-area{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+@media(max-height:440px){#workspace[data-embedded="planner"][data-layout="chat"]{height:auto;min-height:100dvh}}
 </style></head><body><main class="outer" id="workspace">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a id="return-alpha" href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" aria-label="Clear current chat and its device copy" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.10.3</strong> · Private tester preview.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.10.4</strong> · Private tester preview.</span></div>
 <div class="thread-bar" id="thread-bar" hidden><strong id="thread-title">New chat</strong><button id="thread-new" type="button">+ New chat</button><button id="thread-toggle" type="button" aria-controls="thread-panel" aria-expanded="false">Chats</button><button id="memory-toggle" type="button" aria-controls="memory-panel" aria-expanded="false" aria-pressed="false">Memory</button></div>
 <div id="memory-panel" class="review-flow" hidden aria-labelledby="memory-heading">
 <h2 id="memory-heading">What Intelligence remembers</h2>
@@ -280,7 +289,7 @@ function entrySection(search){
 }
 function returnToPreview(section){
  const key=Object.hasOwn(ENTRY_CONTEXTS,section)?section:'home';
- return './alpha.html?build=10.10.3&section='+key;
+ return './alpha.html?build=10.10.4&section='+key;
 }
 const PLANNER_RETURN_CHOICES=Object.freeze({home:['home','goals'],fitness:['train'],nutrition:['nutrition','groceries'],health:['health','goals'],life:['life','tasks','habits','groceries']});
 const PLANNER_RETURN_LABELS=Object.freeze({home:'Home',train:'Train',nutrition:'Nutrition',groceries:'Groceries',tasks:'To-Dos',habits:'Habits',life:'Life',health:'Health & Wellness',goals:'Goals'});
@@ -290,7 +299,7 @@ function plannerEntryReturn(search,section){
   if(sources.length!==1||sources[0]!=='planner')return null;
   const choices=Object.hasOwn(PLANNER_RETURN_CHOICES,section)?PLANNER_RETURN_CHOICES[section]:PLANNER_RETURN_CHOICES.home;
   const target=returns.length===1&&choices.includes(returns[0])?returns[0]:choices[0];
-  return {label:PLANNER_RETURN_LABELS[target],href:'./index.html?bc-open='+target+'&bc-intelligence=1&build=5.3.18.20'};
+  return {label:PLANNER_RETURN_LABELS[target],href:'./index.html?bc-open='+target+'&bc-intelligence=1&build=5.3.18.21'};
  }catch{return null;}
 }
 function canReturnThroughHistory(referrer,href,length,section){
@@ -299,6 +308,15 @@ function canReturnThroughHistory(referrer,href,length,section){
   const previous=new URL(referrer),expected=new URL('./alpha.html',href);
   return previous.origin===expected.origin&&previous.pathname===expected.pathname&&previous.searchParams.getAll('section').length===1&&previous.searchParams.get('section')===section;
  }catch{return false;}
+}
+function embeddedPlanner(search,href,parentHref,framed){
+ if(!framed||!parentHref)return false;
+ try{const q=new URLSearchParams(search),p=new URL(parentHref),expected=new URL('./index.html',href),root=new URL('./',href);
+  return q.getAll('embed').length===1&&q.get('embed')==='1'&&q.getAll('source').length===1&&q.get('source')==='planner'&&p.origin===expected.origin&&[expected.pathname,root.pathname].includes(p.pathname);
+ }catch{return false;}
+}
+function intelligenceEmbeddedContext(data){
+ return data&&typeof data==='object'&&!Array.isArray(data)&&Object.keys(data).length===2&&data.type==='basecamp:intelligence-context'&&typeof data.section==='string'&&Object.hasOwn(ENTRY_CONTEXTS,data.section)?data.section:null;
 }
 // ENTRY_CONTEXT_END
 // ROUTER_START
@@ -721,7 +739,20 @@ const choices=[...document.querySelectorAll('#scope-choice input')],starters=[..
 // The launch hint is an allowlisted section name only. It never selects a record,
 // grants consent, pre-fills a private value, or sends a request.
 const launchSearch=typeof window!=='undefined'?window.location.search:'',launchSection=entrySection(launchSearch),entry=ENTRY_CONTEXTS[launchSection],plannerReturn=plannerEntryReturn(launchSearch,launchSection);
-$('intro-heading').textContent=entry.heading;starters.forEach((b,i)=>{if(entry.prompts[i])b.textContent=entry.prompts[i];});
+function applyEntryHints(hint){$('intro-heading').textContent=hint.heading;starters.forEach((b,i)=>{if(hint.prompts[i])b.textContent=hint.prompts[i];});}
+applyEntryHints(entry);
+let inPlannerSheet=false;
+try{inPlannerSheet=embeddedPlanner(launchSearch,window.location.href,window.parent.location.href,window.parent!==window);}catch{}
+function sheetPost(data){if(inPlannerSheet)window.parent.postMessage(data,window.location.origin);}
+if(inPlannerSheet){
+ $('workspace').dataset.embedded='planner';
+ window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.origin!==window.location.origin)return;
+  const section=intelligenceEmbeddedContext(e.data);if(section)applyEntryHints(ENTRY_CONTEXTS[section]);
+ });
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();sheetPost({type:'basecamp:intelligence-close'});}});
+ sheetPost({type:'basecamp:intelligence-ready'});
+}
 $('return-alpha').href=plannerReturn?.href||returnToPreview(launchSection);$('return-alpha').textContent=plannerReturn?'Back to '+plannerReturn.label:launchSection==='home'?'Back to Alpha preview':'Back to '+entry.label;
 $('return-alpha').addEventListener('click',e=>{
  if(plannerReturn||typeof window==='undefined'||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||(typeof e.button==='number'&&e.button!==0))return;
@@ -892,11 +923,22 @@ function plannerDestinationForAction(type){
  return null;
 }
 function plannerUrl(destination){
- return typeof destination==='string'&&Object.hasOwn(PLANNER_DESTINATIONS,destination)?'./index.html?bc-open='+destination+'&build=5.3.18.20':null;
+ return typeof destination==='string'&&Object.hasOwn(PLANNER_DESTINATIONS,destination)?'./index.html?bc-open='+destination+'&build=5.3.18.21':null;
 }
 function recordReplyDestinations(node,destinations){
  const targets=[...new Set(destinations.filter(d=>plannerUrl(d)!==null))];
  if(targets.length)replyDestinations.set(node,targets);
+}
+function embeddedPlannerDestination(href,base){
+ try{const url=new URL(href,base),expected=new URL('./index.html',base),values=url.searchParams.getAll('bc-open');
+  return url.origin===expected.origin&&url.pathname===expected.pathname&&values.length===1&&Object.hasOwn(PLANNER_DESTINATIONS,values[0])&&url.searchParams.getAll('build').length===1&&[...url.searchParams.keys()].length===2?values[0]:null;
+ }catch{return null;}
+}
+function embeddedPlannerLinkClick(e){
+ if(!inPlannerSheet||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||(typeof e.button==='number'&&e.button!==0))return;
+ const link=e.target?.closest?.('a.planner-link'),destination=link&&embeddedPlannerDestination(link.href,window.location.href);
+ if(!destination)return;
+ e.preventDefault();sheetPost({type:'basecamp:intelligence-navigate',destination});
 }
 function plannerLinkControls(reply,available){
  const node=available&&reply?reply.node:null,targets=node?replyDestinations.get(node)||[]:[];
@@ -908,10 +950,11 @@ function plannerLinkControls(reply,available){
  if(targets.length===1){
   const key=targets[0];$('planner-single').href=plannerUrl(key);$('planner-single').textContent='Open '+PLANNER_DESTINATIONS[key]+' in Basecamp';
  }else if(targets.length>1){
-  for(const key of targets){const link=document.createElement('a');link.href=plannerUrl(key);link.target='_blank';link.rel='noopener noreferrer';link.title='Open your real planner in a new tab';link.className='planner-link';link.textContent=PLANNER_DESTINATIONS[key];$('planner-destinations').append(link);}
+  for(const key of targets){const link=document.createElement('a');link.href=plannerUrl(key);link.target='_blank';link.rel='noopener noreferrer';link.title=typeof inPlannerSheet!=='undefined'&&inPlannerSheet?'Open in Basecamp':'Open your real planner in a new tab';link.className='planner-link';link.textContent=PLANNER_DESTINATIONS[key];$('planner-destinations').append(link);}
  }
 }
 // PLANNER_LINKS_END
+if(inPlannerSheet){$('planner-single').title='Open in Basecamp';$('planner-links').addEventListener('click',embeddedPlannerLinkClick);}
 // REPLY_TOOLS_START
 function addLiveReply(text,lane,destinations=[]){
  const node=add(text,'assistant');liveReply={node,lane};recordReplyDestinations(node,destinations);return node;
@@ -2048,7 +2091,7 @@ $('cancel-review').addEventListener('click',()=>{if(pending||!proposal)return;$(
 $('refresh-review').addEventListener('click',loadReview);
 choices.forEach(c=>c.addEventListener('change',invalidateReview));$('review-date').addEventListener('change',invalidateReview);
 $('view-context').addEventListener('click',()=>{if(!approved||threadsOpen||!canManageThreads())return;const next=$('context-view').hidden;$('context-view').hidden=!next;$('view-context').setAttribute('aria-expanded',String(next));controls();});
-$('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
+$('sign-in').addEventListener('click',async()=>{$('sign-in').disabled=true;status('Opening Google sign-in…');const provider=new GoogleAuthProvider();try{await signInWithPopup(auth,provider);}catch(e){if(e?.code==='auth/popup-blocked'){if(inPlannerSheet){status('Pop-up blocked. Use Full page to sign in there.','error');return;}try{await signInWithRedirect(auth,provider);return;}catch{}}status('Sign-in could not complete. Try again.','error');}finally{controls();}});
 $('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out failed. Try again.','error');}});
 $('clear').addEventListener('click',clearCurrentThread);
 try{await setPersistence(auth,browserSessionPersistence);getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));onAuthStateChanged(auth,current=>{user=current;generation++;pending=false;authReady=true;threadsOpen=false;loadMemory();resetAll();loadThreads();$('intro-copy').textContent=user?'Ask a question, talk through ideas, or review a change to your planner.':'Sign in with your Basecamp Google account.';initialStatus();controls();},()=>{authReady=true;status('Sign-in unavailable. Reload.','error');controls();});}catch{status('Secure sign-in storage is unavailable. Reload to retry.','error');}
