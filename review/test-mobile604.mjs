@@ -39,7 +39,7 @@ try{
  assert.equal(await page.locator('#update-dot').isVisible(),true);
  assert.equal(await page.locator('#sync-details').isVisible(),false);
  assert.equal(await page.locator('#refresh').isVisible(),false);
- const box=await page.locator('#update-dot').boundingBox();assert.ok(box.height>=40&&box.x+box.width<=393);
+ const box=await page.locator('#update-dot').boundingBox();assert.ok(box.height>=44&&box.x+box.width<=394,'Update touch target '+JSON.stringify(box));
  await page.locator('#update-dot').evaluate(x=>x.hidden=true);assert.equal(await page.locator('#toolbar').isVisible(),false);
  console.log('PASS WebKit direct update button');
  // Exercise the actual profile UI with an isolated in-memory account fixture.
