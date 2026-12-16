@@ -47,7 +47,7 @@ test('the production script graph and embedded chat load the tested frozen sourc
 
 test('the two visible build labels match; editor changes are only build text and scroll canvas colors',()=>{
  const previous=JSON.parse(read('planner-6.0.3.json')).editor;
- assert.equal(editor.replace(" /* Keep the iframe's exposed scroll canvas themed as well as the host. */\n html{background-color:var(--hero);background-image:linear-gradient(to bottom,var(--hero) 0 50%,var(--surface) 50% 100%);background-attachment:fixed}\n html body{background:transparent}\n html body main.wrap{background-color:var(--page)}\n",''),previous.replace('App build 6.0.3','App build 6.0.4'));
+ assert.equal(editor.replace(" /* Keep the iframe's exposed scroll canvas themed as well as the host. */\n html:root{background-color:var(--hero);background-image:linear-gradient(to bottom,var(--hero) 0 50%,var(--surface) 50% 100%);background-attachment:fixed}\n html:root body{background:transparent}\n html body main.wrap{background-color:var(--page)}\n",''),previous.replace('App build 6.0.3','App build 6.0.4'));
  const label=s=>[...s.matchAll(/class="app-build">App build ([\d.]+)</g)].map(m=>m[1]);
  assert.deepEqual(label(live),['6.0.4']);assert.deepEqual(label(editor),label(live));
  assert.doesNotMatch(live,/apple-mobile-web-app-status-bar-style/);
