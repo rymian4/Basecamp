@@ -150,7 +150,7 @@ class El{
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
  const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',handoffName='basecampIntelligenceHandoff',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
- const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false;
+ const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false,chatFails=false;
  const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName,continueName,refineName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,[mealPlanName,refineName].includes(n)?125000:n===handoffName?50000:[planName,chatName,modelName,continueName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
   if(payload.preferences){
@@ -175,7 +175,7 @@ class El{
    if(final==='Use that recipe')return {data:{mode:'conversation-handoff',result:{kind:'conversation'}}};
    return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Dumbbell bench press',date:payload.today,today:payload.today}}}};
   }
-  if(n===chatName){assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:'**General advice** <img src=x>\n- A useful comparison'}};}
+  if(n===chatName){if(chatFails){chatFails=false;throw {code:'functions/unavailable'};}assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:'**General advice** <img src=x>\n- A useful comparison'}};}
 
   if(n===mealContextName){
    assert.deepEqual(Object.keys(payload).sort(),['date',...(payload.end?['end']:[]),'mealTypes',...(payload.mode?['mode']:[]),'review','scopes','today']);assert.equal(payload.review,true);
@@ -535,5 +535,52 @@ class El{
  listener(null);await click('sign-in');await ask('Remember that I prefer supersets');await click('memory-save');assert.ok(deviceStorage.has(memoryKey));
  await ask('Forget all preferences');assert.equal(els['memory-fitness'].value,'');await click('memory-save');assert.equal(deviceStorage.has(memoryKey),false);
  await click('sign-out');
- console.log('PASS: action and conversation regressions; separate threads, consent on resume, account isolation, controlled scoped preferences, memory commands, deletion and stale-tab safety.');
+ // Optional suggestions recognize explicit personal preferences only after successful replies.
+ await click('sign-in');await ask('I prefer dumbbell workouts.');await click('chat-enable');assert.equal(els['memory-suggestion'].hidden,true);assert.equal(deviceStorage.has(memoryKey),false);
+ await click('memory-toggle');assert.equal(els['memory-suggestions-enabled'].checked,false);els['memory-suggestions-enabled'].checked=true;els['memory-enabled'].checked=true;await click('memory-save');
+ let suggestedProfile=JSON.parse(deviceStorage.get(memoryKey));assert.equal(suggestedProfile.version,2);assert.equal(suggestedProfile.suggestions,true);assert.equal(suggestedProfile.enabled,true);assert.equal(suggestedProfile.items.length,0);
+ const beforeSuggestionWrites=storageWrites.length;await ask('I generally prefer workouts with supersets.');await click('chat-enable');
+ assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-text'].textContent,'I generally prefer workouts with supersets');assert.ok(els['suggestion-category'].textContent.includes('Fitness'));assert.equal(els.question.disabled,false);assert.equal(storageWrites.length,beforeSuggestionWrites);assert.equal(JSON.parse(deviceStorage.get(memoryKey)).items.length,0);assert.equal(general().at(-1).payload.preferences,undefined);
+ const beforeRememberCalls=requests.length;const previousGeneral=general().length;await click('suggestion-remember');assert.equal(requests.length,beforeRememberCalls);assert.equal(els['memory-suggestion'].hidden,true);assert.ok(els['memory-suggestion-note'].textContent.includes('remembered'));assert.equal(JSON.parse(deviceStorage.get(memoryKey)).items[0].category,'fitness');
+ await ask('Should I use dumbbells?');assert.equal(general().length,previousGeneral+1);assert.equal(els['chat-consent'].hidden,true);assert.ok(general().at(-1).payload.preferences.items[0].text.includes('supersets'));
+ await ask('I really prefer workouts with supersets.');assert.equal(els['memory-suggestion'].hidden,true);
+ // A second suggestion can be edited in the existing preference editor.
+ await ask('I like quick dinners.');assert.equal(els['memory-suggestion'].hidden,false);assert.ok(els['suggestion-category'].textContent.includes('Nutrition'));await click('suggestion-edit');assert.equal(els['memory-panel'].hidden,false);assert.equal(els['memory-nutrition'].value,'I like quick dinners');assert.equal(JSON.parse(deviceStorage.get(memoryKey)).items.length,1);
+ els['memory-nutrition'].value='Prefer simple dinners with leftovers';await click('memory-save');assert.equal(els['memory-panel'].hidden,true);assert.equal(els['memory-suggestion'].hidden,true);assert.ok(JSON.parse(deviceStorage.get(memoryKey)).items.some(m=>m.text==='Prefer simple dinners with leftovers'));
+ // Dismissed or ignored suggestions do not recur in this signed-in session.
+ await ask('I prefer to schedule chores on Saturdays.');await click('chat-enable');assert.equal(els['memory-suggestion'].hidden,false);assert.ok(els['suggestion-category'].textContent.includes('Life'));const beforeDismiss=storageWrites.length;await click('suggestion-dismiss');assert.equal(els['memory-suggestion'].hidden,true);assert.equal(storageWrites.length,beforeDismiss);
+ await ask('I prefer to schedule chores on Saturdays.');assert.equal(els['memory-suggestion'].hidden,true);
+ await ask('I prefer cable rows.');assert.equal(els['memory-suggestion'].hidden,false);await ask('What is the capital of France?');assert.equal(els['memory-suggestion'].hidden,true);await ask('I prefer cable rows.');assert.equal(els['memory-suggestion'].hidden,true);
+ // No one-off, referential, clinical, quotation or ordinary question suggestions.
+ for(const question of ['I prefer an easy workout today.','I prefer that plan.','I prefer to avoid exercise because of hip pain.','I like this recommendation.','I prefer dinner on December 16.','She said "I prefer long workouts. I like morning runs. I prefer cardio."','Do I prefer dumbbells?','I prefer taking my medication at night.']){
+  await ask(question);if(!els['chat-consent'].hidden)await click('chat-enable');if(!els['review-flow'].hidden)await click('approve');assert.equal(els['memory-suggestion'].hidden,true,question);
+ }
+ // No proposal after failed provider reply; retry on the same message is allowed.
+ chatFails=true;await ask('I prefer kettlebell circuits.');assert.equal(els['memory-suggestion'].hidden,true);await ask('I prefer kettlebell circuits.');assert.equal(els['memory-suggestion'].hidden,false);
+ storageFailure=true;await click('suggestion-remember');assert.equal(els['memory-suggestion'].hidden,false);assert.ok(els['memory-suggestion-note'].textContent.includes('Could not save'));storageFailure=false;await click('suggestion-remember');assert.ok(JSON.parse(deviceStorage.get(memoryKey)).items.some(m=>m.text==='I prefer kettlebell circuits'));
+ // Context lane: saving a user-written preference neither repeats the provider nor overrides current record approval.
+ await ask('What is my workout today? I usually prefer short workouts.');await click('approve');assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['approved-bar'].hidden,false);const oldApprovals=reviews().length,oldContextCalls=models().length;await click('suggestion-remember');assert.equal(els['approved-bar'].hidden,false);assert.equal(models().length,oldContextCalls);
+ await ask('What is my workout today?');assert.equal(reviews().length,oldApprovals);assert.equal(models().length,oldContextCalls+1);assert.ok(models().at(-1).payload.preferences.items.some(m=>m.text==='I usually prefer short workouts'));
+ // Confirmed action lane: suggestion uses only the new user's statement, not the confirmed receipt or response.
+ await ask('Generate a dinner for tomorrow');await click('mealplan-go');await click('action-confirm');
+ await ask('Why is that better? I prefer simple lunches.');await click('continue-enable');
+ assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-text'].textContent,'I prefer simple lunches');await click('suggestion-remember');assert.ok(JSON.parse(deviceStorage.get(memoryKey)).items.some(m=>m.text==='I prefer simple lunches'));
+ // Account isolation, stale edits, and cap protection.
+ await click('sign-out');assert.equal(els['suggestion-text'].textContent,'');listener({uid:'another-user'});await click('memory-toggle');assert.equal(els['memory-suggestions-enabled'].checked,false);await click('memory-cancel');listener(null);await click('sign-in');await click('memory-toggle');assert.equal(els['memory-suggestions-enabled'].checked,true);await click('memory-cancel');
+ await ask('I prefer barbell curls.');await click('chat-enable');assert.equal(els['memory-suggestion'].hidden,false);await click('suggestion-remember');
+ // Fitness now has four items. Fifth suggestion cannot overwrite one.
+ await ask('I prefer barbell bench press.');assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-remember'].disabled,true);await click('suggestion-remember');assert.equal(JSON.parse(deviceStorage.get(memoryKey)).items.filter(m=>m.category==='fitness').length,4);await click('suggestion-dismiss');
+ await ask('I like easy lunches.');assert.equal(els['memory-suggestion'].hidden,false);deviceStorage.delete(memoryKey);await click('suggestion-remember');assert.equal(deviceStorage.has(memoryKey),false);assert.equal(els['memory-suggestion'].hidden,true);assert.ok(els['memory-suggestion-note'].textContent.includes('changed elsewhere'));
+ // Legacy profile migration, suggestions can be disabled without deleting memories.
+ listener(null);deviceStorage.set(memoryKey,JSON.stringify({version:1,enabled:true,items:[{category:'fitness',text:'Prefer supersets'}]}));await click('sign-in');await click('memory-toggle');assert.equal(els['memory-suggestions-enabled'].checked,false);assert.equal(els['memory-fitness'].value,'Prefer supersets');els['memory-suggestions-enabled'].checked=true;await click('memory-save');assert.equal(JSON.parse(deviceStorage.get(memoryKey)).version,2);
+ await click('memory-toggle');els['memory-suggestions-enabled'].checked=false;await click('memory-save');assert.equal(JSON.parse(deviceStorage.get(memoryKey)).version,1);assert.equal(JSON.parse(deviceStorage.get(memoryKey)).items.length,1);await ask('I prefer rowing.');await click('chat-enable');assert.equal(els['memory-suggestion'].hidden,true);
+ await click('memory-toggle');await click('memory-clear');await click('memory-save');assert.equal(deviceStorage.has(memoryKey),false);
+ // Preferences expressed while refining a plan are offered only after its review closes.
+ await click('memory-toggle');els['memory-suggestions-enabled'].checked=true;els['memory-enabled'].checked=true;await click('memory-save');
+ await ask('Generate a workout for tomorrow');await click('plan-go');
+ els['refine-message'].value='I prefer jump rope. Include it in the warmup.';els['refine-message'].handlers.input();await click('refine-submit');
+ assert.equal(els['action-panel'].hidden,false);assert.equal(els['memory-suggestion'].hidden,true);await click('action-cancel');
+ assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-text'].textContent,'I prefer jump rope');await click('suggestion-remember');
+ await ask('I prefer jump rope. I like easy bike workouts.');if(!els['chat-consent'].hidden)await click('chat-enable');assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-text'].textContent,'I like easy bike workouts');await click('suggestion-dismiss');await click('sign-out');
+ console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits and stale-tab safety.');
 })().catch(e=>{console.error(e);process.exit(1)});

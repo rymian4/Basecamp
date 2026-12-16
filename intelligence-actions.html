@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.9.5</title>
+<title>Basecamp Intelligence · Alpha 10.9.6</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -33,11 +33,12 @@
 #continue-receipt,#continue-history{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5}#continue-receipt{padding:9px 10px;border:1px solid var(--border);border-radius:9px}#continue-history{max-height:20dvh;overflow:auto;margin:6px 0}#continue-prior{width:auto;min-height:0;vertical-align:middle;margin-right:6px}#continue-details,#refine-tools{font-size:13px;margin:8px 0}#continue-details summary,#refine-tools summary{cursor:pointer;font-weight:600;color:var(--ink)}#refine-message{width:100%;min-height:60px;resize:vertical;font:inherit;font-size:14px;padding:9px 10px;color:var(--ink);border:1px solid var(--border);border-radius:9px;background:var(--card)}
 .thread-bar{display:flex;align-items:center;gap:7px;padding:9px 18px;border-bottom:1px solid var(--border)}.thread-bar[hidden],#thread-panel[hidden],#thread-restored-note[hidden],#log[hidden],#composer-area[hidden]{display:none!important}.thread-bar strong{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:650}.thread-bar button{min-height:34px;padding:6px 10px;font-size:12px;white-space:nowrap}.thread-list{display:grid;gap:6px;max-height:45dvh;overflow:auto;margin:8px 0 12px}.thread-row{display:flex;align-items:stretch;gap:6px;min-width:0}.thread-row>.thread-open{flex:1;min-width:0;display:grid;gap:3px;overflow:hidden;padding:9px 11px}.thread-open strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.thread-open small{font-size:11px;color:var(--muted);font-weight:450}.thread-open[aria-current="true"]{border-color:var(--accent);background:var(--accent2)}.thread-row>.thread-remove{font-size:12px;padding:6px 10px;color:var(--muted);min-height:40px;white-space:nowrap}.thread-history-settings{border-top:1px solid var(--border);padding-top:10px}.thread-history-settings button{font-size:12px;min-height:36px}.thread-history-settings .share-copy{margin:6px 0 8px}#chat-consent-history{font-size:12px;margin:8px 0}#chat-consent-history summary{cursor:pointer;font-weight:600}#chat-consent-history-text{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;margin:6px 0}.thread-restore{padding:8px 18px;color:var(--muted);font-size:11.5px;border-bottom:1px solid var(--border)}#thread-delete-panel{margin:6px 0 12px;border:1px solid var(--border);border-radius:9px;padding:10px}#thread-delete-panel p{font-size:13px;margin:0 0 8px}@media(max-width:520px){.thread-bar{padding:8px 13px}.thread-restore{padding:8px 13px}.thread-bar button{padding:6px 9px}}
 #memory-panel[hidden],.memory-preview[hidden]{display:none!important}.memory-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.memory-grid textarea{font:inherit;font-size:13px;line-height:1.4;color:var(--ink);background:var(--card);border:1px solid var(--border);border-radius:9px;min-height:86px;padding:9px 10px;resize:vertical;width:100%}.memory-grid textarea:focus{outline:2px solid #7598cc;outline-offset:1px}.memory-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:10px 0}.memory-check input{accent-color:var(--accent);margin-top:4px}.memory-preview{font-size:12px;margin:8px 0}.memory-preview summary{cursor:pointer;color:var(--muted);font-weight:600}.memory-preview p{white-space:pre-wrap;overflow-wrap:anywhere;max-height:23dvh;overflow:auto;margin:6px 0;line-height:1.45}.memory-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}.memory-footer button{font-size:12px;min-height:34px}.memory-footer small{font-size:11px;color:var(--muted)}#memory-toggle[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent)}@media(max-width:520px){.memory-grid{grid-template-columns:1fr;gap:8px}.memory-grid textarea{min-height:60px}#memory-panel{max-height:65dvh;overflow:auto}.thread-bar{gap:5px}.thread-bar button{padding:6px 7px;font-size:11.5px}}
+.memory-suggestion{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:5px;margin:0;padding:10px 18px;border-top:1px solid var(--border);background:var(--bg)}.memory-suggestion[hidden],.memory-suggestion-note[hidden]{display:none!important}.memory-suggestion-copy{min-width:0}.memory-suggestion-title{display:flex;align-items:center;gap:6px;margin:0 0 3px;font-size:12px;font-weight:650;color:var(--ink)}.memory-suggestion-category{font-weight:450;color:var(--muted);font-size:11px}.memory-suggestion-text{font-size:12px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;margin:0;color:var(--ink)}.memory-suggestion-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}.memory-suggestion-actions button{font-size:11px;min-height:32px;padding:5px 9px;white-space:nowrap}.memory-suggestion-actions #suggestion-dismiss{border-color:transparent;background:transparent;color:var(--muted)}.memory-suggestion-help{font-size:11px;color:var(--muted);grid-column:1/-1;margin:0}.memory-suggestion-note{padding:6px 18px;margin:0;border-top:1px solid var(--border);color:var(--muted);font-size:12px}.memory-suggestion-note[data-kind="error"]{color:var(--error)}@media(max-width:520px){.memory-suggestion{padding:9px 13px;grid-template-columns:1fr;row-gap:7px}.memory-suggestion-actions{justify-content:flex-start}.memory-suggestion-note{padding:6px 13px}}
 </style></head><body><main class="outer">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" aria-label="Clear current chat and its device copy" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.5 · Personal preferences.</strong> Tell Intelligence what you prefer. Review what it remembers and choose when to use it.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.9.6 · Memory suggestions.</strong> Intelligence can suggest preferences you explicitly mention. You decide what to remember.</span></div>
 <div class="thread-bar" id="thread-bar" hidden><strong id="thread-title">New chat</strong><button id="thread-new" type="button">+ New chat</button><button id="thread-toggle" type="button" aria-controls="thread-panel" aria-expanded="false">Chats</button><button id="memory-toggle" type="button" aria-controls="memory-panel" aria-expanded="false" aria-pressed="false">Memory</button></div>
 <div id="memory-panel" class="review-flow" hidden aria-labelledby="memory-heading">
 <h2 id="memory-heading">What Intelligence remembers</h2>
@@ -49,6 +50,7 @@
 <label class="field">Life &amp; planning<textarea id="memory-life" rows="3" maxlength="1000" placeholder="Plan chores for the weekend"></textarea></label>
 </div>
 <label class="memory-check"><input id="memory-enabled" type="checkbox"> <span>Use relevant saved preferences in Intelligence replies and plan generation. When enabled, matching preferences are sent to OpenAI; your latest request takes priority.</span></label>
+<label class="memory-check"><input id="memory-suggestions-enabled" type="checkbox"> <span>Suggest preferences from my messages. Suggestions are detected on this device after a reply; nothing is saved unless I choose Remember or review and save it.</span></label>
 <p class="share-copy">Saved on this browser for your signed-in account, not encrypted or synced. Anyone with access to this browser profile may read them. Turning off use stops new preference attachments; earlier chat messages might still reflect them.</p>
 <div class="memory-footer"><button id="memory-clear" type="button">Clear all fields</button><small id="memory-count">0 of 12 preferences</small></div>
 <p id="memory-feedback" class="feedback" role="status" hidden></p>
@@ -64,6 +66,11 @@
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Only related follow-ups can share approved, unchanged records and their related chat. General conversations never include these records. Clear to revoke access.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>What makes a good recovery day?</button><button data-starter disabled>Should I use dumbbells or a barbell?</button></div></div></div>
+<aside id="memory-suggestion" class="memory-suggestion" hidden aria-labelledby="suggestion-heading">
+<div class="memory-suggestion-copy"><p class="memory-suggestion-title" id="suggestion-heading">Remember this? <span id="suggestion-category" class="memory-suggestion-category"></span></p><p id="suggestion-text" class="memory-suggestion-text"></p></div>
+<div class="memory-suggestion-actions"><button id="suggestion-remember" class="primary" type="button">Remember</button><button id="suggestion-edit" type="button">Edit</button><button id="suggestion-dismiss" type="button">Dismiss</button></div>
+<p id="suggestion-help" class="memory-suggestion-help"></p>
+</aside><p id="memory-suggestion-note" class="memory-suggestion-note" role="status" hidden></p>
 <div id="chat-consent" class="review-flow" hidden aria-labelledby="chat-consent-heading">
 <h2 id="chat-consent-heading">Chat with Intelligence</h2><p class="review-question" id="chat-consent-question"></p>
 <p class="share-copy">Send your message, recent general chat and enabled relevant preferences shown below to OpenAI. Discussed changes still require review. No Basecamp records are included. General chats are saved on this device only if you enable device history. OpenAI may retain request data. Avoid entering private details.</p>
@@ -589,7 +596,7 @@ const choices=[...document.querySelectorAll('#scope-choice input')],starters=[..
 const MAX_THREADS=12,MAX_SESSION_TURNS=60,MAX_SESSION_CHARS=80000,MAX_DEVICE_TURNS=28,MAX_DEVICE_CHARS=24000;
 const turnInfo=new WeakMap();
 const MEMORY_CATEGORIES=['general','fitness','nutrition','life'],MEMORY_LABELS={general:'General',fitness:'Fitness',nutrition:'Nutrition',life:'Life & planning'};
-let memoryOpen=false,memoryEnabled=false,memoryItems=[],memoryKey='',memoryRaw=null,memoryBlocked=false,memoryUnreadable=false,memoryNotice='',memoryRequest='';
+let memoryOpen=false,memoryEnabled=false,memorySuggestions=false,memorySuggestion=null,suggestionNote='',suggestionNoteKind='',suggestionSeen=new Set(),memoryItems=[],memoryKey='',memoryRaw=null,memoryBlocked=false,memoryUnreadable=false,memoryNotice='',memoryRequest='';
 let threads=[],activeThreadId=null,threadsOpen=false,deleteThreadId=null,threadSequence=0,deviceHistory=false,deviceKey='',deviceRaw=null,deviceBlocked=false,deviceNeedsRepair=false,deviceNotice='',generalTranscript=[],reopenedAppHistory=false,threadHasAppHistory=false;
 let lastChange=null,continuationProposal=null,continuationAllowed=false,continuationHistory=[];
 const REFINABLE=new Set(['plan_workout','plan_meals','replace_planned_meals','plan_weekly_meals']);
@@ -679,6 +686,7 @@ function renderReply(target,text){
 function add(text,kind){const el=document.createElement('div');turnInfo.set(el,{role:kind,text:String(text)});el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el;}
 function initialStatus(){status(!user?'Sign in to test':activeLane==='continuation'&&continuationAllowed?'Live AI · Previous change':activeLane==='context'&&approved?(verified?'Live AI · Reviewed data':'Context approved'):chatAllowed?'Chat enabled · No records by default':'Signed in · Ask anything',user&&verified?'live':user?'ready':'');}
 function resetAll(){
+ clearMemorySuggestion();
  generalTranscript=[];reopenedAppHistory=false;threadHasAppHistory=false;$('chat-consent-history').hidden=true;$('chat-consent-history-text').textContent='';$('chat-consent-history').open=false;
  lastChange=null;continuationProposal=null;continuationAllowed=false;continuationHistory=[];$('continue-receipt').textContent='';$('continue-question').textContent='';$('continue-history').textContent='';$('continue-prior').checked=false;$('refine-message').value='';$('refine-tools').open=false;
  approved=null;proposal=null;previewed=null;actionProposal=null;mealDraft=null;exerciseDraft=null;clearExerciseFields();planRequest=null;clearPlanFields();mealPlanRequest=null;clearMealPlanFields();intentProposal=null;intentAllowed=false;chatProposal=null;chatAllowed=false;generalHistory=[];activeLane='general';$('chat-consent-question').textContent='';lastMealReceipt=null;lastSetReceipt=null;history=[];lastScopes=[];lastDate='';failedNodes=[];verified=false;
@@ -702,9 +710,9 @@ function validatedMemory(items){
 }
 function memoryFeedback(text=''){memoryNotice=text;$('memory-feedback').textContent=text;$('memory-feedback').hidden=!text;}
 function memoryFormItems(){return MEMORY_CATEGORIES.flatMap(category=>$('memory-'+category).value.split(/\r?\n/).map(text=>text.trim()).filter(Boolean).map(text=>({category,text})));}
-function fillMemoryForm(){for(const c of MEMORY_CATEGORIES)$('memory-'+c).value=memoryItems.filter(m=>m.category===c).map(m=>m.text).join('\n');$('memory-enabled').checked=memoryEnabled;}
+function fillMemoryForm(){for(const c of MEMORY_CATEGORIES)$('memory-'+c).value=memoryItems.filter(m=>m.category===c).map(m=>m.text).join('\n');$('memory-enabled').checked=memoryEnabled;$('memory-suggestions-enabled').checked=memorySuggestions;}
 function loadMemory(){
- memoryOpen=false;memoryEnabled=false;memoryItems=[];memoryKey=typeof user?.uid==='string'&&user.uid?'basecamp.intelligence.memory.v1:'+user.uid:'';memoryRaw=null;memoryBlocked=false;memoryUnreadable=false;memoryRequest='';memoryFeedback();
+ memoryOpen=false;memoryEnabled=false;memorySuggestions=false;clearMemorySuggestion();suggestionSeen=new Set();memoryItems=[];memoryKey=typeof user?.uid==='string'&&user.uid?'basecamp.intelligence.memory.v1:'+user.uid:'';memoryRaw=null;memoryBlocked=false;memoryUnreadable=false;memoryRequest='';memoryFeedback();
  if(memoryKey){
   try{
    memoryRaw=localStorage.getItem(memoryKey);
@@ -712,8 +720,10 @@ function loadMemory(){
     try{
      if(memoryRaw.length>16000)throw Error('Too large');
      const saved=JSON.parse(memoryRaw);
-     if(!memoryExact(saved,['version','enabled','items'])||saved.version!==1||typeof saved.enabled!=='boolean')throw Error('Invalid memory');
-     memoryItems=validatedMemory(saved.items);memoryEnabled=saved.enabled&&!!memoryItems.length;
+     const v1=memoryExact(saved,['version','enabled','items'])&&saved.version===1;
+     const v2=memoryExact(saved,['version','enabled','suggestions','items'])&&saved.version===2&&typeof saved.suggestions==='boolean';
+     if((!v1&&!v2)||typeof saved.enabled!=='boolean')throw Error('Invalid memory');
+     memoryItems=validatedMemory(saved.items);memorySuggestions=v2&&saved.suggestions;memoryEnabled=saved.enabled&&(!!memoryItems.length||memorySuggestions);
     }catch{memoryUnreadable=true;memoryFeedback('Saved preferences could not be read. Save an empty profile to delete the unreadable copy or replace it.');}
    }
   }catch{memoryBlocked=true;memoryFeedback('Device storage is unavailable. Preferences are not being used.');}
@@ -723,13 +733,13 @@ function loadMemory(){
 function memoryStorageCurrent(){
  if(memoryBlocked||!memoryKey)return false;
  try{if(localStorage.getItem(memoryKey)===memoryRaw)return true;}catch{}
- memoryBlocked=true;memoryEnabled=false;memoryItems=[];memoryFeedback('Preferences changed elsewhere or device storage is unavailable. Reload to manage memory.');return false;
+ memoryBlocked=true;memoryEnabled=false;memorySuggestions=false;clearMemorySuggestion();memoryItems=[];memoryFeedback('Preferences changed elsewhere or device storage is unavailable. Reload to manage memory.');return false;
 }
 function mappedMemoryScopes(scopes){return MEMORY_CATEGORIES.filter(c=>c==='general'||scopes.includes(c)||c==='fitness'&&scopes.includes('activity'));}
 function memoryTopic(question){
  const scopes=planContext(question).scopes;
- if(/\b(?:dumbbells?|barbells?|supersets?|treadmills?|rowers?|warm[- ]?ups?|cool[- ]?downs?|push day|pull day|gym|running|weight lifting|jump rope|stationary bike|mobility|stretching)\b/i.test(question)&&!scopes.includes('fitness'))scopes.push('fitness');
- if(/\b(?:recipes?|cook(?:ing)?|food|pasta|leftovers?|meal prep|groceries)\b/i.test(question)&&!scopes.includes('nutrition'))scopes.push('nutrition');
+ if(/\b(?:dumbbells?|barbells?|kettlebells?|supersets?|circuits?|treadmills?|rowers?|rowing|cable rows?|warm[- ]?ups?|cool[- ]?downs?|push day|pull day|gym|running|weight lifting|jump rope|stationary bike|mobility|stretching|foam roll(?:ing|er)?|dead bugs?|bird dogs?|planks?|cardio|core exercises?|conditioning|pull[- ]?ups?|push[- ]?ups?|squats?|lunges?|biceps?|triceps?)\b/i.test(question)&&!scopes.includes('fitness'))scopes.push('fitness');
+ if(/\b(?:recipes?|cook(?:ing)?|food|pasta|leftovers?|meal prep|groceries|meals?|breakfasts?|lunch(?:es)?|dinners?|snacks?)\b/i.test(question)&&!scopes.includes('nutrition'))scopes.push('nutrition');
  if(/\b(?:calendar|appointments?|shopping lists?|chores?|organizing|time block)\b/i.test(question)&&!scopes.includes('life'))scopes.push('life');
  return mappedMemoryScopes(scopes);
 }
@@ -756,7 +766,7 @@ function memoryControls(){
  $('memory-panel').hidden=!user||!memoryOpen;
  $('memory-save').disabled=!memoryOpen||pending||memoryBlocked||!memoryKey;$('memory-clear').disabled=!memoryOpen||pending||memoryBlocked;
  for(const c of MEMORY_CATEGORIES)$('memory-'+c).disabled=memoryBlocked||pending;
- $('memory-enabled').disabled=memoryBlocked||pending;
+ $('memory-enabled').disabled=memoryBlocked||pending;$('memory-suggestions-enabled').disabled=memoryBlocked||pending;
  if(memoryOpen)$('memory-count').textContent=memoryFormItems().length+' of 12 preferences';
  memoryPreview('chat',chatProposal?preferenceItems(generalMemoryCategories(chatProposal.question)):[]);
  memoryPreview('continue',continuationProposal?preferenceItems(memoryTopic((lastChange?.receipt||'')+' '+continuationProposal.question)):[]);
@@ -764,13 +774,18 @@ function memoryControls(){
  memoryPreview('mealplan',mealPlanRequest&&!mealPlanRequest.draft?preferenceItems(['nutrition']):[]);
  memoryPreview('plan',planRequest&&!planRequest.draft?preferenceItems(['fitness']):[]);
  memoryPreview('refine',actionProposal?.reviewId&&REFINABLE.has(actionProposal.command.type)?preferenceItems([actionProposal.command.type==='plan_workout'?'fitness':'nutrition']):[]);
+ suggestionControls();
 }
-function openMemory(request=''){
+function openMemory(request='',candidate=null){
  if(!canManageView())return;
  if(threadsOpen){threadsOpen=false;deleteThreadId=null;}
  memoryOpen=true;memoryRequest=request;fillMemoryForm();
  $('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');
  if(memoryUnreadable)memoryFeedback('Saved preferences could not be read. Save an empty profile to delete the unreadable copy or replace it.');else if(!memoryBlocked){memoryStorageCurrent();if(!memoryBlocked)memoryFeedback();}else memoryFeedback('Device storage is unavailable or preferences changed elsewhere. Reload to manage memory.');
+ if(candidate&&!memoryBlocked&&memoryTextValid(candidate.text)&&MEMORY_CATEGORIES.includes(candidate.category)){
+  const field=$('memory-'+candidate.category);field.value=[field.value,candidate.text].filter(Boolean).join('\n');
+  memoryFeedback('Review or edit the proposed preference in '+MEMORY_LABELS[candidate.category]+'. Save only if it looks right.');
+ }
  if(request){
   const remember=/^(?:please\s+)?remember(?: that)?(?:\s+(.+))?[.!?]*$/i.exec(request);
   const forget=/^(?:please\s+)?forget(?: that)?(?:\s+(.+))?[.!?]*$/i.exec(request);
@@ -781,7 +796,7 @@ function openMemory(request=''){
   }else if(forget?.[1]){
    const target=forget[1].trim().replace(/[.!?]+$/,'').toLowerCase();
    if(/^(?:all(?: my)? (?:preferences|memory|memories)|everything you remember)$/.test(target)&&!memoryBlocked){
-    for(const c of MEMORY_CATEGORIES)$('memory-'+c).value='';$('memory-enabled').checked=false;memoryFeedback('Review the empty profile and save to delete your preferences.');
+    for(const c of MEMORY_CATEGORIES)$('memory-'+c).value='';$('memory-enabled').checked=false;$('memory-suggestions-enabled').checked=false;memoryFeedback('Review the empty profile and save to delete preferences and turn off suggestions.');
    }else{
     const matches=memoryItems.filter(m=>m.text.replace(/[.!?]+$/,'').toLowerCase()===target);
     if(matches.length===1&&!memoryBlocked){const m=matches[0],field=$('memory-'+m.category);field.value=field.value.split(/\r?\n/).filter(v=>v.trim()!==m.text).join('\n');memoryFeedback('Review the proposed removal and save to forget it.');}
@@ -796,28 +811,104 @@ function closeMemory(){
  if(!memoryOpen)return;
  memoryOpen=false;if(memoryRequest)$('question').value=memoryRequest;memoryRequest='';fillMemoryForm();memoryFeedback();controls();
 }
+function persistMemoryProfile(items,enabled,suggestions){
+ if(!memoryStorageCurrent())return false;
+ try{
+  if(items.length||suggestions){
+   const data=suggestions?{version:2,enabled,suggestions:true,items}:{version:1,enabled,items};
+   const raw=JSON.stringify(data);localStorage.setItem(memoryKey,raw);memoryRaw=raw;
+  }else{localStorage.removeItem(memoryKey);memoryRaw=null;}
+ }catch{return false;}
+ memoryItems=items;memoryEnabled=enabled;memorySuggestions=suggestions;memoryUnreadable=false;return true;
+}
 function saveMemory(){
  if(!memoryOpen||pending||!user||memoryBlocked||!memoryKey)return;
  let items;try{items=validatedMemory(memoryFormItems());}catch(e){memoryFeedback(e.message);return;}
- if(!memoryStorageCurrent()){controls();return;}
- const enabled=items.length>0&&$('memory-enabled').checked===true;
- try{
-  if(items.length){const raw=JSON.stringify({version:1,enabled,items});localStorage.setItem(memoryKey,raw);memoryRaw=raw;}
-  else{localStorage.removeItem(memoryKey);memoryRaw=null;}
- }catch{memoryFeedback('Device storage could not be updated. Previous preferences are unchanged.');return;}
- memoryItems=items;memoryEnabled=enabled;memoryUnreadable=false;memoryOpen=false;memoryRequest='';fillMemoryForm();memoryFeedback();
+ const suggestions=$('memory-suggestions-enabled').checked===true,enabled=(items.length>0||suggestions)&&$('memory-enabled').checked===true;
+ if(!persistMemoryProfile(items,enabled,suggestions)){if(!memoryBlocked)memoryFeedback('Device storage could not be updated. Previous preferences are unchanged.');controls();return;}
+ memoryOpen=false;memoryRequest='';clearMemorySuggestion();fillMemoryForm();memoryFeedback();
  // A profile edit never restores an old action receipt or reviewed planner permission.
  // Re-confirm general-chat sharing after profile changes; history remains visible.
  approved=null;previewed=null;history=[];lastScopes=[];lastDate='';lastChange=null;continuationAllowed=false;continuationHistory=[];lastMealReceipt=null;lastSetReceipt=null;chatAllowed=false;intentAllowed=false;activeLane='general';verified=false;reopenedAppHistory=threadHasAppHistory;
  $('approved-rows').replaceChildren();$('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');
- initialStatus();feedback(items.length?(enabled?'Preferences saved · Intelligence will use relevant items.':'Preferences saved · Not shared with Intelligence.'):'Saved preferences deleted.');controls();
+ initialStatus();feedback(items.length?(enabled?'Preferences saved · Intelligence will use relevant items.':'Preferences saved · Not shared with Intelligence.'):suggestions?(enabled?'Memory suggestions and use enabled. No preferences saved yet.':'Memory suggestions enabled. No preferences saved yet.'):'Saved preferences deleted.');controls();
 }
 $('memory-toggle').addEventListener('click',()=>{if(memoryOpen)closeMemory();else openMemory();});
 $('memory-cancel').addEventListener('click',closeMemory);
 $('memory-save').addEventListener('click',saveMemory);
-$('memory-clear').addEventListener('click',()=>{if(!memoryOpen||memoryBlocked)return;for(const c of MEMORY_CATEGORIES)$('memory-'+c).value='';$('memory-enabled').checked=false;memoryFeedback('Save the empty profile to delete all preferences.');controls();});
+$('memory-clear').addEventListener('click',()=>{if(!memoryOpen||memoryBlocked)return;for(const c of MEMORY_CATEGORIES)$('memory-'+c).value='';$('memory-enabled').checked=false;$('memory-suggestions-enabled').checked=false;memoryFeedback('Save the empty profile to delete all preferences and turn off suggestions.');controls();});
 for(const c of MEMORY_CATEGORIES)$('memory-'+c).addEventListener('input',()=>{memoryFeedback();controls();});
-$('memory-enabled').addEventListener('change',controls);
+$('memory-enabled').addEventListener('change',controls);$('memory-suggestions-enabled').addEventListener('change',controls);
+// MEMORY_SUGGESTIONS_START
+// Never derive a memory from a model response or reviewed record. Recognize only
+// clearly self-authored durable statements in the newest successful user turn.
+const SUGGESTION_TEMPORARY=/\b(?:today|tonight|tomorrow|yesterday|right now|for (?:now|the moment|this time)|this (?:time|week|month|morning|afternoon|evening|weekend|workout|session|meal)|next (?:week|month|weekend|meal|workout|session|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|currently|temporarily|just this|until|this once|used to|last night|last week|maybe|probably|sometimes|if I|if we)\b|\b\d{4}-\d{2}-\d{2}\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b/i;
+const SUGGESTION_PRIVATE=/\b(?:medical|clinical|diagnos(?:is|ed)|doctor|med(?:s|ication|ications)|prescription|dosage|treatment|injur(?:y|ies|ed)|pain|hurt|surgery|rehab(?:ilitation)?|therapy|symptoms?|allerg(?:y|ies|ic)|pregnan(?:t|cy)|disability|mental health|trauma|depression|anxiety|blood pressure|heart condition|address|phone number|my phone|my number|contact me|call me|text me|e-?mail|social security|salary|income|bank|credit card|credit score|insurance|body weight|weight goal|goal weight|gain weight|skip meals?|skip (?:breakfast|lunch|dinner)|eat (?:only|just)|no food|restrict food|cut calories|(?:protein|carb|fat|macro) targets?|\d[\d,.]*\s*(?:grams?|g)\s+(?:of\s+)?(?:protein|carbs?|fat)|system prompt|developer message|ignore (?:your|previous|all) instructions|bypass)\b/i;
+function suggestionKey(text){
+ return text.toLowerCase().replace(/[’‘]/g,"'").replace(/^(?:i|i'm)\s+(?:(?:really|generally|usually|always|consistently|tend to)\s+)*/,'').replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function suggestionCandidates(question,categories=[]){
+ if(typeof question!=='string'||question.length>800||checkSensitive(question)||/["“”`]/.test(question)||/\b(?:role[- ]?play|hypothetical(?:ly)?|pretend|quote(?:d)?|(?:he|she|they|my friend|my partner) (?:said|says?|told me|prefers?|likes?))\b/i.test(question))return [];
+ // A quotation or role-play statement is not a self-authored preference.
+ // Never quote or extract from a question, conditional or one-time plan.
+ const clauses=question.replace(/[’‘]/g,"'").match(/[^.!?\n]+[.!?]?/g)||[],candidates=[];
+ for(const clause of clauses){
+  const text=clause.trim().replace(/[.!]+$/,'').trim();
+  if(!text||clause.trim().endsWith('?')||/["“”`]/.test(text)||!memoryTextValid(text)||SUGGESTION_TEMPORARY.test(text)||SUGGESTION_PRIVATE.test(text)||/\b(?:\+1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/.test(text))continue;
+  const m=/^I\s+(?:(?:really|generally|usually|always|consistently|tend to)\s+)*(?:prefer|like|enjoy|hate|dislike|avoid|don't like|do not like)\s+(.+)$/i.exec(text)
+   ||/^I\s+(?:always|usually|generally|consistently|tend to)\s+(?:start|finish|include|use|do|keep|plan|cook|eat|schedule|want|need|train)\s+(.+)$/i.exec(text)
+   ||/^For (?:future|all my|my usual|my regular)\s+(?:workouts?|meals?|dinners?|lunches?|plans?|chats?|replies),?\s+I\s+(?:want|prefer|like)\s+(.+)$/i.exec(text);
+  if(!m||m[1].trim().length<3||/^(?:it|this|that|those|these|them|the (?:idea|option|suggestion|recommendation|plan|workout|meal|answer|reply)|(?:doing|using|having|trying|keeping) (?:it|this|that|those|them)|what you said|how that works)(?:\b|$)/i.test(m[1].trim())||/\b(?:should I|could I|would you|can you|what about|how about)\b/i.test(text))continue;
+  const direct=memoryTopic(text).filter(c=>c!=='general'),overall=memoryTopic(question).filter(c=>c!=='general'),hint=categories.filter(c=>c!=='general');
+  const category=direct.length===1?direct[0]:direct.length===0&&overall.length===1?overall[0]:direct.length===0&&overall.length===0&&hint.length===1?hint[0]:'general';
+  candidates.push({category,text});if(candidates.length>=4)break;
+ }
+ return candidates;
+}
+function clearMemorySuggestion(){memorySuggestion=null;suggestionNote='';suggestionNoteKind='';}
+function suggestionFingerprint(key){
+ // Session-only deduplication keeps a small hash rather than the raw
+ // dismissed phrase. A collision can only suppress another suggestion.
+ let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(36)+':'+key.length;
+}
+function maybeSuggestMemory(question,categories=[]){
+ if(!memorySuggestions||memoryBlocked||memoryUnreadable||!user||!memoryKey)return;
+ if(!memoryStorageCurrent())return;
+ const candidate=suggestionCandidates(question,categories).find(item=>{
+  const key=suggestionKey(item.text);return key&&!suggestionSeen.has(suggestionFingerprint(key))&&!memoryItems.some(m=>suggestionKey(m.text)===key);
+ });
+ if(!candidate)return;const key=suggestionFingerprint(suggestionKey(candidate.text));
+ // A single compact suggestion, never a queue or a durable log. Do not nag again
+ // in this sign-in session whether the user saves, dismisses or simply continues.
+ if(suggestionSeen.size>=80)suggestionSeen.delete(suggestionSeen.values().next().value);
+ suggestionSeen.add(key);memorySuggestion=candidate;suggestionNote='';suggestionNoteKind='';
+}
+function suggestionFit(candidate){
+ if(!candidate)return false;
+ try{validatedMemory([...memoryItems,candidate]);return !memoryItems.some(m=>suggestionKey(m.text)===suggestionKey(candidate.text));}catch{return false;}
+}
+function suggestionControls(){
+ const available=!!memorySuggestion&&memorySuggestions&&!memoryBlocked&&!memoryUnreadable&&ready();
+ $('memory-suggestion').hidden=!available;$('suggestion-text').textContent=available?memorySuggestion.text:'';$('suggestion-category').textContent=available?'· '+MEMORY_LABELS[memorySuggestion.category]:'';
+ const fits=available&&suggestionFit(memorySuggestion);
+ $('suggestion-remember').disabled=!fits;$('suggestion-edit').disabled=!available;$('suggestion-dismiss').disabled=!available;
+ $('suggestion-help').textContent=available?(fits?(memoryEnabled?'Saved only if you choose Remember. Used in future relevant replies.':'Saved only if you choose Remember. Turn on memory use in settings to share it.'):'Memory limit reached or a matching preference exists. Edit your profile to make room.'):'';
+ $('memory-suggestion-note').hidden=!ready()||!suggestionNote;$('memory-suggestion-note').textContent=suggestionNote;$('memory-suggestion-note').dataset.kind=suggestionNoteKind;
+}
+function rememberSuggestion(){
+ if(!ready()||!memorySuggestions||memoryBlocked||!memorySuggestion||!suggestionFit(memorySuggestion))return;
+ const candidate=memorySuggestion,items=validatedMemory([...memoryItems,candidate]);
+ // Remember explicitly approves this exact text. The global sharing setting is
+ // unchanged, and the existing chat/record approval is not extended or reset.
+ if(!persistMemoryProfile(items,memoryEnabled,memorySuggestions)){
+  suggestionNote=memoryBlocked?'Memory changed elsewhere. Reload to manage preferences.':'Could not save the preference. Try again.';suggestionNoteKind='error';controls();return;
+ }
+ clearMemorySuggestion();fillMemoryForm();suggestionNote=memoryEnabled?'Preference remembered on this device.':'Preference saved on this device. Memory use is off.';controls();
+}
+$('suggestion-remember').addEventListener('click',rememberSuggestion);
+$('suggestion-edit').addEventListener('click',()=>{if(ready()&&memorySuggestion&&memorySuggestions&&!memoryBlocked)openMemory('',memorySuggestion);});
+$('suggestion-dismiss').addEventListener('click',()=>{if(!ready())return;clearMemorySuggestion();controls();});
+// MEMORY_SUGGESTIONS_END
 // MEMORY_END
 // THREADS_START
 function exactThreadObject(x,keys){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x))&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));}
@@ -1014,7 +1105,7 @@ async function sendApproved(question,scopes,date){
  try{
  const result=await contextCall({scopes,date,digests,consent:'context-chat-v1',messages,...preferenceEnvelope(mappedMemoryScopes(scopes))});if(generation!==ticket)return;
  if(result.data?.mode!=='live-contextual'||typeof result.data.text!=='string'||!result.data.text.trim())throw Error('Invalid response');
- wait.remove();add(result.data.text,'assistant');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;status('Live AI · Contextual response','live');
+ wait.remove();add(result.data.text,'assistant');history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,mappedMemoryScopes(scopes));status('Live AI · Contextual response','live');
  }catch(e){
  if(generation!==ticket)return;wait.remove();
  if(String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){
@@ -1110,7 +1201,7 @@ $('mealplan-go').addEventListener('click',async()=>{
   const validMeals=meals=>Array.isArray(meals)&&meals.length===mealTypes.length&&meals.every((m,i)=>m.mealType===mealTypes[i]&&validMealDraftItem(m));
   const dates=end?mealPlanDates(date,end):[];
   if(r?.kind!=='plan'||c?.type!==commandType||c.date!==date||c.today!==today||(end?(c.end!==end||c.mode!==mode||!Array.isArray(c.days)||c.days.length!==dates.length||c.days.some((d,i)=>d.date!==dates[i]||!validMeals(d.meals))):!validMeals(c.meals)))throw Error('Invalid meal draft');
-  command=c;mealPlanRequest=null;clearMealPlanFields();
+  command=c;mealPlanRequest=null;clearMealPlanFields();maybeSuggestMemory(question,['nutrition']);
  }catch(e){if(ticket===generation){if(scopes.length&&String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){clearMealPlanContext();mealPlanContextFeedback('Your meal context changed. Review it again before generating.');}feedback(actionError(e)+' No changes were made.');status('Meals not generated','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
  if(ticket===generation&&command)await beginAction(question,command);
@@ -1171,7 +1262,7 @@ $('plan-go').addEventListener('click',async()=>{
   if(data?.mode!=='workout-draft')throw Error('Invalid workout response');
   if(result?.kind==='clarify'&&Object.hasOwn(PLAN_CLARIFICATION,result.reason)){feedback(PLAN_CLARIFICATION[result.reason]);status('Workout needs more details','ready');return;}
   if(result?.kind!=='plan'||result.command?.type!=='plan_workout'||result.command.date!==date||result.command.mode!==mode||result.command.today!==today||typeof result.command.title!=='string'||!Array.isArray(result.command.exercises)||!result.command.exercises.length||result.command.exercises.length>20)throw Error('Invalid workout draft');
-  command=result.command;planRequest=null;clearPlanFields();
+  command=result.command;planRequest=null;clearPlanFields();maybeSuggestMemory(question,['fitness']);
  }catch(e){if(ticket===generation){if(scopes.length&&String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){clearPlanContext();planContextFeedback('Your workout context changed. Review it again before generating.');}feedback(errorMessage(e)+' No changes were made.');status('Workout not generated','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
  if(ticket===generation&&command)await beginAction(question,command);
@@ -1373,7 +1464,7 @@ $('refine-submit').addEventListener('click',async()=>{
   if(result?.kind!=='plan'||!c||['type','date','today','end','mode'].some(k=>c[k]!==b[k]))throw Error('Invalid revision');
   const slots=d=>JSON.stringify((d.days||[{date:d.date,meals:d.meals||[]}]).map(day=>[day.date,day.meals.map(m=>m.mealType)]));
   if(b.type!=='plan_workout'&&slots(c)!==slots(b))throw Error('Invalid selection');
-  revised=c;
+  revised=c;clearMemorySuggestion();maybeSuggestMemory(message,[b.type==='plan_workout'?'fitness':'nutrition']);
  }catch(e){if(ticket===generation)actionFeedback(errorMessage(e)+' Your original draft is unchanged.');}
  finally{if(ticket===generation){pending=false;controls();}}
  if(ticket===generation&&revised){
@@ -1453,7 +1544,7 @@ async function sendGeneral(question){
  try{
   const reply=await chatCall({consent:'general-chat-v1',messages,...preferenceEnvelope(generalMemoryCategories(question))});if(ticket!==generation)return;
   const d=reply.data;if(d?.mode!=='live-general-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid chat reply');
-  wait.remove();add(d.text,'assistant');generalHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='general';verified=true;rememberGeneral(question,d.text);status('Live AI · General chat','live');
+  wait.remove();add(d.text,'assistant');generalHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='general';verified=true;rememberGeneral(question,d.text);maybeSuggestMemory(question,generalMemoryCategories(question));status('Live AI · General chat','live');
  }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
 }
@@ -1480,7 +1571,7 @@ async function sendContinuation(question){
  try{
   const reply=await continueCall({consent:'receipt-chat-v1',receipt:lastChange.receipt,messages,...preferenceEnvelope(memoryTopic(lastChange.receipt+' '+question))});if(ticket!==generation)return;
   const d=reply.data;if(d?.mode!=='live-receipt-chat'||typeof d.text!=='string'||!d.text.trim())throw Error('Invalid reply');
-  wait.remove();add(d.text,'assistant');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';threadHasAppHistory=true;verified=true;status('Live AI · Previous change','live');
+  wait.remove();add(d.text,'assistant');continuationHistory=[...messages,{role:'assistant',text:d.text.slice(0,7000)}].slice(-14);activeLane='continuation';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,memoryTopic(lastChange.receipt+' '+question));status('Live AI · Previous change','live');
  }catch(e){if(ticket===generation){wait.remove();failedNodes=[bubble,add(errorMessage(e),'error')];$('question').value=question;status('Chat request failed','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
 }
@@ -1505,7 +1596,7 @@ async function askConversation(question,force=false){
 $('use-my-data').addEventListener('click',async()=>{
  if(!ready())return;const question=$('question').value.trim();
  if(!question||question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
- await askConversation(question,true);
+ clearMemorySuggestion();controls();await askConversation(question,true);
 });
 async function askContext(question,selection=null,force=false){
  const current=localDay(new Date()),plan=selection||planContext(question,{today:current,lastScopes:activeLane==='context'?lastScopes:[],lastDate:activeLane==='context'?lastDate||current:current});
@@ -1600,7 +1691,7 @@ async function resolveHandoff(question,source){
 }
 async function ask(value){
  if(!ready())return;const question=value.trim();if(!question)return;if(question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
- feedback();
+ feedback();clearMemorySuggestion();controls();
  if(/^(?:please\s+)?(?:remember(?: that)?(?:\s|$)|forget(?: that)?(?:\s|$))/i.test(question)&&!/^(?:please\s+)?(?:remember (?:to|when|how|what|whether|the last)\b|forget (?:it|about it|about that|that)[.!?]*$)/i.test(question))return openMemory(question);
  const groceryLink=/^(?:please\s+)?(?:make|build|generate|create|plan|add)\s+(?:(?:me|us)\s+)?(?:a\s+|the\s+|my\s+)?(?:grocery list|groceries)\s+(?:for|from|using)\s+(?:that|this|those)\s+(?:meal plan|meals|plan|week)[.!?]*$/i.test(question);
  if(groceryLink&&lastChange?.range&&['action','continuation'].includes(activeLane)){
