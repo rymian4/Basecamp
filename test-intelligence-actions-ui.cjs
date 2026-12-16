@@ -696,6 +696,20 @@ class El{
  await click('clear');await ask('Log my lunch');actionFailure='functions/unavailable';await click('action-confirm');assert.equal(els['planner-links'].hidden,true);await click('action-cancel');
  await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=6.0.0');assert.ok(!els['planner-single'].href.includes('Lunch'));
  await click('thread-new');assert.equal(els['planner-links'].hidden,true);await click('thread-toggle');await selectThread('Log my lunch');assert.equal(els['planner-links'].hidden,true); // restored receipts are historical
+ // Quick save is opt-in, account-scoped, and still sends the validated preview and confirm pair.
+ await click('clear');assert.equal(els['quick-save'].textContent,'Quick save: Off');await click('quick-save');
+ assert.equal(els['quick-save'].textContent,'Quick save: On');
+ const quickBefore=ac().length;await ask('Add apples to my grocery list');
+ assert.equal(ac().length,quickBefore+1);assert.deepEqual(ac().at(-1).payload.command,ap().at(-1).payload.command);assert.match(ac().at(-1).payload.reviewId,/^[0-9a-f-]{36}$/);
+ assert.equal(ac().at(-1).payload.confirm,true);assert.equal(els['action-panel'].hidden,true);assert.ok(els.log.textContent.includes('Added to Groceries'));
+ await ask('Swap exercise Bench press with Incline dumbbell press');
+ assert.equal(ac().length,quickBefore+1);assert.equal(els['action-card'].hidden,false);assert.ok(els['action-card'].scrolls.length>0);
+ await click('action-cancel');
+ actionFailure='functions/unavailable';await ask('Add oranges to my grocery list');assert.equal(els['action-panel'].hidden,false);assert.ok(els['action-feedback'].textContent.includes('Retry'));
+ const quickRetry=ac().at(-1).payload;await click('action-confirm');assert.deepEqual(ac().at(-1).payload,quickRetry);
+ await click('quick-save');assert.equal(els['quick-save'].textContent,'Quick save: Off');
+ const beforeManual=ac().length;await ask('Add bananas to my grocery list');assert.equal(ac().length,beforeManual);await click('action-cancel');
+ await click('quick-save');listener({uid:'other-account'});assert.equal(els['quick-save'].textContent,'Quick save: Off');listener({uid:'test'});assert.equal(els['quick-save'].textContent,'Quick save: On');
  await click('sign-out');assert.equal(els['planner-links'].hidden,true);assert.equal(els['planner-single'].href,undefined);
  console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables, scroll anchoring, section-aware entry, and scoped planner links.');
 })().catch(e=>{console.error(e);process.exit(1)});

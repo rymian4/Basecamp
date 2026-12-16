@@ -39,8 +39,18 @@ export function normalizeProfile(raw){
  for(const k of TEXT_FIELDS)p[k]=safeNote(raw[k]??'');
  return p;
 }
+const MODULE_FIELDS={fitness:['location','style','equipment','duration','sessions','fitnessNote'],nutrition:['meals','approach','planning','nutritionNote'],life:['life','starters','routineNote'],health:['wellness']};
+export function setupStepIds(raw){
+ const focus=normalizeProfile({...emptyProfile(),focus:raw.focus??[]}).focus;
+ return ['basics',...(focus.length?focus:OPTIONS.focus.map(x=>x[0])),'review'];
+}
+export function scopedProfile(raw){
+ const p=normalizeProfile(raw),active=setupStepIds(p),blank=emptyProfile();
+ for(const [module,fields] of Object.entries(MODULE_FIELDS))if(!active.includes(module))for(const key of fields)p[key]=blank[key];
+ return p;
+}
 export function preferenceItems(raw){
- const p=normalizeProfile(raw),out=[];
+ const p=scopedProfile(raw),out=[];
  const add=(category,parts)=>{const text=parts.filter(Boolean).join('; ');if(text){if(text.length>240)throw Error('Shorten the preference.');out.push({category,text});}};
  add('general',[p.focus.length?'My focus areas: '+labels('focus',p.focus).join(', '):'',p.units?'Preferred measurement system: '+labels('units',[p.units])[0]:'']);
  add('fitness',[p.location?'Training location: '+labels('location',[p.location])[0]:'',p.equipment.length?'Equipment: '+labels('equipment',p.equipment).join(', '):'']);
@@ -56,7 +66,7 @@ export function preferenceItems(raw){
 function optionalMap(value,name){if(value===undefined)return {};if(!plain(value))throw Error('The existing '+name+' is not compatible. No changes made.');return value;}
 export function planSetupChanges(data,raw,today){
  if(!plain(data)||typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today))throw Error('Invalid planner or date.');
- const p=normalizeProfile(raw),previous=optionalMap(data.preferences,'preferences'),profile={version:1,choices:p};
+ const p=scopedProfile(raw),previous=optionalMap(data.preferences,'preferences'),profile={version:1,choices:p};
  const preferences={...previous,basecampSetup:profile};
  if(p.units){const prior=optionalMap(previous.measurements,'measurement preferences');preferences.measurements={...prior,systems:{mass:p.units,length:p.units,volume:p.units,temperature:p.units}};}
  const updates={preferences};

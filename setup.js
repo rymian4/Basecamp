@@ -1,16 +1,18 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,FieldPath,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {OPTIONS,emptyProfile,normalizeProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from './setup-schema.mjs';
+import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from './setup-schema.mjs?build=6.0.1p2';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
-const steps=[
- {name:'Make it yours',description:'Choose the areas you care about. You can skip questions and change these choices later.',fields:[['focus','What do you want to focus on?','multi','Selected areas move toward the front of your navigation; nothing is hidden.'],['units','Measurement system','single','Your choice sets weight, distance, volume and temperature units.']]},
- {name:'Fitness',description:'Tell Basecamp what your training looks like, or leave this blank if you don’t train.',fields:[['location','Where do you train?','single'],['style','Training styles you enjoy','multi'],['equipment','Equipment you use','multi'],['duration','Typical workout length','single'],['sessions','Weekly workout goal','single','If selected, updates the weekly workouts goal.'],['fitnessNote','Training preferences','note','For example: start with mobility, prefer circuit training, or swap certain exercises. No injuries or medical details.']]},
- {name:'Nutrition',description:'Configure a meal routine that fits your life. No calorie targets or restrictive plans are required.',fields:[['approach','Eating preference','single'],['meals','Typical meal routine','single'],['planning','What would help?','multi'],['nutritionNote','Food and cooking preferences','note','For example: simple dinners, leftovers for lunch, dislike mushrooms. Do not enter medical or allergy details here.']]},
- {name:'Life & Wellness',description:'Choose how you want to organize your days and what you would like to track.',fields:[['life','Organization priorities','multi'],['wellness','Wellness tracking interests','multi'],['starters','Add any starter habits','multi','Each selected habit repeats daily starting today. Existing habits are not replaced.'],['routineNote','Routine preferences','note','For example: plan my day in the morning; prefer short, simple checklists.']]},
- {name:'Review & finish',description:'Confirm your setup changes and decide whether to use these preferences with Intelligence on this device.',fields:[]}
+const definitions=[
+ {id:'basics',name:'Make it yours',description:'Choose the areas you care about. You can skip questions and change these choices later.',fields:[['focus','What do you want to focus on?','multi','We’ll ask only about the areas you choose. The other tabs stay available. Leave all unchecked to explore every area.'],['units','Measurement system','single','Your choice sets weight, distance, volume and temperature units.']]},
+ {id:'fitness',name:'Fitness',description:'Tell Basecamp what your training looks like, or leave this blank if you don’t train.',fields:[['location','Where do you train?','single'],['style','Training styles you enjoy','multi'],['equipment','Equipment you use','multi'],['duration','Typical workout length','single'],['sessions','Weekly workout goal','single','If selected, updates the weekly workouts goal.'],['fitnessNote','Training preferences','note','For example: start with mobility, prefer circuit training, or swap certain exercises. No injuries or medical details.']]},
+ {id:'nutrition',name:'Nutrition',description:'Configure a meal routine that fits your life. No calorie targets or restrictive plans are required.',fields:[['approach','Eating preference','single'],['meals','Typical meal routine','single'],['planning','What would help?','multi'],['nutritionNote','Food and cooking preferences','note','For example: simple dinners, leftovers for lunch, dislike mushrooms. Do not enter medical or allergy details here.']]},
+ {id:'life',name:'Life & routines',description:'Choose how you want to organize your days.',fields:[['life','Organization priorities','multi'],['starters','Add any starter habits','multi','Each selected habit repeats daily starting today. Existing habits are not replaced.'],['routineNote','Routine preferences','note','For example: plan my day in the morning; prefer short, simple checklists.']]},
+ {id:'health',name:'Health & Wellness',description:'Choose what you would like to track. You can change this later.',fields:[['wellness','Wellness tracking interests','multi']]},
+ {id:'review',name:'Review & finish',description:'Confirm your setup changes and decide whether to use these preferences with Intelligence on this device.',fields:[]}
 ];
+const steps=()=>setupStepIds(profile).map(id=>definitions.find(step=>step.id===id));
 let user=null,uid='',epoch=0,baseline=null,profile=emptyProfile(),step=0,busy=false,memoryBefore=null,memoryAvailable=false,replaceMemory=false;
 function show(which){for(const id of ['loading','wizard','saved'])$(id).hidden=id!==which;}
 function status(t='',error=false){$('status').textContent=t;$('status').classList.toggle('error',error);}
@@ -37,7 +39,7 @@ function list(root,items){const n=el('ul','','reviewlist');for(const t of items)
 function readDevice(){try{memoryBefore=localStorage.getItem(memoryKey(uid));memoryAvailable=true;}catch{memoryAvailable=false;memoryBefore=null;}}
 function check(root,id,label){const l=el('label','','consent'),i=el('input');i.type='checkbox';i.id=id;l.append(i,el('span',label));root.append(l);return i;}
 function summary(root){
- const p=normalizeProfile(profile),plan=planSetupChanges(baseline,p,localDay());root.append(el('h2','Your app setup'));
+ const p=scopedProfile(profile),plan=planSetupChanges(baseline,p,localDay());root.append(el('h2','Your app setup'));
  const changes=['Save your selected preferences to your private planner.'];
  if(p.focus.length)changes.push('Prioritize selected navigation tabs.');
  if(p.units)changes.push('Set measurement units to '+(p.units==='us'?'US Customary':'Metric')+'.');
@@ -54,10 +56,10 @@ function summary(root){
  root.append(el('p','You can revisit this page on another device to apply your saved setup preferences to that device. External integrations and automated programs are not enabled by this setup.','notice'));
 }
 function render(){
- const s=steps[step];$('heading').textContent=s.name;$('description').textContent=s.description;$('stepLabel').textContent='Setup · '+(step+1)+' of '+steps.length;
- $('track').replaceChildren(...steps.map((x,i)=>el('span','',i<=step?'current':'')));
- $('fields').replaceChildren();$('back').disabled=busy||step===0;$('next').disabled=busy;$('next').textContent=step===steps.length-1?'Save my setup':'Continue';
- if(step===steps.length-1){try{summary($('fields'));}catch(e){$('fields').append(el('p',e.message,'error'));$('next').disabled=true;}}
+ const sequence=steps(),s=sequence[step];$('heading').textContent=s.name;$('description').textContent=s.description;$('stepLabel').textContent='Setup · '+(step+1)+' of '+steps().length;
+ $('track').replaceChildren(...sequence.map((x,i)=>el('span','',i<=step?'current':'')));
+ $('fields').replaceChildren();$('back').disabled=busy||step===0;$('next').disabled=busy;$('next').textContent=step===steps().length-1?'Save my setup':'Continue';
+ if(step===steps().length-1){try{summary($('fields'));}catch(e){$('fields').append(el('p',e.message,'error'));$('next').disabled=true;}}
  else for(const field of s.fields)addField($('fields'),field);
  $('skip').hidden=busy;show('wizard');
 }
@@ -71,7 +73,7 @@ function preventStale(next,p){
 }
 async function save(){
  if(busy||!uid||!baseline)return;
- let p;try{validate();p=normalizeProfile(profile);}catch(e){status(e.message,true);return;}
+ let p;try{validate();p=scopedProfile(profile);}catch(e){status(e.message,true);return;}
  const id=uid,ticket=epoch,apply=replaceMemory&&memoryAvailable,priorMemory=memoryBefore,today=localDay();busy=true;$('next').disabled=$('back').disabled=true;$('skip').hidden=true;status('Saving private setup…');
  try{
   const plan=await runTransaction(db,async tx=>{
@@ -95,7 +97,7 @@ async function save(){
  finally{if(current(id,ticket)){busy=false;$('next').disabled=$('back').disabled=false;$('skip').hidden=false;}}
 }
 $('back').onclick=()=>{if(!busy&&step>0){step--;status();render();window.scrollTo(0,0);}};
-$('next').onclick=()=>{if(busy)return;if(step===steps.length-1){save();return;}try{validate();step++;status();render();window.scrollTo(0,0);}catch(e){status(e.message,true);}};
+$('next').onclick=()=>{if(busy)return;if(step===steps().length-1){save();return;}try{validate();step++;status();render();window.scrollTo(0,0);}catch(e){status(e.message,true);}};
 $('editAgain').onclick=()=>{step=0;status();render();window.scrollTo(0,0);};
 onAuthStateChanged(auth,async u=>{
  const ticket=++epoch;user=u;uid=u?.uid||'';busy=false;baseline=null;profile=emptyProfile();step=0;replaceMemory=false;show('loading');$('returnWelcome').hidden=true;

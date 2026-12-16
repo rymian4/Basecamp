@@ -65,7 +65,7 @@ test('real Firestore rules: owner compatibility, independent invited accounts an
    const own=ref(two,TWO);
    await assertSucceeds(runTransaction(two,async tx=>{
     const snapshot=await tx.get(own);
-    const result=planSetupChanges(snapshot.data().data,{units:'metric',focus:['fitness','life'],sessions:'3',starters:['plan','walk'],location:'gym',nutritionNote:'Quick dinners'},'2026-12-16');
+    const result=planSetupChanges(snapshot.data().data,{units:'metric',focus:['fitness','nutrition','life'],sessions:'3',starters:['plan','walk'],location:'gym',nutritionNote:'Quick dinners'},'2026-12-16');
     const patch=Object.fromEntries(Object.entries(result.updates).map(([key,value])=>['data.'+key,value]));
     tx.update(own,{...patch,updatedAt:serverTimestamp()});
    }));

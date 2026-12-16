@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyProfile,normalizeProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from '../setup-schema.mjs';
+import {emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from '../setup-schema.mjs';
 test('blank profile does not change existing goals, habits or navigation',()=>{
  const initial={preferences:{theme:'dark'},goals:{weeklyWorkouts:4},todoItems:{a:{title:'My habit'}},alphaStorage:{'basecamp-v6-nav-order':'["home","health"]'}};
  const result=planSetupChanges(initial,emptyProfile(),'2026-12-16');
@@ -33,3 +33,20 @@ test('AI items are bounded, category-scoped and compatible with local preference
  assert.notEqual(memoryKey('one'),memoryKey('two'));assert.throws(()=>deviceMemoryValue([]));
 });
 test('malformed existing native maps fail closed',()=>{assert.throws(()=>planSetupChanges({preferences:[]},{units:'metric'},'2026-12-16'));assert.throws(()=>planSetupChanges({todoItems:'invalid'},{starters:['plan']},'2026-12-16'));});
+
+test('nutrition-only onboarding skips unrelated steps and does not modify their native records',()=>{
+ const profile={focus:['nutrition'],meals:'quick',nutritionNote:'Simple dinners',sessions:'6',fitnessNote:'Warm up first',life:['habits'],starters:['walk'],wellness:['sleep'],routineNote:'Review my day'};
+ assert.deepEqual(setupStepIds(profile),['basics','nutrition','review']);
+ const initial={goals:{weeklyWorkouts:3},todoItems:{existing:{title:'Existing habit'}},preferences:{theme:'dark'}};
+ const result=planSetupChanges(initial,profile,'2026-12-16');
+ assert.ok(!Object.hasOwn(result.updates,'goals'));assert.ok(!Object.hasOwn(result.updates,'todoItems'));
+ assert.deepEqual(result.items.map(i=>i.category),['general','nutrition','nutrition']);
+ assert.equal(result.profile.choices.sessions,'');assert.deepEqual(result.profile.choices.wellness,[]);
+ assert.equal(initial.goals.weeklyWorkouts,3);
+});
+test('focus determines each independent module step, with all modules available if no selection',()=>{
+ assert.deepEqual(setupStepIds({focus:['health']}),['basics','health','review']);
+ assert.deepEqual(setupStepIds({focus:['life','fitness']}),['basics','fitness','life','review']);
+ assert.deepEqual(setupStepIds({focus:[]}),['basics','fitness','nutrition','life','health','review']);
+ assert.equal(scopedProfile({focus:['health'],routineNote:'Morning plan',wellness:['energy']}).routineNote,'');
+});
