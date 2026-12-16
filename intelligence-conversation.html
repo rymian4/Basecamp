@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f8">
+<meta name="robots" content="noindex,nofollow">
+<title>Basecamp Intelligence · Alpha 10.4</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<style>
+:root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);min-height:100dvh}button,a{font:inherit}button{cursor:pointer;border:1px solid var(--border);border-radius:10px;color:var(--ink);background:var(--card);padding:10px 13px;text-align:left;font-weight:550;min-height:42px}button:hover:enabled{background:var(--accent2)}button:focus-visible,a:focus-visible{outline:2px solid #7598cc;outline-offset:3px}button:disabled{cursor:default;opacity:.5}button.primary{background:var(--accent);color:white;border-color:var(--accent);text-align:center}button.primary:hover:enabled{background:#44566b}.outer{max-width:720px;margin:auto;padding:20px 16px 28px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:9px;font-weight:750;letter-spacing:-.02em;font-size:16px}.mark{width:31px;height:31px;border-radius:10px;display:grid;place-items:center;background:var(--accent);color:white;font-size:16px}.top a{font-size:13px;color:var(--muted);text-decoration:none}.top a:hover{text-decoration:underline}.panel{background:var(--card);border:1px solid var(--border);border-radius:18px;box-shadow:0 8px 30px #2b34420a;overflow:hidden}.head{padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border)}h1{font-size:19px;line-height:1.2;letter-spacing:-.025em;margin:0 0 4px}.status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.dot{width:7px;height:7px;border-radius:50%;background:#9aa3ad;flex:none}.status[data-kind="ready"] .dot{background:#a07a38}.status[data-kind="live"] .dot{background:#41835d}.status[data-kind="error"] .dot{background:#c44}.head .account{display:flex;gap:7px;align-items:center}.head button{font-size:12px;min-height:34px;padding:7px 10px}.notice{font-size:12px;color:var(--muted);padding:13px 18px;background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:9px}.notice strong{color:var(--ink);font-weight:600}.log{display:flex;flex-direction:column;gap:13px;min-height:180px;max-height:50vh;overflow:auto;overscroll-behavior:contain;padding:20px 18px;scrollbar-width:thin}.intro{padding:6px 0 10px}.intro h2{font-size:18px;letter-spacing:-.02em;margin:0 0 5px}.intro p{margin:0;color:var(--muted);font-size:13px;max-width:50ch}.turn{max-width:88%;padding:11px 13px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px}.turn.user{align-self:flex-end;background:var(--accent);color:white;border-bottom-right-radius:4px}.turn.assistant{align-self:flex-start;background:var(--accent2);border-bottom-left-radius:4px}.turn.error{align-self:flex-start;background:#fce9e9;color:var(--error)}.turn.pending{align-self:flex-start;color:var(--muted);background:var(--bg);font-size:13px}.bottom{border-top:1px solid var(--border);padding:14px 18px 16px}.prompt-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:9px;font-size:12px;font-weight:650;color:var(--muted)}.prompts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.prompts button{font-size:13px;font-weight:550;line-height:1.3}.foot{color:var(--muted);font-size:12px;text-align:left;margin:12px 3px 0}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}[hidden]{display:none!important}
+@media(max-width:520px){.outer{padding:14px 12px 18px}.top{margin-bottom:16px}.head{padding:14px 13px}.notice{padding:11px 13px}.log{padding:16px 13px;min-height:150px;max-height:44dvh}.bottom{padding:13px}.prompts{grid-template-columns:1fr 1fr;gap:7px}.prompts button{padding:10px;min-height:48px}.turn{max-width:94%}.foot{font-size:11px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#141820;--card:#1b222c;--ink:#f1f4f8;--muted:#aab3bf;--border:#303943;--accent:#43556c;--accent2:#283442;--error:#f0b7b7}.turn.error{background:#4c292e}}
+.head>div:first-child{min-width:0;flex:1}.head .account{flex:0 0 auto}.head .account button{white-space:nowrap;flex:0 0 auto}.turn.assistant{white-space:normal}.turn.assistant p{margin:0 0 7px;white-space:pre-wrap}.turn.assistant p:last-child{margin-bottom:0}.turn.assistant ul,.turn.assistant ol{margin:3px 0 8px;padding-left:19px}.turn.assistant li{margin:3px 0;white-space:pre-wrap}.turn.assistant ul:last-child,.turn.assistant ol:last-child{margin-bottom:0}.turn.assistant code{white-space:pre-wrap;font-size:.92em}.turn.assistant strong{font-weight:680}
+@media(max-width:520px){.head .account{gap:6px}.head .account button{padding:7px 9px}.head{gap:8px}.turn.assistant{max-width:94%}.notice{font-size:11.5px}}
+
+.head .account button{white-space:nowrap}.notice{align-items:flex-start}.consent-copy{flex:1;min-width:0}.consent-copy p{margin:2px 0 8px}.consent-copy .primary{font-size:12px;padding:7px 12px;min-height:34px}.active-notice{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:9px 18px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--border);background:var(--bg)}.active-notice button{min-height:28px;padding:3px 9px;font-size:11px;background:transparent}.active-notice span{min-width:0}.log{min-height:200px;max-height: min(52vh,560px)}.intro .prompts{margin-top:14px}.intro p{margin-bottom:8px}.compose{display:flex;align-items:flex-end;gap:8px;border:1px solid var(--border);border-radius:13px;background:var(--card);padding:7px}.compose:focus-within{border-color:#7598cc}.compose textarea{color:var(--ink);background:transparent;border:0;outline:none;resize:vertical;display:block;font:inherit;font-size:16px;line-height:1.4;min-height:38px;max-height:108px;flex:1;min-width:0;padding:8px 5px 3px}.compose textarea:disabled{color:var(--muted)}.compose button{min-width:45px;min-height:40px;text-align:center;padding:8px 12px;border-radius:9px}.compose button svg{display:block;margin:auto}.compose-meta{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:7px;margin:7px 2px 0}.compose-feedback{color:var(--error);font-size:12px;margin:8px 2px 0}.foot{max-width:65ch}
+@media(max-width:520px){.outer{padding:12px 10px 20px}.top{margin-bottom:13px}.log{min-height:150px;max-height:42dvh}.active-notice{padding:8px 13px}.consent-copy p{font-size:12px}.compose-meta{font-size:10.5px}.intro .prompts{margin-top:11px}.head .account button{padding:6px 8px}.head .account{gap:5px}.head h1{font-size:18px}}
+</style>
+</head>
+<body>
+<main class="outer">
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
+<section class="panel" aria-labelledby="title">
+  <div class="head">
+    <div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div>
+    <div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="new-chat" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div>
+  </div>
+  <div id="consent-notice" class="notice">
+    <span aria-hidden="true">ⓘ</span>
+    <div class="consent-copy"><strong>Alpha 10.4 · Sample conversation</strong>
+      <p>Your typed messages and recent replies will be sent to OpenAI. Only fictional Basecamp data is used. Don't enter private information. Basecamp does not save these chats; OpenAI may retain request data under its data policy.</p>
+      <button id="enable" class="primary" disabled>Enable conversation</button>
+    </div>
+  </div>
+  <div id="active-notice" class="active-notice" hidden><span>Sample only · Chat sent to OpenAI</span><button id="disable">Disable &amp; clear</button></div>
+  <div id="log" class="log" aria-live="polite" aria-relevant="additions text">
+    <div class="intro" id="intro">
+      <h2>What can I help with?</h2>
+      <p id="intro-copy">Sign in with your Basecamp Google account to try Intelligence.</p>
+      <div class="prompts" id="prompts">
+        <button data-prompt disabled>What’s on today?</button>
+        <button data-prompt disabled>What’s my workout today?</button>
+        <button data-prompt disabled>What meals are planned today?</button>
+        <button data-prompt disabled>How many steps today?</button>
+      </div>
+    </div>
+  </div>
+  <div class="bottom">
+    <form id="composer" class="compose">
+      <textarea id="question" aria-label="Message Intelligence" placeholder="Ask about the sample day…" maxlength="800" rows="1" disabled></textarea>
+      <button type="submit" id="send" class="primary" aria-label="Send message" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+    </form>
+    <div class="compose-meta"><span>Recent context only · No saved chat</span><span id="characters">0/800</span></div>
+    <p id="feedback" class="compose-feedback" role="status" hidden></p>
+  </div>
+</section>
+<p class="foot">Read-only sample test. Your real Basecamp records and actions are not available. <a href="./intelligence-alpha.html" style="color:inherit">Preset test</a></p>
+<noscript>JavaScript is required for the authenticated test.</noscript>
+</main>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
+const config={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-planner-e6f56.firebaseapp.com",projectId:"meal-planner-e6f56",storageBucket:"meal-planner-e6f56.firebasestorage.app",messagingSenderId:"352648482315",appId:"1:352648482315:web:3e0bbf95531543b82a410e"};
+const app=initializeApp(config,'basecamp-intelligence-alpha');
+const auth=getAuth(app);
+const call=httpsCallable(getFunctions(app,'us-central1'),'basecampIntelligenceConversation',{timeout:35000});
+const $=id=>document.getElementById(id);
+const promptButtons=[...document.querySelectorAll('[data-prompt]')];
+const CONSENT='sample-conversation-v1', MAX_USER=800, MAX_ASSISTANT=4000, TOTAL=8000, MAX_MESSAGES=9;
+let user=null,pending=false,generation=0,verified=false,authReady=false,consented=false,history=[],failedNodes=[];
+function status(text,kind=''){ $('status').dataset.kind=kind;$('status-label').textContent=text; }
+function ready(){return !!user&&consented&&!pending;}
+function controls(){
+ $('sign-in').hidden=!!user;$('sign-in').disabled=!authReady||pending;
+ $('sign-out').hidden=!user;$('sign-out').disabled=pending;
+ $('new-chat').hidden=!user||!consented;$('new-chat').disabled=pending;
+ $('enable').disabled=!user||pending;$('consent-notice').hidden=consented;
+ $('active-notice').hidden=!consented;$('disable').disabled=pending;
+ $('question').disabled=!ready();$('send').disabled=!ready()||!$('question').value.trim();
+ $('characters').textContent=$('question').value.length+'/'+MAX_USER;
+ promptButtons.forEach(b=>b.disabled=!ready());
+}
+function feedback(text=''){ $('feedback').textContent=text;$('feedback').hidden=!text; }
+function latest(){ $('log').scrollTop=$('log').scrollHeight; }
+function appendInline(target,value){
+ const pieces=value.split(/(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\*[^*\n]+\*)/g);
+ for(const piece of pieces){
+  if(!piece)continue;
+  let element,content=piece;
+  if((piece.startsWith('**')&&piece.endsWith('**'))||(piece.startsWith('__')&&piece.endsWith('__'))){element=document.createElement('strong');content=piece.slice(2,-2);}
+  else if(piece.startsWith('`')&&piece.endsWith('`')){element=document.createElement('code');content=piece.slice(1,-1);}
+  else if(piece.startsWith('*')&&piece.endsWith('*')){element=document.createElement('em');content=piece.slice(1,-1);}
+  if(element){element.textContent=content;target.append(element);}else target.append(document.createTextNode(piece));
+ }
+}
+function renderReply(target,text){
+ let list=null,kind='';
+ for(const line of text.replace(/\r\n?/g,'\n').split('\n')){
+  if(!line.trim()){list=null;kind='';continue;}
+  const bullet=line.match(/^\s*[-*•]\s+(.+)$/),number=line.match(/^\s*(\d+)\.\s+(.+)$/);
+  if(bullet||number){
+   const nextKind=bullet?'ul':'ol';
+   if(!list||kind!==nextKind){list=document.createElement(nextKind);kind=nextKind;if(number){const n=Number(number[1]);if(Number.isSafeInteger(n)&&n>0&&n<1000)list.start=n;}target.append(list);}
+   const item=document.createElement('li');appendInline(item,bullet?bullet[1]:number[2]);list.append(item);continue;
+  }
+  list=null;kind='';
+  const heading=line.match(/^\s*#{1,4}\s+(.+)$/);
+  const paragraph=document.createElement('p');
+  if(heading){const strong=document.createElement('strong');appendInline(strong,heading[1]);paragraph.append(strong);}
+  else appendInline(paragraph,line);
+  target.append(paragraph);
+ }
+}
+function add(text,kind){ const el=document.createElement('div');el.className='turn '+kind;if(kind==='assistant')renderReply(el,text);else el.textContent=text;$('log').append(el);latest();return el; }
+
+function reset(){
+ history=[];failedNodes=[];$('question').value='';feedback();
+ [...$('log').querySelectorAll('.turn')].forEach(n=>n.remove());$('intro').hidden=false;controls();
+}
+function setIntro(){
+ $('intro-copy').textContent=!user?'Sign in with your Basecamp Google account to try Intelligence.':!consented?'Enable the sample conversation to ask a question.':'Choose a question or type your own, then ask a follow-up about the sample day.';
+}
+function readyStatus(){status(!user?'Sign in to test':!consented?'Signed in · Enable conversation':verified?'Live AI · Conversation ready':'Ready to test',verified&&consented?'live':user?'ready':'');}
+function errorMessage(error){
+ const code=String(error?.code||'');
+ if(code.endsWith('permission-denied'))return 'This Google account is not authorized for the live Alpha test.';
+ if(code.endsWith('unauthenticated'))return 'Please sign in again to continue.';
+ if(code.endsWith('resource-exhausted'))return 'The Alpha usage limit was reached. Try again later.';
+ if(code.endsWith('deadline-exceeded'))return 'Intelligence took too long. Please try again.';
+ if(code.endsWith('failed-precondition'))return 'The live service needs its configuration checked, or consent needs to be enabled.';
+ if(code.endsWith('invalid-argument'))return 'Remove private details or credentials, shorten the message, or start a new conversation.';
+ return 'Could not reach live Intelligence. If it has just been deployed, wait a moment and try again.';
+}
+function hasObviousSensitiveContent(text) {
+ return /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(text) ||
+ /\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b/.test(text) || /\bAIza[A-Za-z0-9_-]{30,}\b/.test(text) ||
+ /\b\d{3}-\d{2}-\d{4}\b/.test(text) || /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text);
+}
+function fitHistory(previous,question){
+ const recent=previous.slice(-(MAX_MESSAGES-1));
+ while(recent.length&&recent.reduce((sum,m)=>sum+m.text.length,question.length)>TOTAL)recent.splice(0,2);
+ return [...recent,{role:'user',text:question}];
+}
+$('sign-in').addEventListener('click',async()=>{
+  $('sign-in').disabled=true;status('Opening Google sign-in…');
+  const provider=new GoogleAuthProvider();
+  try{await signInWithPopup(auth,provider);}
+  catch(error){if(error?.code==='auth/popup-blocked'){try{await signInWithRedirect(auth,provider);return;}catch{}}
+    status('Sign-in could not complete. Try again.','error');}
+  finally{ controls(); }
+});
+$('sign-out').addEventListener('click',async()=>{try{await signOut(auth);}catch{status('Sign-out could not complete. Try again.','error');}});
+$('enable').addEventListener('click',()=>{if(!user||pending)return;consented=true;setIntro();readyStatus();controls();});
+$('disable').addEventListener('click',()=>{if(pending)return;consented=false;verified=false;reset();setIntro();readyStatus();controls();});
+$('new-chat').addEventListener('click',()=>{if(!pending){reset();readyStatus();}});
+try {
+await setPersistence(auth,browserSessionPersistence);
+getRedirectResult(auth).catch(()=>status('Sign-in could not complete. Try again.','error'));
+onAuthStateChanged(auth,current=>{
+ user=current;generation++;pending=false;verified=false;authReady=true;consented=false;reset();setIntro();readyStatus();controls();
+},()=>{authReady=true;status('Sign-in unavailable. Reload to retry.','error');controls();});
+} catch { status('Secure sign-in storage is unavailable. Reload to retry.','error'); }
+async function sendMessage(value){
+ if(!ready())return;
+ const question=value.trim();
+ if(!question)return;
+ if(question.length>MAX_USER){feedback('Keep messages under 800 characters.');return;}
+ if(hasObviousSensitiveContent(question)){feedback('Remove emails, credentials, or private information before sending.');return;}
+ feedback();failedNodes.forEach(n=>n.remove());failedNodes=[];
+ const context=fitHistory(history,question);
+ if(context.some(m=>hasObviousSensitiveContent(m.text))){feedback('Private information was detected in the recent chat. Clear the conversation before continuing.');return;}
+ const ticket=generation;pending=true;$('intro').hidden=true;$('question').value='';
+ const bubble=add(question,'user'),wait=add('Intelligence is thinking…','pending');status('Requesting live response…','ready');controls();
+ try{
+  const result=await call({scope:'sample',consent:CONSENT,messages:context});
+  if(generation!==ticket)return;
+  if(result.data?.mode!=='live-conversation'||typeof result.data.text!=='string'||!result.data.text.trim())throw new Error('Invalid response');
+  wait.remove();add(result.data.text,'assistant');
+  history=[...context,{role:'assistant',text:result.data.text.slice(0,MAX_ASSISTANT)}].slice(-(MAX_MESSAGES-1));
+  verified=true;status('Live AI · Conversation verified','live');
+ }catch(error){
+  if(generation!==ticket)return;wait.remove();failedNodes=[bubble,add(errorMessage(error),'error')];$('question').value=question;
+  status(verified?'Live AI · Last request failed':'Live request failed','error');
+ }finally{if(generation===ticket){pending=false;controls();}}
+}
+$('question').addEventListener('input',()=>{feedback();controls();});
+$('composer').addEventListener('submit',event=>{event.preventDefault();sendMessage($('question').value);});
+$('question').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();sendMessage($('question').value);}});
+for(const btn of promptButtons)btn.addEventListener('click',()=>sendMessage(btn.textContent));
+</script>
+</body>
+</html>
