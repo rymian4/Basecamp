@@ -14,7 +14,13 @@ jobs:
         with:
           node-version: '22'
       - run: node --check setup.js && node --test review/test-setup.mjs review/test-beta-onboarding.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: a7895a33d7d32910cfd2ffa3bc9b83a3cdff6a8f
+          path: _backend-fixture
+      - run: ln -s _backend-fixture/intelligence-alpha intelligence-alpha
       - run: node test-intelligence-actions-ui.cjs
+      - run: rm intelligence-alpha
       - run: node --test review/test-release114.mjs
   firestore:
     runs-on: ubuntu-latest
