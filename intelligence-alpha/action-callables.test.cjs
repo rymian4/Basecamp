@@ -147,3 +147,13 @@ test('optional estimate callable validates consent before reserving shared model
  assert.equal(h.reads.some(x=>x.path===h.plannerPath),false);assert.equal(h.writes.some(x=>x.path===h.plannerPath),false);
  assert.ok(h.writes.some(x=>x.path==='basecampIntelligenceAlphaUsage/global'));
 });
+
+test('intent callable requires consent and reserves only global provider quota; never accesses planner',async()=>{
+ const h=makeHarness(),message='record dinner: burrito',data={message,today:h.day,consent:'intent-route-v1'};
+ await assert.rejects(h.exports.basecampIntelligenceInterpretIntent({auth,data:{...data,consent:'no'}}),{code:'failed-precondition'});
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ // Mock secret refuses access; accepted request must reserve quota before any provider use.
+ await assert.rejects(h.exports.basecampIntelligenceInterpretIntent({auth,data}),{code:'unavailable'});
+ assert.deepEqual(h.reads.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
+ assert.deepEqual(h.writes.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
+});

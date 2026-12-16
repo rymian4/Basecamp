@@ -12,7 +12,7 @@ assert.deepEqual(actionRoute('Can you add eggs to my grocery list?',today),{comm
 assert.deepEqual(actionRoute('Mark call dentist as done',today),{command:{type:'complete_task',title:'call dentist',today}});
 assert.ok(actionRoute('Add eggs and milk to my grocery list',today).error);
 assert.ok(actionRoute('Remind me to call dentist every Monday',today).error);
-assert.ok(actionRoute('Delete my workouts',today).error);
+assert.equal(actionRoute('Delete my workouts',today).interpret,true);
 assert.equal(actionRoute('Can you add up my calories?',today),null);
 assert.equal(actionRoute('How many steps today?',today),null);
 assert.deepEqual(actionRoute('Complete my morning habits',today),{command:{type:'complete_habit_category',category:'morning',today}});
@@ -48,6 +48,10 @@ assert.ok(actionRoute('Log meal Chicken wrap and remove my dinner',today).error)
 assert.equal(actionRoute('What meals are planned today?',today),null);
 const newMeal=actionRoute("For dinner I had a carne asada burrito",today);
 assert.deepEqual(newMeal,{command:{type:'log_described_meal',name:'carne asada burrito',mealType:'Dinner',date:today,today,nutrition:null,saveToLibrary:false,keepPlanned:false}});
+const exactSnack=actionRoute('i had an afternoon snack of a wendys spicy chicken sandwhich and medium fries',today);
+assert.deepEqual(exactSnack,{command:{type:'log_described_meal',name:'wendys spicy chicken sandwhich and medium fries',mealType:'Afternoon snack',date:today,today,nutrition:null,saveToLibrary:false,keepPlanned:false}});
+assert.equal(actionRoute('Add burrito to lunch and log it',today).command.mealType,'Lunch');
+assert.equal(actionRoute('I just had a burrito',today).interpret,true);
 const wendys=actionRoute("I had a Wendy's spicy chicken sandwich and medium fries",today);
 assert.equal(wendys.described.name,"Wendy's spicy chicken sandwich and medium fries");assert.equal(wendys.described.mealType,'');
 assert.equal(actionRoute('I ate a burrito for lunch yesterday',today).command.date,'2026-12-14');
@@ -81,9 +85,16 @@ class El{
  const starters=['How am I doing today?','What is my workout today?'].map(s=>{const b=new El('','button');b.textContent=s;return b;});
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false;
- const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate';
- const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,35000);return async payload=>{
+ const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent';
+ const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName,intentName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(n===intentName){
+   assert.deepEqual(Object.keys(payload).sort(),['consent','message','today']);assert.equal(payload.consent,'intent-route-v1');
+   if(payload.message==='Delete my workouts')return {data:{mode:'intent-route',result:{kind:'unsupported',domain:'fitness'}}};
+   if(payload.message==='Please record my dinner: burrito')return {data:{mode:'intent-route',result:{kind:'described_meal',command:{type:'log_described_meal',name:'burrito',mealType:'Dinner',date:payload.today,today:payload.today,nutrition:null,saveToLibrary:false,keepPlanned:false}}}};
+   if(payload.message==='Put eggs on my grocery list')return {data:{mode:'intent-route',result:{kind:'action',command:{type:'add_grocery',name:'eggs'}}}};
+   throw Error('Unexpected intent request');
+  }
   if(n===estimateName){if(estimateFailure){estimateFailure=false;throw {code:'functions/unavailable'};}return {data:{mode:'meal-estimate',nutrition:{source:'estimated',calories:850,protein:30,carbs:80,fat:40}}};}
   if(n===actionPreview){
    const c=payload.command,batch=c.type==='complete_habit_category',summary={type:c.type,title:batch?'Morning habits':c.title||c.name,list:c.list||(c.type==='add_grocery'?'Groceries':c.type.includes('habit')?'Habits':'To-Dos'),detail:c.date||'Other · unchecked'};
@@ -138,7 +149,13 @@ class El{
  await ask('Mark call dentist as done');actionFailure='functions/unavailable';await click('action-confirm');assert.equal(els['action-panel'].hidden,false);assert.ok(els['action-feedback'].textContent.includes('Retry'));
  const first=ac().at(-1).payload;await click('action-confirm');assert.deepEqual(ac().at(-1).payload,first);assert.equal(els['action-panel'].hidden,true);
  await ask('Add milk to my grocery list');actionFailure='functions/failed-precondition';await click('action-confirm');assert.equal(els['action-panel'].hidden,true);assert.ok(els.feedback.textContent.includes('changed after review'));
- const before=ap().length;await ask('Delete my workouts');assert.equal(ap().length,before);assert.ok(els.feedback.textContent.includes('For now'));assert.equal(models().length,modelBefore);
+ const intents=()=>requests.filter(r=>r.name===intentName);
+ const before=ap().length,confirmed=ac().length;
+ await ask('Delete my workouts');assert.equal(ap().length,before);assert.equal(intents().length,0);assert.equal(els['intent-panel'].hidden,false);await click('intent-allow');
+ assert.equal(intents().length,1);assert.ok(els.feedback.textContent.includes('Workout changes'));assert.equal(ap().length,before);assert.equal(ac().length,confirmed);assert.equal(models().length,modelBefore);
+ await ask('Please record my dinner: burrito');assert.equal(intents().length,2);assert.equal(els['intent-panel'].hidden,true);assert.equal(ap().at(-1).payload.command.mealType,'Dinner');assert.equal(ac().length,confirmed);await click('action-cancel');
+ await ask('Put eggs on my grocery list');assert.equal(intents().length,3);assert.equal(ap().at(-1).payload.command.type,'add_grocery');assert.equal(ac().length,confirmed);await click('action-cancel');
+ await ask('i had an afternoon snack of a wendys spicy chicken sandwhich and medium fries');assert.equal(intents().length,3);assert.equal(ap().at(-1).payload.command.mealType,'Afternoon snack');assert.equal(ap().at(-1).payload.command.name,'wendys spicy chicken sandwhich and medium fries');assert.equal(ac().length,confirmed);await click('action-cancel');
  await ask('How many steps today?');assert.equal(reviews().length,reviewBefore+1);
  await click('cancel-review');
  const beforeBatch=ac().length;await ask('Complete my morning habits');
@@ -173,6 +190,7 @@ class El{
  await ask('Unlog it');assert.equal(ap().at(-1).payload.command.type,'unlog_meal');assert.equal(ap().at(-1).payload.command.target,"Wendy's spicy chicken sandwich and medium fries");await click('action-confirm');assert.ok(els.log.textContent.includes('Marked planned'));
  const preDirect=ap().length;await ask('For dinner I had a carne asada burrito');assert.equal(els['describe-panel'].hidden,true);assert.equal(ap().length,preDirect+1);assert.equal(ap().at(-1).payload.command.mealType,'Dinner');await click('describe-edit');assert.equal(els['describe-panel'].hidden,false);els['describe-save-library'].checked=true;els['describe-calories'].value='650';els['describe-calories'].handlers.input();await click('describe-review');assert.equal(ap().at(-1).payload.command.saveToLibrary,true);assert.equal(ap().at(-1).payload.command.nutrition.source,'user-provided');assert.equal(ap().at(-1).payload.command.nutrition.calories,650);await click('action-cancel');
  assert.equal(models().length,modelBefore);
+ await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,3);await click('intent-cancel');
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
  console.log('PASS: previous actions; described foods, meal type selection, direct log, optional estimate/manual macros, library opt-in, unlog-it follow-up, explicit confirmation, stale/retry/sign-out.');

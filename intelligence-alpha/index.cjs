@@ -12,6 +12,7 @@ const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedC
 
 const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfirm: authorizeActionConfirm, fieldsFor: actionFieldsFor, sessionKey, createReview, checkReview, confirmPlan } = require('./action-provider.cjs');
 const {authorizeEstimate,requestMealEstimate}=require('./meal-estimate-provider.cjs');
+const {authorizeIntent,requestIntent}=require('./intent-provider.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -119,6 +120,12 @@ exports.basecampIntelligenceContextual=onCall(options,async request=>{
 exports.basecampIntelligenceMealEstimate=onCall(options,makeHandler({
  validate:authorizeEstimate,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
  callProvider:description=>requestMealEstimate(description,{apiKey:apiKey.value()})
+}));
+
+// Only a consented typed message and date enter the interpretation provider.
+exports.basecampIntelligenceInterpretIntent=onCall(options,makeHandler({
+ validate:authorizeIntent,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:payload=>requestIntent(payload,{apiKey:apiKey.value()})
 }));
 
 // Owner-only Alpha. Preview stores only hashes and an expiring review identifier,
