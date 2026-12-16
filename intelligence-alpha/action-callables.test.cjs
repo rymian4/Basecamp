@@ -241,3 +241,17 @@ test('meal plan provider reserves shared quota, never reads planner, and daily r
  const saved=Object.values(current.mealEntries).find(x=>x?.mealType==='Breakfast');assert.equal(saved.status,'planned');assert.deepEqual(saved.recipe,recipe);
  assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,1);assert.equal((await h.confirm({command,reviewId:r.reviewId,confirm:true})).replayed,true);
 });
+test('meal context preview shares only approved owner fields; changed context rejects generation before global quota or any planner writes',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data,selection={date:h.day,today:h.day,mealTypes:['Breakfast','Dinner'],scopes:['library']};
+ p.mealLibrary={meal:{name:'Oatmeal',mealType:'Breakfast',calories:400,notes:'private note'}};
+ const contextCall=h.exports.basecampIntelligenceMealPlanContext,generate=h.exports.basecampIntelligenceMealPlan;
+ await assert.rejects(contextCall({auth:null,data:{...selection,review:true}}),{code:'unauthenticated'});assert.equal(h.reads.length,0);
+ const r=await contextCall({auth,data:{...selection,review:true}});assert.equal(r.mode,'meal-context-review');assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.mealLibrary']);assert.ok(!JSON.stringify(r).includes('private note'));assert.ok(!JSON.stringify(r).includes('400'));
+ const data={...selection,message:'Plan meals based on saved foods',consent:'daily-meal-context-v1',digest:r.digest};
+ p.mealLibrary.meal.name='Yogurt';await assert.rejects(generate({auth,data}),{code:'failed-precondition',message:'Your meal context changed after review. Review the updated records before generating.'});
+ assert.equal(h.writes.filter(x=>x.path==='basecampIntelligenceAlphaUsage/global').length,0);
+ const updated=await contextCall({auth,data:{...selection,review:true}});
+ await assert.rejects(generate({auth,data:{...data,digest:updated.digest}}),{code:'unavailable'});
+ assert.equal(h.writes.filter(x=>x.path==='basecampIntelligenceAlphaUsage/global').length,1);
+ assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,0);
+});

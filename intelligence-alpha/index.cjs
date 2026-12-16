@@ -14,6 +14,7 @@ const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfir
 const {authorizeEstimate,requestMealEstimate}=require('./meal-estimate-provider.cjs');
 const {authorizeIntent,requestIntent}=require('./intent-provider.cjs');
 const {authorizeMealPlan,requestMealPlan}=require('./meal-plan-provider.cjs');
+const {authorizeMealContextPreview,fieldsFor:mealContextFields,buildMealContext,digest:mealContextDigest,verifyMealContext}=require('./meal-plan-context.cjs');
 const {authorizeWorkoutPlan,requestWorkoutPlan}=require('./workout-plan-provider.cjs');
 const {authorizePlanContextPreview,fieldsFor:workoutContextFields,buildPlanContext,digest:workoutContextDigest,verifyPlanContext}=require('./workout-plan-context.cjs');
 
@@ -131,11 +132,34 @@ exports.basecampIntelligenceInterpretIntent=onCall(options,makeHandler({
  callProvider:payload=>requestIntent(payload,{apiKey:apiKey.value()})
 }));
 
-// Single-day recipe generation is separately consented, with no planner records or writes.
-exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:60},makeHandler({
- validate:authorizeMealPlan,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:payload=>requestMealPlan(payload,{apiKey:apiKey.value()})
-}));
+// Meal context preview reads only selected owner fields and has no provider secret.
+async function loadMealPlanContext(uid,selection){
+ const db=getFirestore(),ref=db.collection('users').doc(uid).collection('planner').doc('main');
+ const [snapshot]=await db.getAll(ref,{fieldMask:mealContextFields(selection.scopes)});
+ if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
+ return buildMealContext(snapshot.data()?.data,selection);
+}
+exports.basecampIntelligenceMealPlanContext=onCall({...options,secrets:[]},async request=>{
+ try{
+  const selection=authorizeMealContextPreview(request.auth,request.data,authorizeEmail());
+  await reserveReviewQuota();
+  const context=await loadMealPlanContext(request.auth.uid,selection);
+  return {mode:'meal-context-review',context,digest:mealContextDigest(context)};
+ }catch(error){throw safeError(error);}
+});
+// Request-only generation still reads no planner data; reviewed context must match the fresh digest.
+exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:60},async request=>{
+ try{
+  const payload=authorizeMealPlan(request.auth,request.data,authorizeEmail());
+  let context=null;
+  if(payload.scopes){
+   await reserveReviewQuota();
+   context=verifyMealContext(await loadMealPlanContext(request.auth.uid,payload),payload.digest);
+  }
+  await reserveGlobalQuota();
+  return await requestMealPlan(payload,{apiKey:apiKey.value(),context});
+ }catch(error){throw safeError(error);}
+});
 
 // Preview is read-only, has no provider secret, and uses the verified owner's UID.
 async function loadWorkoutPlanContext(uid,selection){
