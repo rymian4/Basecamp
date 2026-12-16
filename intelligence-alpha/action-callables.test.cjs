@@ -336,3 +336,18 @@ test('receipt chat and draft revision validate before touching anything and only
  assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global','basecampIntelligenceAlphaUsage/global']);
  assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
 });
+
+test('preferences are validated before quota, remain optional and cannot grant additional record access or write rights',async()=>{
+ const h=makeHarness(),chat=h.exports.basecampIntelligenceChat,plan=h.exports.basecampIntelligenceWorkoutPlan;
+ const messages=[{role:'user',text:'Explain supersets'}],pref={consent:'preferences-v1',items:[{category:'fitness',text:'Prefer supersets'}]},chatPayload={consent:'general-chat-v1',messages,preferences:pref};
+ const planPayload={consent:'workout-plan-v1',message:'Plan a push workout',date:h.day,today:h.day,mode:'create',preferences:pref};
+ await assert.rejects(chat({auth:null,data:chatPayload}),{code:'unauthenticated'});
+ await assert.rejects(chat({auth,data:{...chatPayload,preferences:{...pref,consent:'wrong'}}}),{code:'failed-precondition'});
+ await assert.rejects(plan({auth,data:{...planPayload,preferences:{...pref,items:[{category:'nutrition',text:'Quick dinners'}]}}}),{code:'invalid-argument'});
+ await assert.rejects(h.exports.basecampIntelligenceActionPreview({auth,data:{command:{type:'add_grocery',name:'Eggs'},preferences:pref}}),{code:'invalid-argument'});
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ await assert.rejects(chat({auth,data:chatPayload}),{code:'unavailable'});
+ await assert.rejects(plan({auth,data:planPayload}),{code:'unavailable'});
+ assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global','basecampIntelligenceAlphaUsage/global']);
+ assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
+});

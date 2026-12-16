@@ -1,4 +1,5 @@
 'use strict';
+const {addPreferences,categoriesForScopes}=require('./preferences-provider.cjs');
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
 const {SCOPES,validateSelection,buildContext,digest,verifyReview}=require('./awareness-provider.cjs');
 const {validateMessages}=require('./conversation-provider.cjs');
@@ -52,7 +53,7 @@ function buildContextualRequest(contexts,messages,model=DEFAULT_MODEL){
  ].join(' '),input:JSON.stringify({reviewedContexts:contexts,conversation}),reasoning:{effort:'none'},max_output_tokens:1400,store:false};
 }
 async function requestContextual(contexts,messages,options={}){
- return requestResponse(buildContextualRequest(contexts,messages,options.model),{timeoutMs:45000,...options,mode:'live-contextual'});
+ return requestResponse(addPreferences(buildContextualRequest(contexts,messages,options.model),options.preferences, categoriesForScopes(contexts.map(c=>c.scope))),{timeoutMs:45000,...options,mode:'live-contextual'});
 }
 module.exports={CONSENT,canonicalScopes,authorizedReview,authorizedContextChat,fieldsForScopes,reduceContext,buildReviewedContexts,verifyContextGroup,buildContextualRequest,requestContextual};
 

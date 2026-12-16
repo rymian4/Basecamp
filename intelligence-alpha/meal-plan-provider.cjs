@@ -1,4 +1,5 @@
 'use strict';
+const {addPreferences}=require('./preferences-provider.cjs');
 // Separate consent for reduced, reviewed meal context; no native records or tools.
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
 const {hasObviousSensitiveContent}=require('./conversation-provider.cjs');
@@ -78,7 +79,7 @@ function parseMealPlan(text,payload,now=Date.now(),context=null){
  }catch{throw fail();}
 }
 async function requestMealPlan(payload,options={}){
- const response=await requestResponse(buildMealPlanRequest(payload,options.model,options.context),{timeoutMs:payload.end?105000:50000,...options,mode:'meal-plan-draft'});
+ const response=await requestResponse(addPreferences(buildMealPlanRequest(payload,options.model,options.context),options.preferences,['nutrition']),{timeoutMs:payload.end?105000:50000,...options,mode:'meal-plan-draft'});
  return {mode:'meal-plan-draft',result:parseMealPlan(response.text,payload,options.now??Date.now(),options.context)};
 }
 module.exports={CONSENT,authorizeMealPlan,buildMealPlanRequest,parseMealPlan,requestMealPlan};

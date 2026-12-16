@@ -10,6 +10,7 @@ const {authorizeGeneralChat,requestGeneralChat}=require('./general-chat-provider
 const {authorizeHandoff,requestHandoff}=require('./handoff-provider.cjs');
 const {authorizeContinue,requestContinue,authorizeRefine,requestRefine}=require('./continuity-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
+const {authorizeWithPreferences,categoriesForScopes}=require('./preferences-provider.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
 
@@ -70,16 +71,16 @@ exports.basecampIntelligenceHandoff = onCall({...options,timeoutSeconds:45},make
  callProvider:payload=>requestHandoff(payload,{apiKey:apiKey.value()})
 }));
 exports.basecampIntelligenceContinueChat=onCall({...options,timeoutSeconds:60},makeHandler({
- validate:authorizeContinue,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:payload=>requestContinue(payload,{apiKey:apiKey.value()})
+ validate:(auth,data,email)=>authorizeWithPreferences(auth,data,email,authorizeContinue),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:({payload,preferences})=>requestContinue(payload,{apiKey:apiKey.value(),preferences})
 }));
 exports.basecampIntelligenceRefinePlan=onCall({...options,timeoutSeconds:120},makeHandler({
- validate:authorizeRefine,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:payload=>requestRefine(payload,{apiKey:apiKey.value()})
+ validate:(auth,data,email)=>authorizeWithPreferences(auth,data,email,authorizeRefine,p=>[p.workout?'fitness':'nutrition']),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:({payload,preferences})=>requestRefine(payload,{apiKey:apiKey.value(),preferences})
 }));
 exports.basecampIntelligenceChat = onCall({...options,timeoutSeconds:60},makeHandler({
- validate:authorizeGeneralChat,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:messages=>requestGeneralChat(messages,{apiKey:apiKey.value()})
+ validate:(auth,data,email)=>authorizeWithPreferences(auth,data,email,authorizeGeneralChat),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:({payload,preferences})=>requestGeneralChat(payload,{apiKey:apiKey.value(),preferences})
 }));
 exports.basecampIntelligenceConversation = onCall(options, makeHandler({
   validate: authorizedConversation, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
@@ -129,11 +130,11 @@ exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async re
 });
 exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},async request=>{
  try{
-  const approved=authorizedContextChat(request.auth,request.data,authorizeEmail());
+  const {payload:approved,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizedContextChat,p=>categoriesForScopes(p.scopes));
   await reserveReviewQuota();
   const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date),approved.digests);
   await reserveGlobalQuota();
-  return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value()});
+  return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value(),preferences});
  }catch(error){throw safeError(error);}
 });
 
@@ -169,14 +170,14 @@ exports.basecampIntelligenceMealPlanContext=onCall({...options,secrets:[]},async
 // Request-only generation still reads no planner data; reviewed context must match the fresh digest.
 exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:120},async request=>{
  try{
-  const payload=authorizeMealPlan(request.auth,request.data,authorizeEmail());
+  const {payload,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizeMealPlan,['nutrition']);
   let context=null;
   if(payload.scopes){
    await reserveReviewQuota();
    context=verifyMealContext(await loadMealPlanContext(request.auth.uid,payload),payload.digest);
   }
   await reserveGlobalQuota();
-  return await requestMealPlan(payload,{apiKey:apiKey.value(),context});
+  return await requestMealPlan(payload,{apiKey:apiKey.value(),context,preferences});
  }catch(error){throw safeError(error);}
 });
 
@@ -198,14 +199,14 @@ exports.basecampIntelligenceWorkoutPlanContext=onCall({...options,secrets:[]},as
 // A new digest must be reviewed if the reduced records or selected date/mode changed.
 exports.basecampIntelligenceWorkoutPlan=onCall({...options,timeoutSeconds:60},async request=>{
  try{
-  const payload=authorizeWorkoutPlan(request.auth,request.data,authorizeEmail());
+  const {payload,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizeWorkoutPlan,['fitness']);
   let context=null;
   if(payload.scopes){
    await reserveReviewQuota();
    context=verifyPlanContext(await loadWorkoutPlanContext(request.auth.uid,payload),payload.digest);
   }
   await reserveGlobalQuota();
-  return await requestWorkoutPlan(payload,{apiKey:apiKey.value(),context});
+  return await requestWorkoutPlan(payload,{apiKey:apiKey.value(),context,preferences});
  }catch(error){throw safeError(error);}
 });
 
