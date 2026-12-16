@@ -20,3 +20,6 @@ The beta backend is staged separately on `beta-6.0.1-backend`. It preserves the 
 
 ## Scope
 Current AI permission remembering is per account and browser, not synchronized across devices. Personal workout/nutrition/health sync jobs are intentionally **not** shared with friends. Friends can use their own planner and optional account-scoped Intelligence once approved; they do not require personal ChatGPT accounts or provider API keys. The guided onboarding is an in-app walkthrough, not a recorded video; record a clean synthetic-account walkthrough after live testing.
+
+## Firebase cutover staging
+The beta shell, onboarding, and connected Intelligence pages target `basecamp-app-beta`. The new versioned 6.0.1 assets and editor checksum are separate from the unchanged 6.0.0 release. Classic remains an archived owner-only legacy entry against the original project; it is not reachable through the beta planner navigation. Legacy imports, outstanding drafts, and the original owner's personal scheduled jobs must be reviewed before cutover. AI access choices are re-established for the new project; drafts and preferences are isolated by project and UID. Do not publish this branch before migration and real cross-account checks.

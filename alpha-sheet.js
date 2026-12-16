@@ -8,8 +8,8 @@ export function chatRoute(data,production=false){
     !Object.hasOwn(routes,data.section)||!routes[data.section].includes(data.destination))return null;
  const params=new URLSearchParams({from:data.section,source:'planner',return:data.destination,embed:'1',build:'11.4',alpha:'1'});
  if(production){
-  params.delete('alpha');params.set('build','6.0.0');params.set('release','1');
-  return './intelligence-6.0.0.html?'+params;
+  params.delete('alpha');params.set('build','6.0.1');params.set('release','1');
+  return './intelligence-6.0.1.html?'+params;
  }
  return './intelligence-actions.html?'+params;
 }
@@ -73,7 +73,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn}
   },15000);
  }
  function open(r,data){
-  const next=chatRoute(data,doc.body?.dataset?.release==='6.0.0');
+  const next=chatRoute(data,doc.body?.dataset?.release==='6.0.1');
   if(!next||sheet.open||!current(r)||r.broken||r.saving||!r.ready)return;
   if(owner&&owner!==r)reset();
   owner=r;section=data.section;route=next;

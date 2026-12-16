@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: '22'
       - name: Test onboarding and account transitions
-        run: node --test review/test-beta-onboarding.cjs
+        run: node --test review/test-beta-onboarding.cjs review/test-beta-project.cjs review/test-release114.mjs review/test-production114.cjs
