@@ -153,6 +153,10 @@ class El{
  const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false;
  const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName,continueName,refineName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,[mealPlanName,refineName].includes(n)?125000:n===handoffName?50000:[planName,chatName,modelName,continueName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(payload.preferences){
+   assert.ok([chatName,modelName,continueName,planName,mealPlanName,refineName].includes(n),'Preferences attached to non-answer endpoint');
+   const {preferences,...rest}=payload;assert.equal(preferences.consent,'preferences-v1');assert.ok(preferences.items.length>0);payload=rest;
+  }
   if(n===continueName){assert.deepEqual(Object.keys(payload).sort(),['consent','messages','receipt']);assert.equal(payload.consent,'receipt-chat-v1');return {data:{mode:'live-receipt-chat',text:'We can compare the confirmed option and another one.'}};}
   if(n===refineName){
    assert.deepEqual(Object.keys(payload).sort(),['consent','draft','message','originalRequest']);assert.equal(payload.consent,'refine-plan-v1');
@@ -474,8 +478,8 @@ class El{
  await ask('What is my workout today?');assert.equal(els['thread-new'].disabled,true);await click('approve');assert.equal(els['approved-bar'].hidden,false);
  await ask('Add eggs to my grocery list');await click('action-confirm');assert.ok(els.log.textContent.includes('Added to Groceries'));
  await click('thread-toggle');assert.equal(els['thread-storage-state'].textContent,'Session history');await click('thread-storage-toggle');assert.equal(els['thread-storage-state'].textContent,'Device history on');
- let saved=JSON.parse(deviceStorage.get(key));assert.equal(saved.version,1);assert.equal(saved.threads.length,2);
- let raw=deviceStorage.get(key);for(const excluded of ['What is my workout today','Added to Groceries','Sample reply','Add eggs','reviewId','digest','consent','uid','action-committed'])assert.ok(!raw.includes(excluded),excluded);
+ let saved=JSON.parse(deviceStorage.get(key));assert.equal(saved.version,1);assert.equal(saved.threads.length,2);assert.ok(saved.threads.every(t=>Object.keys(t).sort().join('|')==='id|messages|updated'));
+ let raw=deviceStorage.get(key);for(const excluded of ['What is my workout today','Added to Groceries','Sample reply','Add eggs','reviewId','digest','consent','action-committed'])assert.ok(!raw.includes(excluded),excluded);
  await selectThread('What is the capital of France?');assert.equal(els['approved-bar'].hidden,true);await click('thread-toggle');await selectThread('Explain progressive overload');
  assert.equal(els['thread-restored-note'].hidden,false);assert.ok(els.log.textContent.includes('Added to Groceries'));assert.equal(els['approved-bar'].hidden,true);assert.equal(els['action-panel'].hidden,true);
  const previousReviews=reviews().length,previousModels=models().length;await ask('What is my workout today?');assert.equal(reviews().length,previousReviews+1);assert.equal(models().length,previousModels);await click('cancel-review');
@@ -504,5 +508,32 @@ class El{
  deviceStorage.set(key,JSON.stringify(capArchive));await click('sign-in');assert.equal(els['thread-title'].textContent,'Topic 0');await click('thread-new');assert.equal(rows().length,12);assert.ok(els['thread-feedback'].textContent.includes('Up to 12'));assert.equal(deviceStorage.get(key),JSON.stringify(capArchive));
  await rowFor('Topic 11').children[1].handlers.click();await click('thread-delete-confirm');assert.equal(JSON.parse(deviceStorage.get(key)).threads.length,11);await click('thread-new');assert.equal(els['thread-title'].textContent,'New chat');assert.equal(els.log.children.length,0);
  await click('thread-toggle');await click('thread-storage-toggle');assert.equal(deviceStorage.has(key),false);await click('sign-out');
- console.log('PASS: action and conversation regressions; separate threads, consent on resume, device opt-in, account isolation, protected local deletion and malformed/concurrent history handling.');
+ // Preferences: explicitly remember, review and save; attachment is separate opt-in.
+ const memoryKey='basecamp.intelligence.memory.v1:test';await click('sign-in');
+ const beforeMemory=requests.length;await ask('Remember that I prefer dumbbell workouts');assert.equal(requests.length,beforeMemory);assert.equal(els['memory-panel'].hidden,false);assert.ok(els['memory-fitness'].value.includes('prefer dumbbell workouts'));assert.equal(deviceStorage.has(memoryKey),false);
+ await click('memory-cancel');assert.equal(deviceStorage.has(memoryKey),false);
+ await ask('Remember that I prefer dumbbell workouts');els['memory-general'].value='Keep answers concise';els['memory-nutrition'].value='Quick dinners';els['memory-life'].value='Plan chores for weekends';await click('memory-save');
+ assert.equal(els['memory-panel'].hidden,true);let profile=JSON.parse(deviceStorage.get(memoryKey));assert.equal(profile.enabled,false);assert.equal(profile.items.length,4);
+ await ask('Should I use dumbbells?');await click('chat-enable');assert.equal(general().at(-1).payload.preferences,undefined);
+ await click('memory-toggle');els['memory-enabled'].checked=true;els['memory-enabled'].handlers.change();await click('memory-save');assert.equal(els['memory-toggle'].textContent,'Memory on');
+ await ask('Should I use dumbbells?');assert.equal(els['chat-consent'].hidden,false);assert.ok(els['chat-memory-text'].textContent.includes('prefer dumbbell workouts'));assert.ok(!els['chat-memory-text'].textContent.includes('Quick dinners'));await click('chat-enable');
+ assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general','fitness']);
+ await ask('What is the capital of France?');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general']);
+ await ask('What about dinner ideas?');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general','nutrition']);
+ await ask('What is my workout today?');assert.equal(els['context-memory-preview'].hidden,false);await click('approve');assert.deepEqual(models().at(-1).payload.preferences.items.map(m=>m.category),['general','fitness']);
+ await ask('Generate a workout for tomorrow');assert.ok(els['plan-memory-text'].textContent.includes('dumbbell'));await click('plan-go');assert.deepEqual(requests.filter(r=>r.name===planName).at(-1).payload.preferences.items.map(m=>m.category),['fitness']);
+ els['refine-message'].value='Add a longer warmup';els['refine-message'].handlers.input();await click('refine-submit');assert.deepEqual(refineRequests().at(-1).payload.preferences.items.map(m=>m.category),['fitness']);await click('action-cancel');
+ await ask('Generate a dinner for tomorrow');assert.ok(els['mealplan-memory-text'].textContent.includes('Quick dinners'));await click('mealplan-go');assert.deepEqual(mealPlans().at(-1).payload.preferences.items.map(m=>m.category),['nutrition']);await click('action-confirm');
+ assert.equal(ac().at(-1).payload.preferences,undefined);await ask('Why is that better?');await click('continue-enable');assert.deepEqual(continuations().at(-1).payload.preferences.items.map(m=>m.category),['general','nutrition']);
+ await ask('Add milk to my grocery list');assert.equal(ap().at(-1).payload.preferences,undefined);await click('action-cancel');
+ await ask('Forget Quick dinners');assert.equal(els['memory-nutrition'].value,'');assert.ok(JSON.parse(deviceStorage.get(memoryKey)).items.some(m=>m.text==='Quick dinners'));await click('memory-save');assert.ok(!JSON.parse(deviceStorage.get(memoryKey)).items.some(m=>m.text==='Quick dinners'));
+ await click('memory-toggle');els['memory-fitness'].value='Eat 500 calories per day';await click('memory-save');assert.equal(els['memory-panel'].hidden,false);assert.ok(els['memory-feedback'].textContent.includes('restrictive diet'));assert.ok(JSON.parse(deviceStorage.get(memoryKey)).items.some(m=>m.category==='fitness'));await click('memory-cancel');
+ await click('sign-out');assert.equal(els['memory-fitness'].value,'');assert.equal(els['memory-panel'].hidden,true);listener({uid:'another-user'});await click('memory-toggle');assert.equal(els['memory-fitness'].value,'');await click('memory-cancel');
+ listener(null);await click('sign-in');assert.equal(els['memory-toggle'].textContent,'Memory on');await ask('Should I do supersets?');await click('chat-enable');assert.ok(general().at(-1).payload.preferences.items.some(m=>m.category==='fitness'));
+ await click('memory-toggle');els['memory-enabled'].checked=false;await click('memory-save');await ask('Should I use dumbbells?');await click('chat-enable');assert.equal(general().at(-1).payload.preferences,undefined);
+ await click('memory-toggle');els['memory-enabled'].checked=true;await click('memory-save');deviceStorage.delete(memoryKey);await ask('Should I do supersets?');await click('chat-enable');assert.equal(general().at(-1).payload.preferences,undefined);assert.equal(deviceStorage.has(memoryKey),false);
+ listener(null);await click('sign-in');await ask('Remember that I prefer supersets');await click('memory-save');assert.ok(deviceStorage.has(memoryKey));
+ await ask('Forget all preferences');assert.equal(els['memory-fitness'].value,'');await click('memory-save');assert.equal(deviceStorage.has(memoryKey),false);
+ await click('sign-out');
+ console.log('PASS: action and conversation regressions; separate threads, consent on resume, account isolation, controlled scoped preferences, memory commands, deletion and stale-tab safety.');
 })().catch(e=>{console.error(e);process.exit(1)});
