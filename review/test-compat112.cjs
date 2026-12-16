@@ -8,7 +8,8 @@ const {join}=require('node:path');
 const {validateCommand,createReview,confirmPlan}=require('../intelligence-alpha/action-provider.cjs');
 const {prepSignature}=require('../intelligence-alpha/grocery-action-plans.cjs');
 const text=name=>readFileSync(join(__dirname,'..',name),'utf8');
-const live=text('index.html');
+// Intentional 5.x fixture. A phone can still have the previous app open during an upgrade.
+const live=text('classic.html');
 const sample=JSON.parse(text('alpha.html').match(/const snapshot=("(?:\\.|[^"\\])*");\s*\/\/ LIVE_ENTRY_START/)[1]);
 function part(source,start,end){
  const i=source.indexOf(start),j=source.indexOf(end,i+start.length);

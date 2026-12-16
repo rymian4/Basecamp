@@ -1,5 +1,5 @@
-// A pinned, network-isolated planner editor for Alpha 11.3.
-const SNAPSHOT_SHA256='0ea1f1ab6867d1ba358716efed1a2a4b04ae32d6f730926c13beb0967d3de04c';
+// A pinned, network-isolated planner editor for Alpha 11.4.
+const SNAPSHOT_SHA256='53c3fb243f278f6cf4884b3c28b4b1c0cca6cf1b7b020de4dccde92bd98e4f1b';
 export const FRAME_PERMISSIONS='allow-scripts allow-modals allow-forms';
 export const STORAGE_KEYS=Object.freeze([
  'basecamp-v6-fitness-library-v1','basecamp-v6-exercise-catalog-v1',
@@ -25,7 +25,7 @@ async function extractSnapshot(source){
  const start='<script>const snapshot=',end=';\n// LIVE_ENTRY_START',i=source.indexOf(start),j=source.indexOf(end,i+start.length);
  ensure(i>=0&&j>i&&source.lastIndexOf(start)===i&&source.lastIndexOf(end)===j);
  const html=JSON.parse(source.slice(i+start.length,j));
- ensure(typeof html==='string'&&html.includes('App build 6.0.0-alpha.11.3'));
+ ensure(typeof html==='string'&&html.includes('App build 6.0.0-alpha.11.4'));
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(html));
  ensure([...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,'0')).join('')===SNAPSHOT_SHA256);
  return html;
@@ -34,6 +34,8 @@ async function extractSnapshot(source){
 // The host receives only a route, never search terms, field contents or chat text.
 function connectEditor(send){
  const launcher=document.getElementById('alpha-intelligence'),access=document.getElementById('alpha-access');
+ const indicator=document.getElementById('release-sync');
+ if(indicator)indicator.onclick=()=>send({type:'sync'});
  const routes={
   home:()=>showTab('home'),nutrition:()=>homeOpenMeals(),
   // Return to the active session without selecting a new date or rebuilding it.
@@ -99,6 +101,12 @@ function connectEditor(send){
   window.scrollTo({top,left,behavior:'instant'});
  }
  return {
+  status(key){
+   if(indicator&&['connected','busy','attention'].includes(key)){
+    indicator.dataset.state=key;
+    indicator.setAttribute('aria-label',key==='busy'?'Syncing changes':key==='attention'?'Check sync details':'Synced · View sync details');
+   }
+  },
   busy,apply,wait:()=>{waiting=true},
   focus:()=>{(opener===access&&access.closest('dialog[open]')?access:launcher).focus({preventScroll:true})},
   navigate(destination){
@@ -258,6 +266,10 @@ function sandboxPage(snapshot,origin){
    port.onmessage=({data:msg})=>{
     if(failed||!msg||typeof msg!=='object'||Array.isArray(msg))return;
     const {type,id,data}=msg,n=Object.keys(msg).length;
+    if(type==='guard'&&n===2&&Number.isSafeInteger(id)){
+     port.postMessage({type:'can-leave',id,ok:!scheduled&&!applying&&!ui.busy()&&encodeState()===previous});return;
+    }
+    if(type==='status'&&n===2)return ui.status(msg.state);
     if(type==='focus'&&n===1)return ui.focus();
     if(type==='navigate'&&n===2)return ui.navigate(msg.destination);
     if(type!=='refresh'||!Number.isSafeInteger(id)||id<1)return;

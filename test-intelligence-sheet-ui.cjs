@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const prod=fs.readFileSync('index.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8'),part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i);return s.slice(i+a.length,j)};
+// The original 5.x planner still needs to interoperate with the current chat client.
+const prod=fs.readFileSync('classic.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8'),part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i);return s.slice(i+a.length,j)};
 const code=part(prod,'// INTELLIGENCE_SHEET_START','// INTELLIGENCE_SHEET_END'),entry=part(chat,'// ENTRY_CONTEXT_START','// ENTRY_CONTEXT_END');
 const {embeddedPlanner,intelligenceEmbeddedContext}=new Function(entry+';return {embeddedPlanner,intelligenceEmbeddedContext};')();
 const {intelligenceSheetUrl,intelligenceSheetMessage}=new Function(code+';return {intelligenceSheetUrl,intelligenceSheetMessage};')();
@@ -10,7 +11,9 @@ assert.equal(embedded.section,'nutrition');assert.equal(embedded.href,url+'&embe
 for(const bad of ['https://else.test/Basecamp/intelligence-actions.html?from=nutrition&source=planner&return=nutrition','./alpha.html?from=nutrition&source=planner&return=nutrition',url+'&from=life',url+'&private=secret',url.replace('return=nutrition','return=life'),url.replace('source=planner','source=alpha')])assert.equal(intelligenceSheetUrl(bad,base),null,bad);
 assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,base,true),true);
 assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,origin+'/Basecamp/',true),true);
-for(const [href,framed] of [[base,false],[origin+'/other.html',true],['https://else.test/Basecamp/index.html',true],['',true]])assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,href,framed),false);
+const classic=origin+'/Basecamp/classic.html';
+assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,classic,true),true);
+for(const [href,framed] of [[classic,false],[origin+'/other/classic.html',true],['https://else.test/Basecamp/classic.html',true],[base,false],[origin+'/other.html',true],['https://else.test/Basecamp/index.html',true],['',true]])assert.equal(embeddedPlanner(new URL(embedded.href).search,embedded.href,href,framed),false);
 assert.equal(embeddedPlanner('?embed=1&embed=1&source=planner',url,base,true),false);
 assert.equal(intelligenceEmbeddedContext({type:'basecamp:intelligence-context',section:'fitness'}),'fitness');
 for(const data of [{type:'basecamp:intelligence-context',section:'constructor'},{type:'basecamp:intelligence-context',section:'fitness',notes:'private'},null,[]])assert.equal(intelligenceEmbeddedContext(data),null);

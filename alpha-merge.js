@@ -127,8 +127,19 @@ function mergeLog(r,b,d){
   }
   return out;
 }
+function hasProgress(log){
+  if(log.finishedAt||log.dayType||log.status&&log.status!=='planned'||!Array.isArray(log.exercises))return true;
+  if(log.exercises.some(item=>item?.skipped===true))return true;
+  const entered=value=>value!==undefined&&value!==null&&value!=='';
+  return Object.values(log.sets||{}).some(rows=>Object.values(rows||{}).some(entry=>entry!=null&&(
+    !map(entry)||entry.done===true||entered(entry.weight)||entered(entry.actualReps)||
+    Object.keys(entry).some(key=>!['done','weight','actualReps'].includes(key)))));
+}
 function session(r,b,d){
   if(same(b,d))return r;
+  // Moving an unstarted session onto a rest day can swap their dates. A
+  // completed day or even one logged actual must never turn into planned rest.
+  if(d[2]&&b[0]&&hasProgress(b[0]))conflict();
   const merged=choose(r,b,d,()=>{
     if(r[1]||b[1]||d[1]||r[2]||b[2]||d[2])conflict();
     return [mergeLog(r[0],b[0],d[0]),d[1],d[2]];

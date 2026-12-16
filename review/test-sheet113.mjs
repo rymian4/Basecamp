@@ -47,7 +47,7 @@ test('only section-specific return destinations yield an Alpha sheet URL',()=>{
  for(const [section,choices] of Object.entries(routes)){
   for(const dest of new Set(Object.values(routes).flat())){
    assert.equal(chatRoute(request(section,dest)),choices.includes(dest)?
-    './intelligence-actions.html?from='+section+'&source=planner&return='+dest+'&embed=1&build=11.3&alpha=1':null);
+    './intelligence-actions.html?from='+section+'&source=planner&return='+dest+'&embed=1&build=11.4&alpha=1':null);
   }
  }
  for(const invalid of [null,[],{},request('constructor'),request('home','home&user=x'),

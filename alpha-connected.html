@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#243447">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com; frame-src 'self' https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
-<title>My data · Basecamp Alpha 11.3</title>
+<title>My data · Basecamp Alpha 11.4</title>
 <style>
 :root{font:15px/1.5 system-ui,-apple-system,sans-serif;color:#1b2938;background:#f5f6f8;color-scheme:light}
 *{box-sizing:border-box}
@@ -83,19 +83,39 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
 #chat-state{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;text-align:center;background:inherit;font-size:14px}
 #chat-host{background:inherit}
 @media(prefers-color-scheme:dark){#chat-sheet{background:#1b222c;color:#f1f4f8;border-color:#303943}#chat-bar{border-color:#303943}}
+/* Protect the frame itself. Embedded documents don't consistently receive
+   the outer window's home indicator and camera insets. */
+@media(max-width:700px), (pointer:coarse) and (max-height:500px){
+ :root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ :where(button,a,summary){touch-action:manipulation}
+ main{width:min(450px,calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ body.viewing header{flex:none;padding-block:env(safe-area-inset-top) 0}
+ #toolbar button,#chat-close,.actions button,#activity-done{min-height:44px}
+ #toolbar button:not(#sync-details){position:relative;flex:none;white-space:nowrap;min-height:36px;margin-block:4px}
+ #toolbar button:not(#sync-details)::after{content:"";position:absolute;inset:-5px -1px}
+ #activity-dialog,#changes{overflow-wrap:anywhere;overscroll-behavior:contain}
+ #preview,#chat-sheet{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
+ #preview iframe,#chat-host iframe{min-width:0;display:block}
+ #chat-sheet{padding-top:max(0px,calc(env(safe-area-inset-top) - var(--chat-space,0px)))}
+ #chat-close{width:44px}
+ #chat-bar{padding-block:2px}
+ body[data-soft-keyboard] :is(#preview,#chat-sheet){padding-bottom:0}
+ body.viewing[data-soft-keyboard]:not(:has(#chat-sheet[open])){position:fixed;inset:var(--visible-top) 0 auto;height:var(--visible-height)}
+ body[data-soft-keyboard] #chat-bar{padding-block:0}
+}
 </style>
 <link rel="stylesheet" href="./intelligence-access.css?build=11.1">
 </head>
 <body>
 <header>
- <strong id="brand">Basecamp · Alpha 11.3</strong>
- <a href="./alpha.html?build=11.3" id="back">Sample preview</a>
- <div id="toolbar" hidden><button id="sync-details" type="button" aria-haspopup="dialog" aria-controls="activity-dialog" title="View sync details"><span id="sync-state" role="status">Alpha 11.3</span><span aria-hidden="true">›</span></button><button id="review" hidden>Review</button><button id="refresh" type="button">Reload</button><button id="close" type="button">Close</button></div>
+ <strong id="brand">Basecamp · Alpha 11.4</strong>
+ <a href="./alpha.html?build=11.4" id="back">Sample preview</a>
+ <div id="toolbar" hidden><button id="sync-details" type="button" aria-haspopup="dialog" aria-controls="activity-dialog" title="View sync details"><span id="sync-state" role="status">Alpha 11.4</span><span aria-hidden="true">›</span></button><button id="review" hidden>Review</button><button id="refresh" type="button">Reload</button><button id="close" type="button">Close</button></div>
 </header>
 <main id="landing">
  <section>
   <h1>Open your planner</h1>
-  <p>Use your saved Basecamp data in Alpha 11.3. Planner edits stay in this tab until you choose <strong>Review</strong> and <strong>Save to Basecamp</strong>.</p>
+  <p>Use your saved Basecamp data in Alpha 11.4. Planner edits stay in this tab until you choose <strong>Review</strong> and <strong>Save to Basecamp</strong>.</p>
   <p id="explanation">Intelligence uses your saved data and sharing settings. Changes you confirm in chat save immediately. This tab keeps a recovery draft for other edits.</p>
   <p id="account" hidden></p>
   <div class="actions">
@@ -116,6 +136,9 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  <p id="activity-live" role="status"></p>
  <dl><dt>Last workout import</dt><dd id="activity-workout"></dd><dt>Latest health export</dt><dd id="activity-health"></dd></dl>
  <p id="activity-warning" hidden></p>
+ <p id="rest-note" hidden></p>
+ <button id="protect-rest" type="button" hidden></button>
+ <p id="rest-feedback" role="status"></p>
  <footer><button type="button" id="activity-done" class="primary">Done</button></footer>
 </dialog>
 <dialog id="chat-sheet" aria-labelledby="chat-title">
@@ -135,6 +158,6 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  <footer><button id="back-edit">Back</button><button id="save" class="primary">Save to Basecamp</button></footer>
 </dialog>
 <script src="./intelligence-access.js?build=11.1"></script>
-<script type="module" src="./alpha-connected.js?build=11.3"></script>
+<script type="module" src="./alpha-connected.js?build=11.4"></script>
 </body>
 </html>

@@ -131,6 +131,29 @@
  .head .account{flex:0 0 auto}
 }
 @media(max-width:355px){.head{flex-wrap:wrap}.head .account{margin-left:auto}}
+@media(max-width:700px), (pointer:coarse) and (max-height:500px){
+ :root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ :where(button,a,summary,label){touch-action:manipulation}
+ #workspace :is(textarea,select,input:not([type=checkbox],[type=radio])){font-size:16px;min-width:0;scroll-margin-block:12px}
+ #workspace #send{min-width:44px;min-height:44px}
+ #workspace .planner-link{min-height:40px}
+ #workspace .thread-bar button{min-height:38px}
+ #workspace[data-connected-alpha] .composer-area{padding-bottom:6px}
+}
+/* A phone keyboard can shrink the embedded chat below the full-page
+   breakpoint. Keep the composer and a scrollable conversation together.
+   Long action reviews continue to scroll as ordinary documents. */
+@media(max-width:700px) and (max-height:480px){
+ #workspace[data-embedded="planner"][data-layout="chat"]{display:flex;height:100dvh;min-height:0}
+ #workspace[data-embedded="planner"][data-layout="chat"] .panel{display:flex;overflow:auto;overscroll-behavior:contain}
+ #workspace[data-embedded="planner"][data-layout="chat"] .panel>.chat-window{display:flex;min-height:92px}
+ #workspace[data-embedded="planner"][data-layout="chat"] .chat-log{min-height:0;max-height:none;padding:8px 11px;gap:8px}
+ #workspace[data-embedded="planner"][data-layout="chat"] .composer-area{padding:5px 10px}
+ #workspace[data-embedded="planner"][data-layout="chat"] .compose{padding:2px 4px}
+ #workspace[data-embedded="planner"][data-layout="chat"] .compose textarea{max-height:22dvh}
+ #workspace[data-embedded="planner"][data-layout="chat"] .composer-caption{margin-top:3px}
+ #workspace[data-embedded="planner"][data-layout="chat"]:has(#question:focus) .thread-bar{display:none}
+}
 </style><link rel="stylesheet" href="./intelligence-access.css?build=11.1"></head><body><main class="outer" id="workspace">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a id="return-alpha" href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
@@ -305,7 +328,7 @@ function plannerEntryReturn(search,section){
   if(sources.length!==1||sources[0]!=='planner')return null;
   const choices=Object.hasOwn(PLANNER_RETURN_CHOICES,section)?PLANNER_RETURN_CHOICES[section]:PLANNER_RETURN_CHOICES.home;
   const target=returns.length===1&&choices.includes(returns[0])?returns[0]:choices[0];
-  return {label:PLANNER_RETURN_LABELS[target],href:'./index.html?bc-open='+target+'&bc-intelligence=1&build=5.3.18.22'};
+  return {label:PLANNER_RETURN_LABELS[target],href:'./index.html?bc-open='+target+'&bc-intelligence=1&build=6.0.0'};
  }catch{return null;}
 }
 function canReturnThroughHistory(referrer,href,length,section){
@@ -318,7 +341,7 @@ function canReturnThroughHistory(referrer,href,length,section){
 function embeddedPlanner(search,href,parentHref,framed){
  if(!framed||!parentHref)return false;
  try{const q=new URLSearchParams(search),p=new URL(parentHref),expected=new URL('./index.html',href),root=new URL('./',href);
-  return q.getAll('embed').length===1&&q.get('embed')==='1'&&q.getAll('source').length===1&&q.get('source')==='planner'&&p.origin===expected.origin&&[expected.pathname,root.pathname].includes(p.pathname);
+  return q.getAll('embed').length===1&&q.get('embed')==='1'&&q.getAll('source').length===1&&q.get('source')==='planner'&&p.origin===expected.origin&&[expected.pathname,root.pathname,new URL('./classic.html',href).pathname].includes(p.pathname);
  }catch{return false;}
 }
 function intelligenceEmbeddedContext(data){
@@ -330,15 +353,25 @@ function intelligenceEmbeddedContext(data){
 // Alpha request must never fall through to standalone account storage.
 function alphaSheetMode(win){
  const q=new URLSearchParams(win.location.search);
- let requested=q.has('alpha');
+ let requested=q.has('alpha')||q.has('release');
  try{
   if(win.parent&&win.parent!==win){
    const parent=new URL(win.parent.location.href),expected=new URL('./alpha-connected.html',win.location.href);
+   if(q.has('release')){
+    const paths=[new URL('./index.html',expected).pathname,new URL('./',expected).pathname];
+    const keys=['from','source','return','embed','build','release'],from=q.get('from');
+    if(parent.origin===expected.origin&&paths.includes(parent.pathname)&&
+       [...q].length===keys.length&&keys.every(k=>q.getAll(k).length===1)&&
+       q.get('release')==='1'&&q.get('embed')==='1'&&q.get('source')==='planner'&&q.get('build')==='6.0.0'&&
+       Object.hasOwn(PLANNER_RETURN_CHOICES,from)&&PLANNER_RETURN_CHOICES[from].includes(q.get('return'))&&
+       typeof win.parent.basecampAlphaAccountMatches==='function')return 'production';
+    return 'blocked';
+   }
    if(parent.origin===expected.origin&&parent.pathname===expected.pathname){
     requested=true;
     const from=q.get('from'),keys=['from','source','return','embed','build','alpha'];
     if([...q].length===keys.length&&keys.every(k=>q.getAll(k).length===1)&&
-       q.get('alpha')==='1'&&q.get('embed')==='1'&&q.get('source')==='planner'&&q.get('build')==='11.3'&&
+       q.get('alpha')==='1'&&q.get('embed')==='1'&&q.get('source')==='planner'&&['11.3','11.4'].includes(q.get('build'))&&
        Object.hasOwn(PLANNER_RETURN_CHOICES,from)&&PLANNER_RETURN_CHOICES[from].includes(q.get('return'))&&
        typeof win.parent.basecampAlphaAccountMatches==='function')return 'connected';
    }
@@ -346,19 +379,19 @@ function alphaSheetMode(win){
  }catch{}
  return requested?'blocked':'regular';
 }
-const sheetMode=alphaSheetMode(window),inAlphaSheet=sheetMode==='connected',alphaRequested=sheetMode!=='regular';
+const sheetMode=alphaSheetMode(window),inAlphaSheet=sheetMode==='connected'||sheetMode==='production',alphaRequested=sheetMode!=='regular';
 const alphaSessionHint='Close Intelligence and reopen your planner to reconnect your account.';
 if(alphaRequested){
  $('sign-in').hidden=true;$('sign-out').hidden=true;
  $('workspace').dataset.connectedAlpha='1';
  $('info').textContent='Uses your saved planner. Confirmed changes save immediately.';
  $('intro-copy').textContent='Connecting to your planner…';
- document.title='Basecamp Intelligence · Alpha 11.3';
+ document.title=sheetMode==='production'?'Basecamp Intelligence':'Basecamp Intelligence · Alpha 11.4';
 }
 function alphaAccountMatches(account){
  try{
   return inAlphaSheet&&!!account?.uid&&auth.currentUser?.uid===account.uid&&
-   alphaSheetMode(window)==='connected'&&window.parent.basecampAlphaAccountMatches(window,account.uid)===true;
+   alphaSheetMode(window)===sheetMode&&window.parent.basecampAlphaAccountMatches(window,account.uid)===true;
  }catch{return false;}
 }
 function chatApp(){
@@ -368,6 +401,10 @@ function chatApp(){
  }
  if(inAlphaSheet){
   try{
+   if(sheetMode==='production'){
+    const app=initializeApp(config);
+    return {app,auth:getAuth(app)};
+   }
    const app=initializeApp(config,'basecamp-planner-preview-11');
    const auth=initializeAuth(app,{persistence:browserSessionPersistence,popupRedirectResolver:browserPopupRedirectResolver});
    return {app,auth};
@@ -1061,7 +1098,7 @@ function plannerDestinationForAction(type){
  return null;
 }
 function plannerUrl(destination){
- return typeof destination==='string'&&Object.hasOwn(PLANNER_DESTINATIONS,destination)?'./index.html?bc-open='+destination+'&build=5.3.18.22':null;
+ return typeof destination==='string'&&Object.hasOwn(PLANNER_DESTINATIONS,destination)?'./index.html?bc-open='+destination+'&build=6.0.0':null;
 }
 function recordReplyDestinations(node,destinations){
  const targets=[...new Set(destinations.filter(d=>plannerUrl(d)!==null))];

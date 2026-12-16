@@ -35,7 +35,8 @@ test('only the pinned Alpha renders, with no sample seeding, cloud paths or expo
  assert.match(frame,/let state=\{\.\.\.defaultState\(\),\.\.\.window.takePreviewCopy\(\)\}/);
  assert.doesNotMatch(frame,/\.cloudSave|setDoc|onSnapshot|\bfetch\(|seedDemo|a7[34]Seed|\.localStorage|\.sessionStorage|\bdailyTemplate\b|navigator.clipboard|type="file"|importWorkoutFile|importNutritionFile|togglePasteWorkout|toggleNutritionPaste|allowWorkoutAutoImport|b53162CopyPrep|\.openIntegrationStatus|<script[^>]+src=/);
  for(const [,body] of frame.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(body);
- assert.doesNotMatch(controller,/setDoc\(|updateDoc|deleteDoc|localStorage|cloudSave|signInWithRedirect/);
+ assert.doesNotMatch(controller,/setDoc\(|updateDoc|deleteDoc|cloudSave/);
+ assert.match(controller,/production\s*\?\s*window\.localStorage\s*:\s*window\.sessionStorage/);
  assert.match(controller,/await syncPlanner\(/);
  assert.match(controller,/browserSessionPersistence/);
  assert.match(controller,/initializeApp\(CONFIG,'basecamp-planner-preview-11'\)/);
@@ -84,7 +85,7 @@ async function harness({storage=new Map(),blocked=false}={}){
  const start=new Function('window','document','location','fetch','confirm','modules','setTimeout',
   'const {'+Object.keys(modules).join(',')+'}=modules;\n'+source
  )(window,document,{origin:'https://example.test'},async (url,opts)=>{
-  assert.equal(url,'./alpha.html?build=11.3');
+  assert.equal(url,'./alpha.html?build=11.4');
   assert.equal(opts.credentials,'omit');
   assert.equal(opts.cache,'no-store');
   return {ok:true,text:async()=>alpha}
