@@ -140,9 +140,13 @@ assert.deepEqual(plan('What is the capital of France?',opts).scopes,[]);
 assert.equal(plan('Compare yesterday and today',opts).unsupported,true);
 assert.equal(plan('What did I do last week?',opts).unsupported,true);
 class El{
- constructor(id='',tag='div'){this.id=id;this.tag=tag;this.children=[];this.dataset={};this.hidden=false;this.disabled=false;this.value='';this._text='';this.handlers={};this.validity={valid:true};this.attributes={};this.className='';this.parent=null;}
- addEventListener(n,f){this.handlers[n]=f;}append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}}
- remove(){if(this.parent)this.parent.children=this.parent.children.filter(n=>n!==this);}
+ constructor(id='',tag='div'){this.id=id;this.tag=tag;this.children=[];this.dataset={};this.hidden=false;this.disabled=false;this.value='';this._text='';this.handlers={};this.validity={valid:true};this.attributes={};this.className='';this.parent=null;this.style={};this._scrollTop=0;this.clientHeight=0;this.scrollHeight=0;this.offsetHeight=0;this.scrolls=[];}
+ addEventListener(n,f){this.handlers[n]=f;}append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}this.reflow();}
+ reflow(){if(!this.geometry)return;let h=0;for(const n of this.children){n.absoluteTop=h;n.offsetHeight=n.textContent.length>1000?760:48;h+=n.offsetHeight;}this.scrollHeight=h;this.scrollTop=this.scrollTop;}
+ get scrollTop(){return this._scrollTop;}set scrollTop(v){this._scrollTop=this.geometry?Math.min(Math.max(0,v),Math.max(0,this.scrollHeight-this.clientHeight)):v;}
+ getBoundingClientRect(){return {top:this.parent?.geometry?(this.absoluteTop||0)-this.parent.scrollTop:0};}
+ scrollIntoView(options){this.scrolls.push(options);}
+ remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent.reflow();}}
  replaceChildren(...nodes){this.children=[];this._text='';this.append(...nodes);}
  setAttribute(k,v){this.attributes[k]=v;}
  querySelectorAll(s){return s==='.turn'?this.children.filter(n=>n.className.split(' ').includes('turn')):[];}
@@ -156,7 +160,7 @@ class El{
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
  const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',handoffName='basecampIntelligenceHandoff',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
- const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false,chatFails=false,chatAnswer=null;
+ const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false,chatFails=false,chatAnswer=null,chatGate=null;
  const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName,continueName,refineName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,[mealPlanName,refineName].includes(n)?125000:n===handoffName?50000:[planName,chatName,modelName,continueName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
   if(payload.preferences){
@@ -181,7 +185,7 @@ class El{
    if(final==='Use that recipe')return {data:{mode:'conversation-handoff',result:{kind:'conversation'}}};
    return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Dumbbell bench press',date:payload.today,today:payload.today}}}};
   }
-  if(n===chatName){if(chatFails){chatFails=false;throw {code:'functions/unavailable'};}assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:chatAnswer??'**General advice** <img src=x>\n- A useful comparison'}};}
+  if(n===chatName){if(chatGate)await chatGate;if(chatFails){chatFails=false;throw {code:'functions/unavailable'};}assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:chatAnswer??'**General advice** <img src=x>\n- A useful comparison'}};}
 
   if(n===mealContextName){
    assert.deepEqual(Object.keys(payload).sort(),['date',...(payload.end?['end']:[]),'mealTypes',...(payload.mode?['mode']:[]),'review','scopes','today']);assert.equal(payload.review,true);
@@ -646,5 +650,28 @@ class El{
  chatAnswer='Contact someone@example.invalid for details';await click('clear');await ask('Explain a workout technique');await click('chat-enable');chatAnswer=null;await ask('What is my workout today?');assert.equal(els['discussion-bridge'].hidden,true);await click('cancel-review');
  await click('clear');await ask('Should I use dumbbells?');await click('chat-enable');await click('thread-new');await click('thread-toggle');await selectThread('Should I use dumbbells?');await ask('What is my workout today?');assert.equal(els['discussion-bridge'].hidden,true);await click('cancel-review');await click('sign-out');
  assert.equal(els['discussion-bridge'].hidden,true);assert.equal(els['discussion-text'].textContent,'');
- console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes.');
+ // Chat viewport, safe rendering, scroll-to-start and preserving the reader's position.
+ await click('sign-in');assert.equal(els.workspace.dataset.layout,'chat');assert.equal(els['chat-window'].hidden,false);
+ els.log.geometry=true;els.log.clientHeight=300;els.log.reflow();
+ const longTableAnswer='## Workout comparison\n| **Option** | Sets | Notes |\n| --- | ---: | --- |\n| Dumbbells | 3 | <img src=x onerror=alert(1)> |\n| Barbell | 4 | More stability |\n\n'+('A longer explanation of this recommendation.\n').repeat(35)+'\n```\n| code | sample |\n| --- | --- |\n| 1 | 2 |\n```';
+ chatAnswer=longTableAnswer;await ask('Compare two lifting techniques');await click('chat-enable');chatAnswer=null;
+ assert.equal(els.workspace.dataset.layout,'chat');const longReply=els.log.children.at(-1);
+ assert.equal(longReply.children[0].tag,'h3');const tableWrap=longReply.children.find(n=>n.className==='reply-table');
+ assert.ok(tableWrap);assert.equal(tableWrap.children[0].tag,'table');assert.equal(tableWrap.children[0].children[0].children[0].children[1].className,'cell-right');
+ assert.ok(tableWrap.textContent.includes('<img src=x onerror=alert(1)>'));assert.equal(tableWrap.children[0].children[1].children.length,2);
+ assert.equal(longReply.children.filter(n=>n.className==='reply-table').length,1);assert.ok(longReply.children.at(-1).textContent.includes('| code | sample |'));assert.equal(longReply.children.at(-1).tag,'pre');
+ assert.ok(els.log.scrollTop<els.log.scrollHeight-els.log.clientHeight);assert.ok(Math.abs(longReply.getBoundingClientRect().top-12)<=1);assert.equal(els['jump-latest'].hidden,false);
+ await click('jump-latest');assert.equal(els.log.scrollTop,els.log.scrollHeight-els.log.clientHeight);assert.equal(els['jump-latest'].hidden,true);
+ let resolveChat;chatGate=new Promise(r=>{resolveChat=r;});chatAnswer=longTableAnswer;
+ await ask('Can you explain more?');assert.equal(els.question.disabled,true);
+ els.log.scrollTop=0;els.log.handlers.scroll();assert.equal(els['jump-latest'].hidden,false);
+ resolveChat();await new Promise(r=>setImmediate(r));chatGate=null;chatAnswer=null;
+ assert.equal(els.question.disabled,false);assert.equal(els.log.scrollTop,0);assert.equal(els['jump-latest'].hidden,false);await click('jump-latest');assert.equal(els.log.scrollTop,els.log.scrollHeight-els.log.clientHeight);
+ // Review, chat list, memory and consent must not be trapped in the fixed-height shell.
+ await ask('What is my workout today?');assert.equal(els.workspace.dataset.layout,'review');assert.ok(els['review-flow'].scrolls.length>0);assert.equal(els['jump-latest'].hidden,true);await click('cancel-review');assert.equal(els.workspace.dataset.layout,'chat');
+ await click('memory-toggle');assert.equal(els.workspace.dataset.layout,'review');assert.equal(els['chat-window'].hidden,true);await click('memory-cancel');assert.equal(els.workspace.dataset.layout,'chat');assert.equal(els['chat-window'].hidden,false);
+ await click('thread-toggle');assert.equal(els.workspace.dataset.layout,'review');assert.equal(els['chat-window'].hidden,true);await click('thread-toggle');assert.equal(els.workspace.dataset.layout,'chat');
+ await ask('Generate a dinner for tomorrow');assert.equal(els.workspace.dataset.layout,'review');await click('mealplan-go');assert.equal(els.workspace.dataset.layout,'review');assert.ok(els['action-panel'].scrolls.length>0);await click('action-cancel');assert.equal(els.workspace.dataset.layout,'chat');
+ await click('clear');assert.equal(els['jump-latest'].hidden,true);await click('sign-out');assert.equal(els.workspace.dataset.layout,'welcome');
+ console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables and scroll anchoring.');
 })().catch(e=>{console.error(e);process.exit(1)});
