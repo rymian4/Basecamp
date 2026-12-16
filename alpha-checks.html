@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
-<title>Basecamp Alpha 11.1 · Sample interface checks</title>
+<title>Basecamp Alpha 11.2 · Sample interface checks</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#182436;background:#f4f6f8}
 body{max-width:920px;margin:30px auto;padding:0 16px}
@@ -16,8 +16,8 @@ iframe{display:block;border:0;position:absolute;top:0;left:0}
 #lab{position:relative;overflow:hidden;height:1px;width:1px;pointer-events:none}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
-<h1>Basecamp Alpha 11.1 checks</h1>
-<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at three widths. Skips real accounts, saves, deletes, imports and live Intelligence.</p>
+<h1>Basecamp Alpha 11.2 checks</h1>
+<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at three widths. Checks edits against an in-memory planner. Skips real accounts, cloud writes, imports and live Intelligence.</p>
 <button id="again" type="button">Run again</button>
 <p id="result" role="status"></p><main id="reports"></main><div id="lab" aria-hidden="true" inert></div>
 <script>
@@ -289,9 +289,10 @@ async function viewport(source,width,height){
 }
 // Two additional fixtures run the same offline renderer as My data. No sign-in, provider or real records.
 async function checkPrivate(source,withRecords){
- const {sandboxPage,confirmedCopy,extractSnapshot}=await import('./alpha-sandbox.js?build=11.1.1');
+ const {equal,readPlanner,proposedPlanner,describeChanges,syncPlanner,recoverDraft,draftText}=await import('./alpha-sync.js?build=11.2');
+ const {sandboxPage,extractSnapshot}=await import('./alpha-sandbox.js?build=11.2');
  const html=await extractSnapshot(source),frame=document.createElement('iframe'),card=document.createElement('article');
- const title=make('h2','Planner copy · '+(withRecords?'Test records':'Empty account'));
+ const title=make('h2','Edit & recover · '+(withRecords?'Test records':'Empty account'));
  card.append(title,make('p','Checking sandbox…'));byId('reports').append(card);
  const sample={menu:{},groceries:[],prep:[],progress:[]};
  if(withRecords){
@@ -301,7 +302,8 @@ async function checkPrivate(source,withRecords){
   sample.workoutLogs={[date]:{title:'Fixture session',status:'planned',exercises:[{id:'a',name:'Fixture movement',sets:2,reps:'8',rest:'30 sec',block:'Lift'}],sets:{}}};
   sample.todoItems={id1:{type:'task',title:'Fixture reminder',id:'id1',date,listId:'builtin-todos'}};
  }
- const copy=confirmedCopy({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data:sample})});
+ const snapshot=data=>({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
+ const copy=readPlanner(snapshot(sample));
  const test=()=>{
   const send=value=>window.parent.postMessage(value,'*');
   window.addEventListener('error',e=>send('fixture-error-'+e.lineno+'-'+String(e.message).slice(0,130)));
@@ -318,7 +320,12 @@ async function checkPrivate(source,withRecords){
     for(const area of ['fitness','nutrition','life','health','goals'])openProgress(area);
     toggleAppSettings();toggleAppSettings();showTab('home');
     if(Object.keys(state.workoutLogs).length&&(!root.textContent.includes('Fixture session')||!root.textContent.includes('Fixture breakfast')))throw Error('Missing record on dashboard');
-    send('fixture-passed');
+    if(state.groceries.length){
+     showTab('groceries');
+     document.querySelector('#grocerygroups input[type=checkbox]').click();
+    }else{
+     flWrite([{id:'tmp',name:'Test workout',exercises:[]}]);
+    }
    }catch(e){send('fixture-error-'+String(e.message).slice(0,110)+' at '+String(e.stack?.split('\n')?.[1]).slice(0,85))}
   });
  };
@@ -330,9 +337,30 @@ async function checkPrivate(source,withRecords){
   function receive(event){
    if(event.origin!=='null'||event.source!==frame.contentWindow)return;
    if(typeof event.data==='string'&&event.data.startsWith('fixture-error-'))return finish(event.data.slice(14,215));
-   if(event.data==='fixture-passed')return finish('Passed');
+
    if(event.data!=='basecamp:preview-port'||port||event.ports.length!==1)return;
-   port=event.ports[0];port.onmessage=e=>{if(e.data==='ready')frame.contentWindow.postMessage('fixture-run','*');else if(e.data==='failed')setTimeout(()=>finish('Boot error'),200)};
+   let initial;
+   port=event.ports[0];port.onmessage=async e=>{
+    const msg=e.data;
+    if(msg==='failed')return setTimeout(()=>finish('Boot error'),200);
+    if(msg.type==='ready'){
+     if(!equal(copy,msg.data))return finish('Unexpected startup mutation');
+     initial=msg.data;frame.contentWindow.postMessage('fixture-run','*');return;
+    }
+    if(msg.type!=='edit'||!initial)return finish('Unexpected edit envelope');
+    try{
+     const desired=proposedPlanner(copy,initial,msg.data);
+     if(describeChanges(copy,desired).length!==1)return finish('Unexpected fields changed while browsing');
+     const remote={...sample,goals:{steps:8800}},saved=recoverDraft(draftText('demo',copy,desired),'demo',remote);
+     if(saved.desired.goals.steps!==8800)return finish('Draft lost a new goal');
+     let patch;
+     const merged=await syncPlanner({base:copy,desired,ref:'sample',current:()=>true,serverTimestamp:()=>42,
+      runTransaction:(_,fn)=>fn({get:()=>snapshot(remote),update:(ref,change)=>{patch=change}})});
+     if(merged.written.length!==1||merged.planner.goals.steps!==8800||!patch||Object.keys(patch).length!==2)return finish('Unexpected transaction mask');
+     if(withRecords?!patch['data.groceries']?.[0]?.checked:!patch['data.alphaStorage']?.['basecamp-v6-fitness-library-v1'])return finish('Missing edit');
+     finish('Passed');
+    }catch{finish('Edit or draft recovery failed')}
+   };
    port.postMessage(copy);
   }
   window.addEventListener('message',receive);frame.srcdoc=contents;byId('lab').append(frame);
@@ -344,7 +372,7 @@ async function run(){
  const button=byId('again');if(button.disabled)return;button.disabled=true;byId('reports').replaceChildren();
  byId('result').textContent='Loading the public sample…';
  try{
-  const request=await fetch('./alpha.html?build=11.1.1',{cache:'no-store',credentials:'omit',redirect:'error'});
+  const request=await fetch('./alpha.html?build=11.2',{cache:'no-store',credentials:'omit',redirect:'error'});
   if(!request.ok)throw Error('Sample unavailable');
   const text=await request.text(),match=text.match(/const snapshot=("(?:\\.|[^"\\])*");\s*\/\/ LIVE_ENTRY_START/);
   if(!match)throw Error('Could not locate sample');
