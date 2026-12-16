@@ -34,13 +34,16 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/basecampBetaMembers/$(userId)).data.active == true;
     }
     function boundedMap(d, k, n) {
-      return d.get(k, {}) is map && d.get(k, {}).size() <= n;
+      let value = d.get(k, {});
+      return value is map && value.size() <= n;
     }
     function boundedList(d, k, n) {
-      return d.get(k, []) is list && d.get(k, []).size() <= n;
+      let value = d.get(k, []);
+      return value is list && value.size() <= n;
     }
     function boundedString(d, k, n) {
-      return d.get(k, '') is string && d.get(k, '').size() <= n;
+      let value = d.get(k, '');
+      return value is string && value.size() <= n;
     }
     function validStorage(s) {
       return s is map && s.keys().hasOnly(['basecamp-v6-fitness-library-v1', 'basecamp-v6-exercise-catalog-v1', 'basecamp-v6-nav-order', 'basecamp-v6-modules', 'basecamp-alpha-list-order-v1', 'basecamp-todo-tab-default-v1', 'basecamp-home-layout-v1', 'basecamp-hide-purchased'])
@@ -100,7 +103,7 @@ service cloud.firestore {
     }
     function betaEditOnly() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data','updatedAt'])
-        && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['alphaStorage', 'bodyMeasurements', 'customListEntries', 'customLists', 'dailyCheckins', 'foodLibrary', 'goals', 'habitCategories', 'habitCategoryOrder', 'habitOrder', 'mealEntries', 'mealLibrary', 'mealOrder', 'mealWeekPlans', 'nutritionFavorites', 'performanceGoals', 'preferences', 'prepMealChecks', 'recipeLibrary', 'todoCategories', 'trainingPrograms', 'trainingProgramRuns', 'workoutLogs', 'workoutRemovedDates', 'trainingRestDays', 'todoCompletions', 'habitMissed', 'recurringCompletionDays', 'todoItems', 'mealGroceryReview', 'mealLibraryLayout', 'groceries', 'prep', 'prepTasks']);
+        && !request.resource.data.data.diff(resource.data.data).affectedKeys().hasAny(['menu','progress','workoutTemplates']);
     }
     match /users/{userId}/planner/{documentId} {
       // Exact pre-beta principal/path, unchanged to protect existing workflow.
