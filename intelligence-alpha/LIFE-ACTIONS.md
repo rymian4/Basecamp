@@ -1,5 +1,7 @@
 # Alpha 10.7.1 — Habits and custom lists
 
+See NUTRITION-ACTIONS.md for the 10.7.2 expansion; existing habit and custom list commands remain supported.
+
 The same authenticated Action Intelligence page now supports five additional closed, locally routed command types in addition to the 10.7 to-do and grocery actions:
 
 - "Complete habit Drink water" — one unique active habit scheduled today.

@@ -1,0 +1,69 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {validateCommand,fieldsFor,createReview,confirmPlan}=require('./action-provider.cjs');
+const today='2026-12-15',now=Date.parse(today+'T18:00:00Z'),id='12345678-1234-4234-9234-123456789abc',lunch=today+'|1',snack=today+'|2',dinner=today+'|3',extra=today+'|extra-12345678-1234-4234-9234-123456789abd';
+const template={mealEntries:{
+ [lunch]:{name:'Chicken wrap',notes:'Saved portion notes',status:'planned',calories:430,protein:35},
+ [snack]:{name:'Apple',status:'planned',mealType:'Afternoon snack'},
+ [dinner]:{name:'Rice bowl',status:'planned',mealType:'Dinner',protein:20,fat:12,notes:'Dinner notes'},
+ [extra]:{name:'Yogurt',status:'eaten',mealType:'Morning snack',protein:15},
+ '2026-12-14|1':{name:'Soup yesterday',status:'planned'},
+ '2026-12-16|1':{name:'Soup tomorrow',status:'planned'}
+},mealOrder:{[today]:['1','2','3',extra.split('|')[1]]},mealLibrary:{
+ saved:{name:'Chicken and rice',notes:'Original notes',mealType:'Lunch',calories:620,protein:45,carbs:70,fat:20,macroSource:'label',recipe:{servings:4,portion:1,ingredients:[{name:'Rice',quantity:400,unit:'g',category:'Pantry'}],instructions:'Cook rice.'}},
+ unknown:{name:'Simple soup',notes:'Homemade',mealType:'Lunch'}
+}};
+const cmd=(type,target,date=today)=>({type,target,date,today});
+const swap={...cmd('swap_planned_meal','Dinner'),replacement:'Chicken and rice'};
+const schedule={type:'schedule_library_meal',replacement:'Simple soup',mealType:'Breakfast',date:today,today};
+function review(command,planner=template){return createReview(validateCommand(command,now),planner,now,id);}
+function confirm(command,planner,r){return confirmPlan(r.record,id,validateCommand(command,now),planner,now+1);}
+test('nutrition command schema is closed, dates bounded, future logging blocked, saved schedule types explicit',()=>{
+ assert.deepEqual(validateCommand(cmd('log_meal','Lunch'),now),{type:'log_meal',date:today,today,target:'Lunch'});
+ assert.equal(validateCommand(schedule,now).mealType,'Breakfast');
+ assert.deepEqual(fieldsFor(swap),['data.mealEntries','data.mealLibrary']);assert.deepEqual(fieldsFor(cmd('log_meal','Lunch')),['data.mealEntries']);
+ for(const bad of [{...swap,path:'users/other'},{...schedule,mealType:'snack'},{...schedule,date:'2026-12-14'},cmd('log_meal','Lunch','2026-12-16'),cmd('unlog_meal','Lunch','2026-12-16'),cmd('remove_planned_meal','Lunch','2026-12-01'),cmd('log_meal','Lunch','2026-12-99'),cmd('log_meal','abc@example.invalid')])assert.throws(()=>validateCommand(bad,now),{code:'invalid-argument'});
+});
+test('log planned native legacy slot by type or exact meal name; use recorded macros and status only',()=>{
+ const command=cmd('log_meal','Lunch'),before=structuredClone(template),r=review(command);
+ assert.deepEqual(template,before);assert.equal(r.summary.title,'Chicken wrap');assert.match(r.summary.rows[0].value,/430 kcal · 35 g protein/);assert.match(r.summary.rows[0].value,/Other values not recorded/);assert.ok(!JSON.stringify(r).includes('Saved portion notes'));
+ assert.deepEqual(confirm(command,template,r).writes,[{path:['data','mealEntries',lunch,'status'],value:'eaten'}]);
+ assert.equal(review(cmd('log_meal','Chicken wrap')).summary.title,'Chicken wrap');
+ assert.equal(review(cmd('log_meal','Lunch','2026-12-14')).summary.title,'Soup yesterday');
+ assert.throws(()=>review(cmd('log_meal','Morning snack')),{code:'already-exists'});
+ const invalid=structuredClone(template);invalid.mealEntries[lunch].calories=-1;assert.throws(()=>review(command,invalid),{code:'failed-precondition'});
+ assert.throws(()=>review(cmd('log_meal','Snack')),{code:'failed-precondition'});
+ const duplicate=structuredClone(template);duplicate.mealEntries[today+'|extra-12345678-1234-4234-9234-123456789abe']={name:'Second wrap',mealType:'Lunch',status:'planned'};
+ assert.throws(()=>review(command,duplicate),{code:'failed-precondition'});assert.equal(review(cmd('log_meal','Second wrap'),duplicate).summary.title,'Second wrap');
+});
+test('explicit unlog flips only eaten status; removal refuses logged history and removes only dated unlogged record',()=>{
+ const unlog=cmd('unlog_meal','Morning snack'),remove=cmd('remove_planned_meal','Afternoon snack');
+ const r=review(unlog);assert.deepEqual(confirm(unlog,template,r).writes,[{path:['data','mealEntries',extra,'status'],value:'planned'}]);
+ assert.throws(()=>review(cmd('unlog_meal','Lunch')),{code:'already-exists'});
+ const r2=review(remove);assert.deepEqual(confirm(remove,template,r2).writes,[{path:['data','mealEntries',snack],remove:true}]);
+ assert.throws(()=>review(cmd('remove_planned_meal','Morning snack')),{code:'failed-precondition'});
+ assert.throws(()=>review({...swap,target:'Morning snack'}),{code:'failed-precondition'});
+});
+test('swap keeps dated slot and destination meal type, copies only native saved fields and known macro/portion data',()=>{
+ const p=structuredClone(template);p.mealLibrary.saved.arbitrary='not copied';
+ const r=review(swap,p);assert.equal(r.summary.title,'Chicken and rice');assert.deepEqual(r.summary.rows[0],{label:'Replace',value:'Rice bowl'});assert.match(r.summary.rows[1].value,/620 kcal/);assert.match(r.summary.detail,/Dinner/);assert.ok(!JSON.stringify(r.record).includes('Original notes'));
+ const {writes}=confirm(swap,p,r),{mealType,...savedWithoutType}=p.mealLibrary.saved;delete savedWithoutType.arbitrary;
+ assert.deepEqual(writes,[{path:['data','mealEntries',dinner],value:{...savedWithoutType,mealType:'Dinner',status:'planned'}}]);
+ const unknown={...swap,replacement:'Simple soup'},r2=review(unknown);assert.equal(r2.summary.rows[1].value,'Not recorded');assert.deepEqual(confirm(unknown,template,r2).writes[0].value,{name:'Simple soup',notes:'Homemade',mealType:'Dinner',status:'planned'});
+ const bad=structuredClone(template);bad.mealLibrary.saved.recipe.ingredients[0].quantity=-1;assert.throws(()=>review(swap,bad),{code:'failed-precondition'});
+ assert.throws(()=>review({...swap,replacement:'Missing meal'}),{code:'failed-precondition'});
+ const duplicate=structuredClone(template);duplicate.mealLibrary.same={...duplicate.mealLibrary.saved};assert.throws(()=>review(swap,duplicate),{code:'failed-precondition'});
+});
+test('schedule saved meal only into an unused meal type, creates native extra slot without guessed nutrition or order writes',()=>{
+ const r=review(schedule);assert.equal(r.summary.title,'Simple soup');assert.deepEqual(confirm(schedule,template,r).writes,[{path:['data','mealEntries',today+'|extra-'+id],value:{name:'Simple soup',notes:'Homemade',mealType:'Breakfast',status:'planned'}}]);
+ assert.throws(()=>review({...schedule,mealType:'Lunch'}),{code:'already-exists'});assert.equal(review({...schedule,date:'2026-12-16',mealType:'Dinner'}).summary.title,'Simple soup');
+});
+test('changes to exact target, source or matching set invalidate reviewed mutations; unrelated updates preserved',()=>{
+ const r=review(swap);
+ for(const mutate of [p=>{p.mealEntries[dinner].status='eaten'},p=>{p.mealEntries[dinner].notes='Updated'},p=>{p.mealLibrary.saved.calories=630},p=>{delete p.mealLibrary.saved},p=>{p.mealEntries[today+'|extra-12345678-1234-4234-9234-123456789abe']={name:'Other dinner',mealType:'Dinner',status:'planned'}}]){
+  const p=structuredClone(template);mutate(p);assert.throws(()=>confirm(swap,p,r),{code:'failed-precondition'});
+ }
+ const other=structuredClone(template);other.mealEntries[lunch].notes='Other edit';assert.deepEqual(confirm(swap,other,r).writes,confirm(swap,template,r).writes);
+ const rem=cmd('remove_planned_meal','Afternoon snack'),rr=review(rem),changed=structuredClone(template);changed.mealEntries[snack].status='eaten';assert.throws(()=>confirm(rem,changed,rr),{code:'failed-precondition'});
+ const sr=review(schedule),inserted=structuredClone(template);inserted.mealEntries[today+'|0']={name:'New breakfast',status:'planned'};assert.throws(()=>confirm(schedule,inserted,sr),{code:'failed-precondition'});
+});

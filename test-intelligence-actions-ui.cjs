@@ -27,6 +27,26 @@ assert.deepEqual(actionRoute('Check off screws in my hardware list',today),{comm
 assert.deepEqual(actionRoute('Mark screws in my Hardware list as done',today),{command:{type:'complete_custom_item',name:'screws',list:'Hardware'}});
 assert.ok(actionRoute('Mark morning habits as not done',today).error);
 assert.ok(actionRoute('Add tape and screws to my hardware list',today).error);
+assert.deepEqual(actionRoute('Log my lunch',today),{command:{type:'log_meal',target:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute('I ate my lunch',today),{command:{type:'log_meal',target:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute("Log yesterday's dinner",today),{command:{type:'log_meal',target:'Dinner',date:'2026-12-14',today}});
+assert.deepEqual(actionRoute('Mark lunch as eaten today',today),{command:{type:'log_meal',target:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute('Log my lunch as eaten today',today),{command:{type:'log_meal',target:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute('Unlog my lunch',today),{command:{type:'unlog_meal',target:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute('Mark lunch as planned',today),{command:{type:'unlog_meal',target:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute('I skipped my afternoon snack',today),{command:{type:'remove_planned_meal',target:'Afternoon snack',date:today,today}});
+assert.deepEqual(actionRoute('Remove my afternoon snack',today),{command:{type:'remove_planned_meal',target:'Afternoon snack',date:today,today}});
+assert.deepEqual(actionRoute("Swap tonight's dinner for Chicken and rice",today),{command:{type:'swap_planned_meal',target:'Dinner',replacement:'Chicken and rice',date:today,today}});
+assert.deepEqual(actionRoute('Replace dinner with saved meal Chicken and rice tomorrow',today),{command:{type:'swap_planned_meal',target:'Dinner',replacement:'Chicken and rice',date:'2026-12-16',today}});
+assert.deepEqual(actionRoute('Plan Simple soup for breakfast tomorrow',today),{command:{type:'schedule_library_meal',replacement:'Simple soup',mealType:'Breakfast',date:'2026-12-16',today}});
+assert.deepEqual(actionRoute('Add saved meal Simple soup to my lunch',today),{command:{type:'schedule_library_meal',replacement:'Simple soup',mealType:'Lunch',date:today,today}});
+assert.deepEqual(actionRoute('Log meal Chicken wrap',today),{command:{type:'log_meal',target:'Chicken wrap',date:today,today}});
+assert.ok(actionRoute('Log tomorrow’s lunch',today).error);
+assert.ok(actionRoute("Swap today's dinner for Soup tomorrow",today).error);
+assert.ok(actionRoute('Plan Soup for snack',today).error);
+assert.ok(actionRoute('Log meal Chicken wrap and remove my dinner',today).error);
+assert.equal(actionRoute('What meals are planned today?',today),null);
+
 const order=['fitness','nutrition','activity','life','goals'];
 assert.deepEqual(plan('How am I doing today?',opts).scopes,order);
 assert.deepEqual(plan('How many steps today?',opts).scopes,['activity']);
@@ -57,6 +77,12 @@ class El{
   if(n===actionPreview){
    const c=payload.command,batch=c.type==='complete_habit_category',summary={type:c.type,title:batch?'Morning habits':c.title||c.name,list:c.list||(c.type==='add_grocery'?'Groceries':c.type.includes('habit')?'Habits':'To-Dos'),detail:c.date||'Other · unchecked'};
    if(batch)summary.items=[{title:'Stretch',detail:'07:00'},{title:'Drink water <img src=x>',detail:''}];
+   if(['log_meal','unlog_meal','remove_planned_meal','swap_planned_meal','schedule_library_meal'].includes(c.type)){
+    summary.title=c.replacement||'Saved '+c.target;summary.list='Nutrition';summary.detail=c.date+' · '+(c.target||c.mealType);
+    summary.rows=[{label:'Recorded nutrition',value:'430 kcal · 35 g protein <img src=x>'}];
+    if(c.type==='swap_planned_meal')summary.rows.unshift({label:'Replace',value:'Old dinner'});
+   }
+
    return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary,expiresAt:1234567890}};
   }
   if(n===actionConfirm){if(actionFailure){const code=actionFailure;actionFailure='';throw {code,message:code.endsWith('failed-precondition')?'The target changed after review. Ask again before confirming.':'Unavailable'};}return {data:{mode:'action-committed',replayed:false}};}
@@ -113,7 +139,17 @@ class El{
  await ask('Add screws to my hardware list');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'add_custom_item');assert.ok(els.log.textContent.includes('Added to hardware'));
  await ask('Mark screws as done in my hardware list');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'complete_custom_item');assert.ok(els.log.textContent.includes('Completed in hardware'));
  assert.equal(models().length,modelBefore);
- await ask('Complete my morning habits');assert.equal(els['action-targets'].children.length,2);
- await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
- console.log('PASS: contextual and earlier action regressions; individual/batch habits; explicit not-done; custom-list add/check-off; complete reviewed target list; cancel, retry, stale and sign-out.');
+ const beforeMeal=ac().length;
+ await ask('Log my lunch');assert.equal(ac().length,beforeMeal);assert.equal(els['action-details'].hidden,false);assert.ok(els['action-details'].textContent.includes('430 kcal'));assert.ok(els['action-details'].textContent.includes('<img src=x>'));
+ await click('action-cancel');assert.equal(ac().length,beforeMeal);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);
+ await ask('Log my lunch');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'log_meal');assert.ok(els.log.textContent.includes('Logged as eaten'));
+ await ask('Unlog my lunch');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'unlog_meal');assert.ok(els.log.textContent.includes('Marked planned'));
+ await ask('I skipped my afternoon snack');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'remove_planned_meal');assert.ok(els.log.textContent.includes('Removed from meal plan'));
+ await ask("Swap tonight's dinner with Chicken and rice");assert.ok(els['action-details'].textContent.includes('Old dinner'));assert.equal(els['action-details'].children.length,2);actionFailure='functions/failed-precondition';await click('action-confirm');assert.equal(els['action-details'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.ok(els.feedback.textContent.includes('changed after review'));
+ await ask("Swap tonight's dinner with Chicken and rice");await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'swap_planned_meal');assert.ok(els.log.textContent.includes('Swapped planned meal'));
+ await ask('Plan Simple soup for breakfast tomorrow');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'schedule_library_meal');assert.ok(els.log.textContent.includes('Planned Breakfast'));
+ assert.equal(models().length,modelBefore);
+ await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
+ await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
+ console.log('PASS: prior chat/action regressions; meal command routing and dates; log/unlog/remove/swap/plan saved meals; explicit review details; cancel, stale, retry, no model calls, sign-out.');
 })().catch(e=>{console.error(e);process.exit(1)});

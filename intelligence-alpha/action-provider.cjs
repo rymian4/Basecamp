@@ -4,13 +4,14 @@ const {createHash,randomUUID}=require('node:crypto');
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
 const {hasObviousSensitiveContent}=require('./conversation-provider.cjs');
 const {todoDateValid,todoDue,habitLogStatus}=require('./awareness-provider.cjs');
+const nutrition=require('./nutrition-action-plans.cjs');
 const REVIEW_TTL_MS=5*60*1000;
 const ACTION_LIMITS=Object.freeze({minute:20,day:100,month:1000});
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COMMAND_FIELDS={
  add_task:['type','title','date'],complete_task:['type','title','today'],add_grocery:['type','name'],
  complete_habit:['type','title','today'],miss_habit:['type','title','today'],complete_habit_category:['type','category','today'],
- add_custom_item:['type','name','list'],complete_custom_item:['type','name','list']
+ add_custom_item:['type','name','list'],complete_custom_item:['type','name','list'],...nutrition.COMMAND_FIELDS
 };
 const HABIT_ACTIONS=new Set(['complete_habit','miss_habit','complete_habit_category']);
 const CUSTOM_ACTIONS=new Set(['add_custom_item','complete_custom_item']);
@@ -33,6 +34,7 @@ function cleanLabel(x){
 }
 function validateCommand(command,now=Date.now()){
  if(!plain(command)||typeof command.type!=='string'||!Object.hasOwn(COMMAND_FIELDS,command.type)||!exact(command,COMMAND_FIELDS[command.type]))fail('invalid-argument','That action is not supported in this Alpha.');
+ if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.validateCommand(command,now,{validateDate,dateValue});
  if(command.type==='add_task')return {type:command.type,title:cleanLabel(command.title),date:validateDate(command.date,now,'due')};
  if(command.type==='complete_task'||command.type==='complete_habit'||command.type==='miss_habit')return {type:command.type,title:cleanLabel(command.title),today:validateDate(command.today,now,'today')};
  if(command.type==='complete_habit_category')return {type:command.type,category:cleanLabel(command.category),today:validateDate(command.today,now,'today')};
@@ -64,6 +66,7 @@ function recordMap(planner,key){
  return v;
 }
 function fieldsFor(command){
+ if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.fieldsFor(command);
  if(CUSTOM_ACTIONS.has(command.type))return ['data.customLists','data.customListEntries'];
  if(HABIT_ACTIONS.has(command.type))return ['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays','data.customLists'];
  return command.type==='add_grocery'?['data.groceries']:command.type==='add_task'?['data.todoItems']:['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays'];
@@ -128,6 +131,7 @@ function customPlan(planner,command,reviewId){
 }
 function buildPlan(planner,command,reviewId){
  if(!plain(planner)||!UUID.test(reviewId))fail('failed-precondition','The saved planner format is not supported. No change was made.');
+ if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.buildPlan(planner,command,reviewId,{hash,recordMap});
  if(HABIT_ACTIONS.has(command.type))return habitPlan(planner,command);
  if(CUSTOM_ACTIONS.has(command.type))return customPlan(planner,command,reviewId);
  if(command.type==='add_grocery'){

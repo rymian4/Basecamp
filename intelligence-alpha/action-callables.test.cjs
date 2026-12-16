@@ -101,3 +101,29 @@ test('custom list item create and check-off update only native entry fields',asy
  const after=h.docs.get(h.plannerPath).data;assert.equal(after.customListEntries[review.reviewId].done,true);assert.deepEqual(after.customListEntries.tape,p.customListEntries.tape);assert.deepEqual(after.customLists,p.customLists);
  assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','customListEntries',review.reviewId],['data','customListEntries',review.reviewId,'done']]);
 });
+test('nutrition callables log and unlog, remove only planned meals, preserve other dates and order',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data,day=h.day,lunch=day+'|1',snack=day+'|2';
+ p.mealEntries={[lunch]:{name:'Chicken wrap',status:'planned',calories:430,notes:'Portion notes'},[snack]:{name:'Apple',status:'planned'},'2026-01-15|1':{name:'Older',status:'eaten'}};
+ p.mealOrder={[day]:['1','2']};p.mealLibrary={};
+ const log={type:'log_meal',target:'Lunch',date:day,today:day},r=await h.preview({command:log});
+ assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.mealEntries']);assert.equal(h.docs.get(h.plannerPath).data.mealEntries[lunch].status,'planned');
+ await h.confirm({command:log,reviewId:r.reviewId,confirm:true});assert.equal(h.docs.get(h.plannerPath).data.mealEntries[lunch].status,'eaten');
+ await assert.rejects(h.preview({command:{...log,type:'remove_planned_meal'}}),{code:'failed-precondition'});
+ const unlog={...log,type:'unlog_meal'},u=await h.preview({command:unlog});await h.confirm({command:unlog,reviewId:u.reviewId,confirm:true});
+ const remove={...log,type:'remove_planned_meal',target:'Afternoon snack'},rr=await h.preview({command:remove});await h.confirm({command:remove,reviewId:rr.reviewId,confirm:true});
+ const after=h.docs.get(h.plannerPath).data;assert.deepEqual(after.mealEntries[lunch],p.mealEntries[lunch]);assert.equal(after.mealEntries[snack],undefined);assert.deepEqual(after.mealEntries['2026-01-15|1'],p.mealEntries['2026-01-15|1']);assert.deepEqual(after.mealOrder,p.mealOrder);
+ assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','mealEntries',lunch,'status'],['data','mealEntries',lunch,'status'],['data','mealEntries',snack]]);
+});
+test('nutrition swap and plan operations reject stale library and atomically write only target meal; no extra provider access',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data,day=h.day,key=day+'|3';
+ p.mealEntries={[key]:{name:'Old dinner',mealType:'Dinner',status:'planned',notes:'Old notes'}};p.mealLibrary={saved:{name:'New meal',mealType:'Lunch',notes:'New notes',protein:25}};
+ const command={type:'swap_planned_meal',target:'Dinner',replacement:'New meal',date:day,today:day},r=await h.preview({command});p.mealLibrary.saved.protein=26;
+ await assert.rejects(h.confirm({command,reviewId:r.reviewId,confirm:true}),{code:'failed-precondition'});
+ const r2=await h.preview({command}),payload={command,reviewId:r2.reviewId,confirm:true};
+ h.db.failCommit=true;const before=structuredClone(h.docs.get(h.plannerPath));await assert.rejects(h.confirm(payload));assert.deepEqual(h.docs.get(h.plannerPath),before);
+ await h.confirm(payload);assert.equal((await h.confirm(payload)).replayed,true);
+ assert.deepEqual(h.docs.get(h.plannerPath).data.mealEntries[key],{name:'New meal',notes:'New notes',mealType:'Dinner',status:'planned',protein:26});
+ const plan={type:'schedule_library_meal',replacement:'New meal',mealType:'Breakfast',date:day,today:day},r3=await h.preview({command:plan});await h.confirm({command:plan,reviewId:r3.reviewId,confirm:true});
+ const after=h.docs.get(h.plannerPath).data;assert.equal(after.mealEntries[day+'|extra-'+r3.reviewId].mealType,'Breakfast');assert.deepEqual(after.mealLibrary,p.mealLibrary);
+ assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','mealEntries',key],['data','mealEntries',day+'|extra-'+r3.reviewId]]);
+});
