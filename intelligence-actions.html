@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.8.1</title>
+<title>Basecamp Intelligence · Alpha 10.8.2</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -26,12 +26,12 @@
 /* Confirmable actions reuse the same compact review surface. */
 .action-review{padding:13px 18px 15px;border-top:1px solid var(--border);background:var(--card)}.action-review h2{font-size:14px;margin:0 0 8px;letter-spacing:-.01em}.action-card{padding:12px 13px;background:var(--bg);border:1px solid var(--border);border-radius:10px;margin:8px 0}.action-kind{font-size:11px;color:var(--muted);font-weight:650;display:block;margin-bottom:4px}.action-title{font-size:15px;font-weight:700;overflow-wrap:anywhere;display:block}.action-detail{font-size:12px;color:var(--muted);display:block;margin-top:3px}.action-review .share-copy{margin:9px 0;color:var(--muted)}.action-review .review-actions{display:flex;justify-content:flex-end;gap:8px}.action-review .review-actions button{min-height:42px}.action-review .feedback{margin:6px 0}.action-review[hidden],.action-card[hidden]{display:none!important}@media(max-width:520px){.action-review{padding:10px 13px}.action-card{padding:10px 11px}}
 .action-targets{list-style:none;margin:9px 0 0;padding:0;max-height:160px;overflow:auto;border-top:1px solid var(--border)}.action-targets li{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.action-targets li:last-child{border-bottom:0}.action-targets li span:last-child{color:var(--muted);font-size:11px;flex-shrink:0}.action-targets[hidden]{display:none!important}.action-details{margin:9px 0 0;padding:0;border-top:1px solid var(--border);display:grid;gap:0}.action-details div{padding:7px 0;border-bottom:1px solid var(--border);display:grid;grid-template-columns:minmax(84px,0.6fr) minmax(0,1.4fr);gap:8px;font-size:12px}.action-details div:last-child{border-bottom:0;padding-bottom:0}.action-details dt{font-weight:600;color:var(--muted)}.action-details dd{margin:0;overflow-wrap:anywhere}.action-details[hidden]{display:none!important}@media(max-width:520px){.action-details div{grid-template-columns:86px minmax(0,1fr);font-size:11.5px}}.describe-panel .field{margin-bottom:9px}.describe-grid,.describe-macros{display:grid;grid-template-columns:1fr 1fr;gap:8px}.describe-options{margin:2px 0 10px;border-top:1px solid var(--border);padding-top:8px}.describe-options summary{cursor:pointer;font-size:12px;font-weight:650;color:var(--accent)}.describe-options .share-copy{font-size:11.5px}.describe-clear-values{font-size:12px;min-height:30px;padding:4px 9px;margin:0 0 6px}.describe-check{display:flex;align-items:center;gap:7px;font-size:12px;margin:7px 0}.describe-check input{width:16px;height:16px;accent-color:var(--accent)}.describe-tools>div{display:flex;gap:7px;flex-wrap:wrap}.describe-tools button{font-size:12px;min-height:36px;padding:6px 10px}.describe-tools .share-copy{font-size:11px;margin:5px 0 8px}.describe-panel[hidden],.describe-tools[hidden]{display:none!important}.describe-panel input,.describe-panel select{font-size:14px!important}.describe-panel .review-actions{margin-top:9px}
-.workout-review-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:0}.workout-review-list[hidden]{display:none!important}.workout-review-list li{padding:8px 0;border-top:1px solid var(--line,#e2e8f0);display:grid;gap:3px}.workout-review-list .workout-review-section{font-size:11px;font-weight:750;color:var(--muted,#64748b);text-transform:uppercase;letter-spacing:.04em;padding:12px 0 4px;border:0}.workout-review-list small{font-size:12px;color:var(--muted,#64748b);line-height:1.45}.workout-review-list .workout-review-group{font-size:11px;color:var(--muted,#64748b);font-weight:600}.mealplan-list[hidden],#mealplan-types[hidden]{display:none!important}.mealplan-row{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}.mealplan-row>small,.mealplan-row>span{color:var(--muted);font-size:12px}.mealplan-row details{border:1px solid var(--border);border-radius:8px;padding:7px 9px;margin-top:3px}.mealplan-row details>summary{cursor:pointer;font-size:12px;font-weight:600}.mealplan-row details ul{padding-left:20px;margin:7px 0}.mealplan-row details p{margin:6px 0 0}.mealplan-row strong{font-size:14px}
+.workout-review-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:0}.workout-review-list[hidden]{display:none!important}.workout-review-list li{padding:8px 0;border-top:1px solid var(--line,#e2e8f0);display:grid;gap:3px}.workout-review-list .workout-review-section{font-size:11px;font-weight:750;color:var(--muted,#64748b);text-transform:uppercase;letter-spacing:.04em;padding:12px 0 4px;border:0}.workout-review-list small{font-size:12px;color:var(--muted,#64748b);line-height:1.45}.workout-review-list .workout-review-group{font-size:11px;color:var(--muted,#64748b);font-weight:600}.mealplan-list[hidden],#mealplan-types[hidden],#mealplan-context-options[hidden]{display:none!important}.mealplan-row{display:grid;gap:3px;padding:10px 0;border-top:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}.mealplan-row>small,.mealplan-row>span{color:var(--muted);font-size:12px}.mealplan-row details{border:1px solid var(--border);border-radius:8px;padding:7px 9px;margin-top:3px}.mealplan-row details>summary{cursor:pointer;font-size:12px;font-weight:600}.mealplan-row details ul{padding-left:20px;margin:7px 0}.mealplan-row details p{margin:6px 0 0}.mealplan-row strong{font-size:14px}
 </style></head><body><main class="outer">
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.8.1 · Daily meal planning.</strong> Log or modify workouts, track meals, ask about your day, or manage your planner. Review changes before saving.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.8.2 · Personalized meal planning.</strong> Log or modify workouts, track meals, ask about your day, or manage your planner. Review changes before saving.</span></div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Follow-ups can share only approved, unchanged data plus recent chat. Clear to revoke access in this session.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>Plan my meals for tomorrow</button><button data-starter disabled>How many steps today?</button><button data-starter disabled>Complete my morning habits</button></div></div></div>
@@ -60,6 +60,12 @@
 <label class="field">Date<input type="date" id="mealplan-date"></label>
 <div class="scope-choice" id="mealplan-types" aria-label="Meal types">
 <label><input type="checkbox" id="mealplan-type-0"> Breakfast</label><label><input type="checkbox" id="mealplan-type-1"> Morning snack</label><label><input type="checkbox" id="mealplan-type-2"> Lunch</label><label><input type="checkbox" id="mealplan-type-3"> Afternoon snack</label><label><input type="checkbox" id="mealplan-type-4"> Dinner</label><label><input type="checkbox" id="mealplan-type-5"> Evening snack</label>
+</div>
+<div id="mealplan-context-options">
+<p class="share-copy">Personalize using Basecamp (optional)</p>
+<div class="scope-choice" aria-label="Meal planning data"><label><input type="checkbox" id="mealplan-library"> Saved meals</label><label><input type="checkbox" id="mealplan-history"> Recent meals</label><label><input type="checkbox" id="mealplan-schedule"> Selected day</label></div>
+<div id="mealplan-context-list" class="context-list" hidden aria-label="Exact meal context"></div>
+<p id="mealplan-context-feedback" class="feedback" role="status" hidden></p>
 </div>
 <p class="share-copy" id="mealplan-copy">Only your request, selected date and meal types are sent to OpenAI. Existing meals stay unchanged. Recipes and ingredients are proposed for review; no nutrition totals are estimated.</p>
 <div class="review-actions"><button id="mealplan-cancel" type="button">Cancel</button><button class="primary" id="mealplan-go" type="button">Generate meals</button></div>
@@ -108,7 +114,7 @@ const config={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-
 const app=initializeApp(config,'basecamp-intelligence-alpha');
 const auth=getAuth(app);
 const functions=getFunctions(app,'us-central1'),previewCall=httpsCallable(functions,'basecampIntelligenceContextGroup',{timeout:35000}),contextCall=httpsCallable(functions,'basecampIntelligenceContextual',{timeout:35000});
-const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlanContext',{timeout:35000}),mealPlanCall=httpsCallable(functions,'basecampIntelligenceMealPlan',{timeout:65000});
+const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlanContext',{timeout:35000}),mealPlanCall=httpsCallable(functions,'basecampIntelligenceMealPlan',{timeout:65000}),mealContextCall=httpsCallable(functions,'basecampIntelligenceMealPlanContext',{timeout:35000});
 const $=id=>document.getElementById(id);
 // ROUTER_START
 const SCOPES_ORDER=['fitness','nutrition','activity','life','goals'];
@@ -170,24 +176,26 @@ const DAILY_MEAL_TYPES=['Breakfast','Morning snack','Lunch','Afternoon snack','D
 const DEFAULT_DAILY_MEALS=['Breakfast','Lunch','Afternoon snack','Dinner'];
 function dailyMealCommand(q,today){
  const verb=q.match(/^(?:generate|plan|create|build|make(?: me)?|give me|suggest)\b/i);
- if(!verb||/\b(?:saved meal|meal library|from my library)\b/i.test(q)||/\b(?:workout|exercise|grocery list|shopping list)\b/i.test(q))return null;
+ if(!verb||/\b(?:workout|exercise|grocery list|shopping list)\b/i.test(q))return null;
  const rest=q.slice(verb[0].length).trim();
  const whole=/\b(?:meal plans?|meals for|my meals|daily meals|day of meals|today's meals|tomorrow's meals|yesterday's meals)\b/i.test(q)||/^meals(?:\s|$)/i.test(rest);
  const direct=rest.match(/^(?:(?:my|the|a|an|today's|tomorrow's|yesterday's|high[- ]protein|quick|easy|simple|vegetarian|vegan)\s+)*(breakfast|morning snack|lunch|afternoon snack|dinner|evening snack)\b/i);
  if(!whole&&!direct)return null;
+ if(!whole&&/^(?:plan|schedule)$/i.test(verb[0])&&/\b(?:saved meal|meal library|from my library)\b/i.test(q)&&nutritionCommand(q,today)?.command?.type==='schedule_library_meal')return null;
  // "Plan X for breakfast" is the existing saved-meal command; only explicit generation requests route here.
  if(!whole&&/^plan$/i.test(verb[0])&&nutritionCommand(q,today)?.command?.type==='schedule_library_meal')return null;
- if(/\b(?:weekly|week|(?:two|three|four|five|six|seven|[2-9]) days|through|until)\b/i.test(q))return {error:'Plan one day of meals at a time.'};
- const dates=[...q.matchAll(/\b(today|tonight|tomorrow|yesterday|\d{4}-\d{2}-\d{2})\b/gi)].map(m=>mealCommandDate(m[1],today));
+ const schedulingText=q.split(/\b(?:based on|inspired by|using my|from my|taking into account|considering)\b/i)[0];
+ if(/\b(?:weekly|week|(?:two|three|four|five|six|seven|[2-9]) days|through|until)\b/i.test(schedulingText))return {error:'Plan one day of meals at a time.'};
+ const dates=[...schedulingText.matchAll(/\b(today|tonight|tomorrow|yesterday|\d{4}-\d{2}-\d{2})\b/gi)].map(m=>mealCommandDate(m[1],today));
  const weekdays=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
- for(const m of q.matchAll(/\b(?:for |on |next )?(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)(?:'s)?\b/gi)){
+ for(const m of schedulingText.matchAll(/\b(?:for |on |next )?(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)(?:'s)?\b/gi)){
   const d=new Date(today+'T12:00:00'),target=weekdays.indexOf(m[1].toLowerCase());let offset=(target-d.getDay()+7)%7;
   if(/^next /i.test(m[0])&&offset===0)offset=7;
   d.setDate(d.getDate()+offset);dates.push(localDay(d));
  }
  const date=dates[0]||today,diff=(Date.parse(date+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000;
  if(dates.some(d=>d!==date)||!Number.isFinite(diff)||diff<0||diff>7)return {error:'Plan meals for today or one of the next seven days.'};
- const explicit=DAILY_MEAL_TYPES.filter(t=>new RegExp('\\b'+t+'\\b','i').test(q));
+ const explicit=DAILY_MEAL_TYPES.filter(t=>new RegExp('\\b'+t+'\\b','i').test(schedulingText));
  return {mealPlanRequest:{date,mealTypes:explicit.length?explicit:[...DEFAULT_DAILY_MEALS]}};
 }
 function nutritionCommand(q,today){
@@ -440,7 +448,7 @@ function controls(){
  $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
  if(approved){$('approved-label').textContent=approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
  $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal||!!exerciseDraft||!!planRequest||!!mealPlanRequest;
- $('mealplan-panel').hidden=!mealPlanRequest;$('mealplan-date').disabled=pending;$('mealplan-cancel').disabled=pending;$('mealplan-go').disabled=pending||!mealPlanRequest||!mealPlanReady();$('mealplan-go').textContent=mealPlanRequest?.draft?'Review meals':'Generate meals';$('mealplan-types').hidden=!!mealPlanRequest?.draft;for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).disabled=pending;
+ $('mealplan-panel').hidden=!mealPlanRequest;$('mealplan-date').disabled=pending;$('mealplan-cancel').disabled=pending;$('mealplan-go').disabled=pending||!mealPlanRequest||!mealPlanReady();$('mealplan-go').textContent=mealPlanRequest?.draft?'Review meals':mealPlanScopes().length?(mealPlanContextCurrent()?'Approve & generate':'Review meal context'):'Generate meals';$('mealplan-types').hidden=!!mealPlanRequest?.draft;for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).disabled=pending;$('mealplan-context-options').hidden=!!mealPlanRequest?.draft;for(const scope of MEAL_PLAN_SCOPES)$('mealplan-'+scope).disabled=pending;
  $('mealplan-tools').hidden=!(actionProposal?.command.type==='plan_meals'&&actionProposal.reviewId);$('mealplan-edit').disabled=pending||!!actionProposal?.uncertain;
  $('plan-panel').hidden=!planRequest;$('plan-timer-notice').hidden=$('plan-mode').value!=='replace';$('plan-cancel').disabled=pending;$('plan-go').disabled=pending||!planRequest||!planReady();$('plan-go').textContent=planRequest?.draft?'Review workout':planScopes().length?(planContextReviewCurrent()?'Approve & generate':'Review workout context'):'Generate workout';$('plan-title-label').hidden=!planRequest?.draft;$('plan-date').disabled=pending;$('plan-mode').disabled=pending;$('plan-title').disabled=pending;$('plan-context-options').hidden=!!planRequest?.draft;$('plan-history').disabled=pending;$('plan-schedule').disabled=pending;
  $('exercise-panel').hidden=!exerciseDraft;$('exercise-cancel').disabled=pending;$('exercise-review').disabled=pending||!exerciseDraft||!exerciseReady();$('exercise-sets-label').hidden=$('exercise-mode').value==='single';$('exercise-sets').disabled=$('exercise-mode').value==='single';
@@ -557,23 +565,54 @@ for(const message of ['Plan a workout for today or one of the next seven days.',
 for(const message of ['Plan meals for today or one of the next seven days.','Choose one or more meal types to plan.','The meal plan is not valid. Review the meal details and try again.','All selected meal types already have meals. Choose a different date or edit them in Nutrition.','Some dated meal records are unsupported. Review them in Nutrition first.','Meal planning supports general recipe ideas, not restrictive or medically prescribed diets.'])ACTION_MESSAGES.add(message);
 function actionError(error){const message=String(error?.message||'');return ACTION_MESSAGES.has(message)?message:errorMessage(error);}
 function clearActionPanel(){actionProposal=null;$('mealplan-review').replaceChildren();$('mealplan-review').hidden=true;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;$('action-plan-exercises').replaceChildren();$('action-plan-exercises').hidden=true;actionFeedback();controls();}
+const MEAL_PLAN_SCOPES=['library','history','schedule'];
+const MEAL_PLAN_SCOPE_LABELS={library:'Saved meals',history:'Recent logged meals',schedule:'Meals on selected date'};
+function mealPlanScopes(){return MEAL_PLAN_SCOPES.filter(k=>$('mealplan-'+k).checked);}
+function mealPlanContextFeedback(text=''){$('mealplan-context-feedback').textContent=text;$('mealplan-context-feedback').hidden=!text;}
+function clearMealPlanContext(){if(mealPlanRequest)mealPlanRequest.contextReview=null;$('mealplan-context-list').replaceChildren();$('mealplan-context-list').hidden=true;mealPlanContextFeedback();}
+function mealPlanContextCurrent(){
+ const r=mealPlanRequest?.contextReview;
+ return !!r&&r.date===$('mealplan-date').value&&r.today===localDay(new Date())&&r.mealTypes.join('|')===mealPlanTypes().join('|')&&r.scopes.join('|')===mealPlanScopes().join('|');
+}
+function updateMealPlanCopy(){
+ if(!mealPlanRequest||mealPlanRequest.draft)return;
+ $('mealplan-copy').textContent=mealPlanScopes().length?'Review exact meal names and available ingredient names before sharing them with OpenAI for this draft. No nutrition totals, goals, notes, quantities or recipe directions. Saved meals are inspiration, not exact copies. OpenAI may retain request data.':'Only your typed request, chosen date and meal types are sent to OpenAI; OpenAI may retain request data. Existing meals stay unchanged.';
+}
+async function loadMealPlanContext(date,today,mealTypes,scopes){
+ const ticket=generation,original=mealPlanRequest;clearMealPlanContext();pending=true;controls();mealPlanContextFeedback('Reading your selected meal records…');status('Preparing meal context · No AI request','ready');
+ try{
+  const response=await mealContextCall({date,today,mealTypes,scopes,review:true});
+  if(ticket!==generation||mealPlanRequest!==original)return;
+  const d=response.data,c=d?.context;
+  if(d?.mode!=='meal-context-review'||c?.schema!=='basecamp-meal-context-v1'||c.date!==date||c.today!==today||!Array.isArray(c.mealTypes)||c.mealTypes.join('|')!==mealTypes.join('|')||!/^[a-f0-9]{64}$/.test(d.digest)||!Array.isArray(c.groups)||c.groups.length!==scopes.length||c.groups.some((g,i)=>g.category!==MEAL_PLAN_SCOPE_LABELS[scopes[i]]||!Array.isArray(g.rows)||g.rows.some(r=>typeof r.label!=='string'||typeof r.value!=='string')||!Array.isArray(g.limitations)||g.limitations.some(x=>typeof x!=='string')))throw Error('Invalid meal context');
+  original.contextReview={date,today,mealTypes,scopes,digest:d.digest};drawContexts($('mealplan-context-list'),c.groups.map(context=>({context:{...context,date}})));$('mealplan-context-list').hidden=false;mealPlanContextFeedback();status('Meal context ready · Not sent to AI','ready');
+ }catch(e){if(ticket===generation){mealPlanContextFeedback(errorMessage(e));status('Meal context unavailable','error');}}
+ finally{if(ticket===generation){pending=false;controls();}}
+}
 function clearMealPlanFields(){
  $('mealplan-date').value='';$('mealplan-question').textContent='';
- for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).checked=false;
+ for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).checked=false;for(const scope of MEAL_PLAN_SCOPES)$('mealplan-'+scope).checked=false;clearMealPlanContext();
 }
 function mealPlanTypes(){return DAILY_MEAL_TYPES.filter((t,i)=>$('mealplan-type-'+i).checked);}
 function mealPlanReady(){const d=$('mealplan-date').value,current=localDay(new Date()),max=new Date(current+'T12:00:00');max.setDate(max.getDate()+7);return !!mealPlanRequest&&!!d&&$('mealplan-date').validity.valid&&d>=current&&d<=localDay(max)&&(!!mealPlanRequest.draft||mealPlanTypes().length>0);}
 function openMealPlanRequest(question,selection,draft=null){
- if(!ready())return;clearMealPlanFields();mealPlanRequest={question,draft};
+ if(!ready())return;clearMealPlanFields();mealPlanRequest={question,draft,contextReview:null};
  const today=localDay(new Date()),max=new Date(today+'T12:00:00');max.setDate(max.getDate()+7);
  $('mealplan-date').min=today;$('mealplan-date').max=localDay(max);$('mealplan-date').value=selection.date||today;
  const types=draft?draft.meals.map(m=>m.mealType):selection.mealTypes||DEFAULT_DAILY_MEALS;
  DAILY_MEAL_TYPES.forEach((t,i)=>$('mealplan-type-'+i).checked=types.includes(t));
- $('mealplan-question').textContent=question;$('mealplan-copy').textContent=draft?'Change the date and review the same recipes without another AI request. Existing meals stay unchanged.':'Only your typed request, chosen date and meal types are sent to OpenAI. No saved meals or nutrition records; OpenAI may retain request data. Existing meals stay unchanged. Review ingredients before cooking.';
+ if(!draft){
+  $('mealplan-library').checked=/\b(?:meal library|my (?:saved meals|library)|saved meals|favorite meals|favourite meals)\b/i.test(question);
+  $('mealplan-history').checked=/\b(?:meal history|recent (?:meals|food|eating)|what i(?:'ve|’ve| have)? (?:ate|eaten|been eating)|usual meals|how i eat)\b/i.test(question);
+  $('mealplan-schedule').checked=/\b(?:existing (?:meals|meal plan)|already planned|what(?:'s|’s| is) planned|rest of (?:my |the )?day)\b/i.test(question);
+ }
+ $('mealplan-question').textContent=question;$('mealplan-copy').textContent=draft?'Change the date and review the same recipes without another AI request. Existing meals stay unchanged.':'Only your typed request, chosen date and meal types are sent to OpenAI. No saved meals or nutrition records; OpenAI may retain request data. Existing meals stay unchanged. Review ingredients before cooking.';updateMealPlanCopy();
  $('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');status('Choose meal plan details','ready');controls();
 }
-$('mealplan-date').addEventListener('change',controls);$('mealplan-date').addEventListener('input',controls);
- for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).addEventListener('change',controls);
+function invalidateMealPlanContext(){clearMealPlanContext();updateMealPlanCopy();controls();}
+$('mealplan-date').addEventListener('change',invalidateMealPlanContext);$('mealplan-date').addEventListener('input',invalidateMealPlanContext);
+for(let i=0;i<DAILY_MEAL_TYPES.length;i++)$('mealplan-type-'+i).addEventListener('change',invalidateMealPlanContext);
+for(const scope of MEAL_PLAN_SCOPES)$('mealplan-'+scope).addEventListener('change',invalidateMealPlanContext);
 $('mealplan-cancel').addEventListener('click',()=>{if(pending||!mealPlanRequest)return;$('question').value=mealPlanRequest.question;mealPlanRequest=null;clearMealPlanFields();initialStatus();controls();});
 $('mealplan-edit').addEventListener('click',()=>{if(pending||actionProposal?.uncertain||actionProposal?.command.type!=='plan_meals')return;const {question,command}=actionProposal;clearActionPanel();openMealPlanRequest(question,command,command);});
 function validMealRecipe(r){return !!r&&Number.isInteger(r.servings)&&r.servings>=1&&r.servings<=8&&r.portion===1&&typeof r.instructions==='string'&&r.instructions.length<=900&&Array.isArray(r.ingredients)&&r.ingredients.length>=1&&r.ingredients.length<=12&&r.ingredients.every(i=>typeof i?.name==='string'&&i.name.length<=100&&typeof i.quantity==='number'&&Number.isFinite(i.quantity)&&i.quantity>0&&typeof i.unit==='string'&&i.unit.length<=20&&typeof i.category==='string'&&i.category.length<=60);}
@@ -581,17 +620,18 @@ $('mealplan-go').addEventListener('click',async()=>{
  if(pending||!mealPlanReady())return;
  const original=mealPlanRequest,question=original.question,date=$('mealplan-date').value,today=localDay(new Date()),mealTypes=mealPlanTypes();feedback();
  if(original.draft){const command={...original.draft,date,today};mealPlanRequest=null;clearMealPlanFields();return beginAction(question,command);}
+ const scopes=mealPlanScopes();if(scopes.length&&!mealPlanContextCurrent())return loadMealPlanContext(date,today,mealTypes,scopes);
  const ticket=generation;pending=true;controls();status('Generating meal ideas · No change yet','ready');
  let command;
  try{
-  const response=await mealPlanCall({message:question,date,today,mealTypes,consent:'daily-meal-plan-v1'});
+  const response=await mealPlanCall({message:question,date,today,mealTypes,...(scopes.length?{consent:'daily-meal-context-v1',scopes,digest:original.contextReview.digest}:{consent:'daily-meal-plan-v1'})});
   if(ticket!==generation)return;
   const d=response.data,r=d?.result;if(d?.mode!=='meal-plan-draft')throw Error('Invalid meal draft');
   if(r?.kind==='clarify'&&['details','unsupported'].includes(r.reason)){feedback(r.reason==='details'?'Describe one day of meal ideas and select the meal types.':'Meal planning supports general recipe ideas, not restrictive or medically prescribed diets or multiple days.');status('Meal plan needs more details','ready');return;}
   const c=r?.command;
   if(r?.kind!=='plan'||c?.type!=='plan_meals'||c.date!==date||c.today!==today||!Array.isArray(c.meals)||c.meals.length!==mealTypes.length||c.meals.some((m,i)=>m.mealType!==mealTypes[i]||typeof m.name!=='string'||!m.name.trim()||m.name.length>120||!validMealRecipe(m.recipe)))throw Error('Invalid meal draft');
   command=c;mealPlanRequest=null;clearMealPlanFields();
- }catch(e){if(ticket===generation){feedback(actionError(e)+' No changes were made.');status('Meals not generated','error');}}
+ }catch(e){if(ticket===generation){if(scopes.length&&String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){clearMealPlanContext();mealPlanContextFeedback('Your meal context changed. Review it again before generating.');}feedback(actionError(e)+' No changes were made.');status('Meals not generated','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
  if(ticket===generation&&command)await beginAction(question,command);
 });
