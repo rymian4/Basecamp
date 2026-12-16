@@ -1,4 +1,6 @@
-# Basecamp Intelligence Alpha 10.4
+# Basecamp Intelligence Alpha 10.4 (historical)
+See ACTIONS.md for current 10.7 deployment and write-action test details.
+
 Separate read-only synthetic conversation and 10.3 preset endpoints. The public preview and production app remain unchanged. Neither endpoint loads personal records or performs actions.
 
 Update the existing Cloud Shell checkout and deploy this isolated codebase:
@@ -10,7 +12,7 @@ npx -y firebase-tools@latest deploy --project meal-planner-e6f56 --config fireba
 ```
 No new secret, account, or dependency is required. The existing tester email parameter and OPENAI_API_KEY secret remain configured. Do not authorize deletion of unrelated functions or changes to Firestore rules.
 
-Both endpoints share the verified Google tester email allowlist and the existing global persistent UTC quota (3/minute, 20/day, 200/month). Only reserve quota after validating request/auth. The conversation endpoint requires explicit session consent, exact sample-scope payload, alternating user/assistant turn history, maximum 800 characters per user message and 8,000 total history characters, and rejects obvious credential/email patterns. These checks cannot reliably detect all private information. No Basecamp chat transcript is persisted; each request sends bounded recent context to OpenAI with store:false. Provider processing/retention is governed by its own terms. Clear or disable only clears local conversation state. The model has no tools, no real account records, and no actions. Rendered replies use text nodes and local formatting.
+Both endpoints share the verified Google tester email allowlist and the existing global persistent UTC quota (10/minute, 100/day, 1,000/month as of 10.7). Only reserve quota after validating request/auth. The conversation endpoint requires explicit session consent, exact sample-scope payload, alternating user/assistant turn history, maximum 800 characters per user message and 8,000 total history characters, and rejects obvious credential/email patterns. These checks cannot reliably detect all private information. No Basecamp chat transcript is persisted; each request sends bounded recent context to OpenAI with store:false. Provider processing/retention is governed by its own terms. Clear or disable only clears local conversation state. The model has no tools, no real account records, and no actions. Rendered replies use text nodes and local formatting.
 
 Before expanding to personal data, verify Firestore rules deny client writes to basecampIntelligenceAlphaUsage, review dependency advisories and provider data terms, design selected-field/consent controls and user isolation, then test with explicit permission. Quotas are mitigation, not a hard billing cap.
 

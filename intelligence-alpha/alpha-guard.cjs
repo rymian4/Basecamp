@@ -1,6 +1,6 @@
 'use strict';
 const { PROMPTS } = require('./openai-provider.cjs');
-const LIMITS = Object.freeze({ minute: 3, day: 20, month: 200 });
+const LIMITS = Object.freeze({ minute: 10, day: 100, month: 1000 });
 class GuardError extends Error {
   constructor(code, message) { super(message); this.name = 'GuardError'; this.code = code; }
 }
@@ -44,3 +44,4 @@ function reserveQuota(previous, now = Date.now(), limits = LIMITS) {
   return next;
 }
 module.exports = { LIMITS, GuardError, authorizedTester, authorizedPrompt, reserveQuota };
+

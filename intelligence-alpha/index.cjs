@@ -1,6 +1,6 @@
 'use strict';
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldPath, FieldValue } = require('firebase-admin/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { requestSample, ProviderError } = require('./openai-provider.cjs');
@@ -9,6 +9,8 @@ const { authorizedConversation, requestConversation } = require('./conversation-
 const { makeHandler } = require('./request-handler.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
+
+const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfirm: authorizeActionConfirm, fieldsFor: actionFieldsFor, sessionKey, createReview, checkReview, confirmPlan } = require('./action-provider.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -38,7 +40,7 @@ async function reserveCounter(name, limits) {
     });
 }
 const reserveGlobalQuota = () => reserveCounter('global');
-const reserveReviewQuota = () => reserveCounter('awareness-review', {minute:10,day:80,month:500});
+const reserveReviewQuota = () => reserveCounter('awareness-review', {minute:25,day:250,month:2500});
 const options = {
   region: 'us-central1',
   secrets: [apiKey],
@@ -107,5 +109,49 @@ exports.basecampIntelligenceContextual=onCall(options,async request=>{
   const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date),approved.digests);
   await reserveGlobalQuota();
   return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value()});
+ }catch(error){throw safeError(error);}
+});
+
+
+// Owner-only Alpha. Preview stores only hashes and an expiring review identifier,
+// not a copy of personal records. Confirm updates one native planner field and the
+// review receipt atomically; no model output or arbitrary document path is accepted.
+const reserveActionQuota = () => reserveCounter('action-usage', ACTION_LIMITS);
+function actionRefs(uid){
+ const db=getFirestore();
+ return {db,planner:db.collection('users').doc(uid).collection('planner').doc('main'),
+  review:db.collection('basecampIntelligenceAlphaUsage').doc(sessionKey(uid))};
+}
+exports.basecampIntelligenceActionPreview=onCall({...options,secrets:[]},async request=>{
+ try{
+  const command=authorizeActionPreview(request.auth,request.data,authorizeEmail());
+  await reserveActionQuota();
+  const {db,planner,review}=actionRefs(request.auth.uid);
+  const [snapshot]=await db.getAll(planner,{fieldMask:actionFieldsFor(command)});
+  if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
+  const prepared=createReview(command,snapshot.data()?.data||{});
+  await review.set(prepared.record);
+  return {mode:'action-review-only',reviewId:prepared.record.reviewId,summary:prepared.summary,expiresAt:prepared.record.expiresAt};
+ }catch(error){throw safeError(error);}
+});
+exports.basecampIntelligenceActionConfirm=onCall({...options,secrets:[]},async request=>{
+ try{
+  const {reviewId,command}=authorizeActionConfirm(request.auth,request.data,authorizeEmail());
+  await reserveActionQuota();
+  const {db,planner,review}=actionRefs(request.auth.uid);
+  const result=await db.runTransaction(async tx=>{
+   const reviewSnapshot=await tx.get(review);
+   const record=reviewSnapshot.exists?reviewSnapshot.data():null;
+   if(checkReview(record,reviewId,command)==='committed')return {mode:'action-committed',replayed:true};
+   const snapshot=await tx.get(planner);
+   if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
+   const current=snapshot.data()?.data;
+   if(!current||typeof current!=='object'||Array.isArray(current)||!Array.isArray(current.groceries)||!current.menu||typeof current.menu!=='object'||Array.isArray(current.menu))throw new GuardError('failed-precondition','The saved planner format is not supported. No change was made.');
+   const update=confirmPlan(record,reviewId,command,current);
+   tx.update(planner,new FieldPath(...update.path),update.value,'updatedAt',FieldValue.serverTimestamp());
+   tx.set(review,update.record);
+   return {mode:'action-committed',replayed:false};
+  });
+  return result;
  }catch(error){throw safeError(error);}
 });
