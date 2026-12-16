@@ -68,6 +68,10 @@ assert.equal(actionRoute('Mark exercise Bench press as skipped',today).command.t
 assert.deepEqual(actionRoute('I finished my workout',today),{command:{type:'finish_workout',date:today,today}});
 assert.deepEqual(actionRoute("Reopen yesterday's workout",today),{command:{type:'reopen_workout',date:'2026-12-14',today}});
 assert.ok(actionRoute('Finish workout tomorrow',today).error);
+assert.deepEqual(actionRoute('Add exercise Lateral raises to main workout',today).exerciseDraft,{exercise:'Lateral raises',section:'Lift',completionMode:null,sets:null,target:null,rest:null,trackingType:null,date:today});
+assert.deepEqual(actionRoute('Add 3 sets of Lateral raises for 12 reps to main workout',today).exerciseDraft,{exercise:'Lateral raises',section:'Lift',completionMode:'sets',sets:3,target:'12 reps',rest:null,trackingType:null,date:today});
+assert.deepEqual(actionRoute('Change exercise Bench press to 4 sets of 10 reps',today).command,{type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'10 reps'},date:today,today});
+assert.equal(actionRoute('Change exercise Bench press rest to 60 seconds',today).command.changes.rest,'60 seconds');
 const wendys=actionRoute("I had a Wendy's spicy chicken sandwich and medium fries",today);
 assert.equal(wendys.described.name,"Wendy's spicy chicken sandwich and medium fries");assert.equal(wendys.described.mealType,'');
 assert.equal(actionRoute('I ate a burrito for lunch yesterday',today).command.date,'2026-12-14');
@@ -106,6 +110,7 @@ class El{
   requests.push({name:n,payload:structuredClone(payload)});
   if(n===intentName){
    assert.deepEqual(Object.keys(payload).sort(),['consent','message','today']);assert.equal(payload.consent,'intent-route-v1');
+   if(payload.message==='Put incline walking in my workout')return {data:{mode:'intent-route',result:{kind:'exercise_draft',draft:{exercise:'Incline walking',section:null,completionMode:null,sets:null,target:null,rest:null,trackingType:null,date:payload.today}}}};
    if(payload.message==='Delete my workouts')return {data:{mode:'intent-route',result:{kind:'unsupported',domain:'fitness'}}};
    if(payload.message==='Please record my dinner: burrito')return {data:{mode:'intent-route',result:{kind:'described_meal',command:{type:'log_described_meal',name:'burrito',mealType:'Dinner',date:payload.today,today:payload.today,nutrition:null,saveToLibrary:false,keepPlanned:false}}}};
    if(payload.message==='Put eggs on my grocery list')return {data:{mode:'intent-route',result:{kind:'action',command:{type:'add_grocery',name:'eggs'}}}};
@@ -123,6 +128,7 @@ class El{
 
    if(['log_workout_set','unlog_workout_set','complete_exercise','unlog_exercise'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · Set '+(c.setNumber??1);summary.rows=[{label:'Set',value:String(c.setNumber??1)},{label:'Actuals',value:c.actuals?.weight?.value?c.actuals.weight.value+' '+c.actuals.weight.unit+' · '+c.actuals.reps+' reps':'No new actuals'}];}
    if(['skip_exercise','restore_exercise','swap_exercise','finish_workout','reopen_workout'].includes(c.type)){summary.title=c.replacement||c.exercise||'Upper body';summary.list='Train';summary.detail=c.date+' · '+c.type;summary.rows=[{label:'Change',value:c.type==='swap_exercise'?'Replace '+c.exercise:c.type==='finish_workout'?'Unchecked sets stay unchecked':'Existing values kept'}];}
+   if(['add_exercise','edit_exercise_prescription'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · '+c.type;summary.rows=[{label:'Prescription',value:c.type==='add_exercise'?c.sets+' sets · '+c.target:(c.changes.sets||3)+' sets · '+(c.changes.target||'original target')}];}
    if(c.type==='log_described_meal'){summary.title=c.name;summary.list='Nutrition';summary.detail=c.date+' · '+c.mealType+' · add and log as eaten';summary.rows=[{label:'Recorded nutrition',value:c.nutrition?.source==='estimated'?'850 kcal · AI estimate':c.nutrition?.source==='user-provided'?'User-provided values':'Not recorded'}];}
    return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary,expiresAt:1234567890}};
   }
@@ -170,7 +176,7 @@ class El{
  const intents=()=>requests.filter(r=>r.name===intentName);
  const before=ap().length,confirmed=ac().length;
  await ask('Delete my workouts');assert.equal(ap().length,before);assert.equal(intents().length,0);assert.equal(els['intent-panel'].hidden,false);await click('intent-allow');
- assert.equal(intents().length,1);assert.ok(els.feedback.textContent.includes('exercise swaps'));assert.equal(ap().length,before);assert.equal(ac().length,confirmed);assert.equal(models().length,modelBefore);
+ assert.equal(intents().length,1);assert.ok(els.feedback.textContent.includes('exercise additions'));assert.equal(ap().length,before);assert.equal(ac().length,confirmed);assert.equal(models().length,modelBefore);
  await ask('Please record my dinner: burrito');assert.equal(intents().length,2);assert.equal(els['intent-panel'].hidden,true);assert.equal(ap().at(-1).payload.command.mealType,'Dinner');assert.equal(ac().length,confirmed);await click('action-cancel');
  await ask('Put eggs on my grocery list');assert.equal(intents().length,3);assert.equal(ap().at(-1).payload.command.type,'add_grocery');assert.equal(ac().length,confirmed);await click('action-cancel');
  await ask('i had an afternoon snack of a wendys spicy chicken sandwhich and medium fries');assert.equal(intents().length,3);assert.equal(ap().at(-1).payload.command.mealType,'Afternoon snack');assert.equal(ap().at(-1).payload.command.name,'wendys spicy chicken sandwhich and medium fries');assert.equal(ac().length,confirmed);await click('action-cancel');
@@ -219,7 +225,16 @@ class El{
  await ask('Finish workout');assert.equal(ac().length,modsBefore+3);assert.ok(els['action-details'].textContent.includes('Unchecked sets stay unchecked'));await click('action-cancel');assert.equal(ac().length,modsBefore+3);
  await ask('Finish workout');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'finish_workout');assert.ok(els.log.textContent.includes('Workout finished'));
  await ask('Reopen workout');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'reopen_workout');assert.ok(els.log.textContent.includes('Workout reopened'));
- await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,3);await click('intent-cancel');
+ const addBefore=ac().length,previewBefore=ap().length;
+ await ask('Add 3 sets of Lateral raises for 12 reps to main workout');assert.equal(els['exercise-panel'].hidden,false);assert.equal(els['exercise-name'].value,'Lateral raises');assert.equal(els['exercise-section'].value,'Lift');assert.equal(els['exercise-sets'].value,'3');assert.equal(els['exercise-target'].value,'12 reps');assert.equal(els['exercise-tracking'].value,'');assert.equal(els['exercise-review'].disabled,true);assert.equal(ap().length,previewBefore);
+ els['exercise-tracking'].value='weight_reps';els['exercise-tracking'].handlers.change();assert.equal(els['exercise-review'].disabled,false);
+ await click('exercise-review');assert.equal(els['exercise-panel'].hidden,true);assert.equal(els['action-panel'].hidden,false);assert.equal(ac().length,addBefore);assert.equal(ap().at(-1).payload.command.type,'add_exercise');assert.equal(ap().at(-1).payload.command.sets,3);assert.equal(els['exercise-tools'].hidden,false);
+ await click('exercise-edit');assert.equal(els['exercise-panel'].hidden,false);assert.equal(els['exercise-tracking'].value,'weight_reps');els['exercise-rest'].value='60 sec';els['exercise-rest'].handlers.input();await click('exercise-review');assert.equal(ap().at(-1).payload.command.rest,'60 sec');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'add_exercise');assert.ok(els.log.textContent.includes('Added exercise: Lateral raises'));
+ await ask('Change exercise Lateral raises to 4 sets of 10 reps');assert.equal(ac().length,addBefore+1);assert.ok(els['action-details'].textContent.includes('4 sets'));await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'edit_exercise_prescription');assert.ok(els.log.textContent.includes('Updated prescription'));
+ await ask('Add exercise Crunches');assert.equal(els['exercise-panel'].hidden,false);assert.equal(els['exercise-review'].disabled,true);await click('exercise-cancel');assert.equal(els['exercise-panel'].hidden,true);
+ await ask('Add exercise Mobility');els['exercise-section'].value='Warmup';els['exercise-mode'].value='single';els['exercise-mode'].handlers.change();assert.equal(els['exercise-sets-label'].hidden,true);els['exercise-tracking'].value='completion';els['exercise-tracking'].handlers.change();assert.equal(els['exercise-target'].value,'Complete');await click('exercise-review');assert.equal(ap().at(-1).payload.command.sets,1);await click('action-cancel');
+ const aiDraftBefore=ap().length;await ask('Put incline walking in my workout');assert.equal(intents().length,4);assert.equal(els['exercise-panel'].hidden,false);assert.equal(els['exercise-name'].value,'Incline walking');assert.equal(els['exercise-section'].value,'');assert.equal(ap().length,aiDraftBefore);await click('exercise-cancel');
+ await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
  console.log('PASS: previous actions; described foods, meal type selection, direct log, optional estimate/manual macros, library opt-in, unlog-it follow-up, explicit confirmation, stale/retry/sign-out.');

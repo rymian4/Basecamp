@@ -10,7 +10,9 @@ const COMMAND_FIELDS={
  restore_exercise:['type','exercise','date','today'],
  swap_exercise:['type','exercise','replacement','date','today'],
  finish_workout:['type','date','today'],
- reopen_workout:['type','date','today']
+ reopen_workout:['type','date','today'],
+ add_exercise:['type','exercise','section','completionMode','sets','target','rest','trackingType','date','today'],
+ edit_exercise_prescription:['type','exercise','changes','date','today']
 };
 const MASS={lb:1,kg:0.45359237,oz:16,g:453.59237},METERS={mi:1609.344,km:1000,m:1,yd:0.9144,ft:0.3048};
 const TRACKING={completion:[],reps:['actualReps'],weight_reps:['weight','actualReps'],duration:['durationSeconds'],weight_duration:['weight','durationSeconds'],distance:['distanceMiles'],distance_duration:['distanceMiles','durationSeconds']};
@@ -36,7 +38,15 @@ const ERRORS={
  notSkipped:'That exercise is not skipped.',
  alreadyFinished:'This workout is already finished.',
  notFinished:'This workout is not finished.',
- unsupportedSwap:'Review this exercise in Train to change its configuration before swapping.'
+ unsupportedSwap:'Review this exercise in Train to change its configuration before swapping.',
+ prescription:'Choose valid exercise settings: section, tracking, completion, 1–20 sets, target and rest.',
+ hideActuals:'That change would hide a logged set or recorded actuals. Keep the set count or edit it in Train.',
+ trackingRecorded:'This exercise has recorded sets or actuals. Keep its existing tracking type.',
+ perSetTargets:'This exercise has individual set targets. Edit those targets in Train before changing the overall target.',
+ samePrescription:'Those prescription settings are already saved.',
+ addDuplicate:'That exercise is already in the workout. Edit the existing exercise or choose another name.',
+ badPrescription:'This exercise has unsupported prescription settings. Review it in Train.'
+
 };
 function fail(code,message){throw new GuardError(code,message);}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));}
@@ -63,12 +73,46 @@ function validateActuals(x){
  }
  return out;
 }
+const PRESCRIPTION_KEYS=['section','completionMode','sets','target','rest','trackingType'];
+function enumValue(value,choices){if(typeof value!=='string'||!choices.includes(value))fail('invalid-argument',ERRORS.prescription);return value;}
+function prescriptionValue(key,value,cleanLabel){
+ if(key==='section')return enumValue(value,BLOCKS);
+ if(key==='completionMode')return enumValue(value,['sets','single']);
+ if(key==='trackingType')return enumValue(value,Object.keys(TRACKING));
+ if(key==='sets'){if(!Number.isInteger(value)||value<1||value>20)fail('invalid-argument',ERRORS.prescription);return value;}
+ if(typeof value!=='string'||value.length>80)fail('invalid-argument',ERRORS.prescription);
+ if(key==='rest'&&!value.trim())return '—';
+ if(!value.trim())fail('invalid-argument',ERRORS.prescription);
+ return cleanLabel(value);
+}
+function validateExerciseDraft(draft,today,now,{validateDate,dateValue,cleanLabel}){
+ if(!exact(draft,['exercise',...PRESCRIPTION_KEYS,'date']))fail('invalid-argument',ERRORS.prescription);
+ const current=validateDate(today,now,'today'),value=dateValue(draft.date);
+ if(value===null||Math.abs(dateValue(current)-value)>7*86400000)fail('invalid-argument',ERRORS.swapDate);
+ const out={exercise:cleanLabel(displayName(cleanLabel(draft.exercise))),date:draft.date};
+ for(const key of PRESCRIPTION_KEYS)out[key]=draft[key]===null?null:prescriptionValue(key,draft[key],cleanLabel);
+ if(out.completionMode==='single'&&out.sets!==null&&out.sets!==1)fail('invalid-argument',ERRORS.prescription);
+ return out;
+}
+function validateChanges(value,cleanLabel){
+ if(!plain(value)||!Object.keys(value).length||!Object.keys(value).every(k=>PRESCRIPTION_KEYS.includes(k)&&k!=='section'))fail('invalid-argument',ERRORS.prescription);
+ const out={};for(const key of Object.keys(value))out[key]=prescriptionValue(key,value[key],cleanLabel);
+ if(out.completionMode==='single'&&out.sets!==undefined&&out.sets!==1)fail('invalid-argument',ERRORS.prescription);
+ return out;
+}
 function validateCommand(c,now,{validateDate,dateValue,cleanLabel}){
- const today=validateDate(c.today,now,'today'),value=dateValue(c.date);
- if(value===null||Math.abs(dateValue(today)-value)>7*86400000||value>dateValue(today)&&c.type!=='swap_exercise')fail('invalid-argument',c.type==='swap_exercise'?ERRORS.swapDate:ERRORS.future);
+ const today=validateDate(c.today,now,'today'),value=dateValue(c.date),planning=['swap_exercise','add_exercise','edit_exercise_prescription'].includes(c.type);
+ if(value===null||Math.abs(dateValue(today)-value)>7*86400000||value>dateValue(today)&&!planning)fail('invalid-argument',planning?ERRORS.swapDate:ERRORS.future);
  const result={type:c.type,date:c.date,today};
  if(c.type==='finish_workout'||c.type==='reopen_workout')return result;
  result.exercise=cleanLabel(c.exercise);
+ if(c.type==='add_exercise'){
+  result.exercise=cleanLabel(displayName(result.exercise));
+  for(const key of PRESCRIPTION_KEYS)result[key]=prescriptionValue(key,c[key],cleanLabel);
+  if(result.completionMode==='single'&&result.sets!==1)fail('invalid-argument',ERRORS.prescription);
+  return result;
+ }
+ if(c.type==='edit_exercise_prescription'){result.changes=validateChanges(c.changes,cleanLabel);return result;}
  if(c.type==='swap_exercise')result.replacement=cleanLabel(displayName(cleanLabel(c.replacement)));
  if(c.type.endsWith('_set')){
   if(c.setNumber===null&&c.type==='log_workout_set')result.setNumber=null;
@@ -145,6 +189,44 @@ function sessionPlan(log,c,hash){
   ['status','finishedAt'].filter(key=>Object.hasOwn(log,key)).map(key=>({path:[...path,key],operation:'delete'}));
  return {summary:{type:c.type,title:String(log.title||'Workout').slice(0,120),list:'Train',detail:c.date+' · '+(finish?'Finish workout':'Reopen workout'),rows},writes,targetHash:hash({title:log.title??null,exercises:log.exercises,sets:log.sets??{},status:log.status??null,finishedAt:log.finishedAt??null,dayType:log.dayType??null,importSource:log.importSource??null})};
 }
+function completionMode(ex,count){
+ return ['single','sets'].includes(ex.completionMode)?ex.completionMode:count===1&&['Cardio','Mobility','Warmup','Recovery','MobilityWork','Conditioning','Cooldown','Stretching'].includes(ex.block)?'single':'sets';
+}
+const prescriptionText=(ex,count=Number(ex.sets))=>(completionMode(ex,count)==='single'?'Single completion':count+' set'+(count===1?'':'s'))+' · '+(String(ex.reps??'').trim()||'No target')+' · rest '+(String(ex.rest??'').trim()||'—');
+function additionPlan(log,c,reviewId,hash){
+ sessionSummary(log);
+ if(log.exercises.length>=100||!safeId(reviewId)||log.exercises.some(e=>e.id===reviewId)||Object.hasOwn(log.sets||{},reviewId))fail('failed-precondition',ERRORS.shape);
+ if(log.exercises.some(e=>norm(displayName(e.name))===norm(c.exercise)))fail('already-exists',ERRORS.addDuplicate);
+ const next={id:reviewId,name:c.exercise,block:c.section,sectionExplicit:true,sets:c.sets,reps:c.target,rest:c.rest,trackingType:c.trackingType,completionMode:c.completionMode,superset:''};
+ const exercises=structuredClone(log.exercises);
+ const index=exercises.reduce((last,e,i)=>sectionOf(e)===c.section?i+1:last,-1);
+ const after=index<0?exercises.findIndex(e=>BLOCKS.indexOf(sectionOf(e))>BLOCKS.indexOf(c.section)):index;
+ exercises.splice(after<0?exercises.length:after,0,next);
+ const rows=[{label:'Workout',value:String(log.title||'Workout').slice(0,240)},{label:'Section',value:SECTION_LABEL[c.section]},{label:'Prescription',value:prescriptionText(next)},{label:'Tracking',value:TRACKING_LABEL[c.trackingType]},{label:'Status',value:'New exercise · no sets checked · no superset assigned'}];
+ return {summary:{type:c.type,title:c.exercise,list:'Train',detail:c.date+' · Add exercise',rows},writes:[{path:['data','workoutLogs',c.date,'exercises'],operation:'value',value:exercises}],targetHash:hash({title:log.title??null,status:log.status??null,finishedAt:log.finishedAt??null,dayType:log.dayType??null,importSource:log.importSource??null})};
+}
+function editPrescriptionPlan(log,ex,old,count,c,hash){
+ const changes=c.changes,mode=completionMode(ex,count),tracking=trackingType(ex);
+ if(ex.trackingType&&typeof ex.trackingType!=='string'||ex.trackingType&&!Object.hasOwn(TRACKING,ex.trackingType)||ex.completionMode&&!['single','sets'].includes(ex.completionMode))fail('failed-precondition',ERRORS.badPrescription);
+ let nextMode=changes.completionMode??mode,nextCount=changes.sets??count;
+ if(changes.completionMode==='single')nextCount=1;
+ else if(changes.sets>1&&changes.completionMode===undefined)nextMode='sets';
+ if(nextCount<1||nextCount>20||nextMode==='single'&&nextCount!==1)fail('failed-precondition',ERRORS.badPrescription);
+ if(nextCount<count&&Object.entries(old||{}).some(([index,r])=>Number(index)>=nextCount&&hasActual(r)))fail('failed-precondition',ERRORS.hideActuals);
+ const nextTracking=changes.trackingType??tracking;
+ if(nextTracking!==tracking&&Object.values(old||{}).some(hasActual))fail('failed-precondition',ERRORS.trackingRecorded);
+ if(ex.setTargets!==undefined&&ex.setTargets!==null&&(!Array.isArray(ex.setTargets)||ex.setTargets.length!==count))fail('failed-precondition',ERRORS.badPrescription);
+ if(nextTracking!==tracking&&ex.setTargets?.some(r=>r!==null&&(r?.reps!==null&&r?.reps!==undefined||r?.weightLb!==null&&r?.weightLb!==undefined)))fail('failed-precondition',ERRORS.perSetTargets);
+ if(changes.target!==undefined&&String(ex.reps??'')!==changes.target&&ex.setTargets?.some(r=>r!==null&&r?.reps!==null&&r?.reps!==undefined&&r?.reps!==''))fail('failed-precondition',ERRORS.perSetTargets);
+ const next={...structuredClone(ex),sets:nextCount,completionMode:nextMode,trackingType:nextTracking,reps:changes.target??ex.reps,rest:changes.rest??ex.rest};
+ if(next.rest===undefined)delete next.rest;
+ if(!['string','number'].includes(typeof next.reps)||!String(next.reps).trim()||String(next.reps).length>80||next.rest!==undefined&&(!['string','number'].includes(typeof next.rest)||String(next.rest).length>80))fail('failed-precondition',ERRORS.badPrescription);
+ if(Array.isArray(ex.setTargets)&&nextCount!==count)next.setTargets=Array.from({length:nextCount},(_,i)=>ex.setTargets[i]??null);
+ if(nextCount===count&&nextMode===mode&&nextTracking===tracking&&String(next.reps)===String(ex.reps)&&String(next.rest??'')===String(ex.rest??''))fail('already-exists',ERRORS.samePrescription);
+ const exercises=structuredClone(log.exercises);exercises[log.exercises.indexOf(ex)]=next;
+ const rows=[{label:'Workout',value:String(log.title||'Workout').slice(0,240)},{label:'Before',value:prescriptionText(ex,count)+' · '+TRACKING_LABEL[tracking]},{label:'After',value:prescriptionText(next,nextCount)+' · '+TRACKING_LABEL[nextTracking]},{label:'Section / group',value:SECTION_LABEL[sectionOf(ex)]+(supersetLabel(ex)?' · '+supersetLabel(ex):'')},{label:'Performance',value:'All recorded checks and actuals retained'+(ex.skipped?' · Exercise stays skipped':'')+(Array.isArray(ex.setTargets)&&nextCount<count?' · Removed set targets dropped, kept set targets preserved':'')}];
+ return {summary:{type:c.type,title:displayName(ex.name).slice(0,120),list:'Train',detail:c.date+' · Edit exercise prescription',rows},writes:[{path:['data','workoutLogs',c.date,'exercises'],operation:'value',value:exercises}],targetHash:hash({exercise:ex,records:old??null,session:{title:log.title??null,status:log.status??null,finishedAt:log.finishedAt??null,importSource:log.importSource??null,dayType:log.dayType??null}})};
+}
 function modificationPlan(log,ex,old,count,c,reviewId,hash){
  const index=log.exercises.indexOf(ex),path=['data','workoutLogs',c.date],exercises=structuredClone(log.exercises),title=displayName(ex.name).slice(0,120);
  const checked=Array.from({length:count},(_,i)=>old?.[i]?.done===true).filter(Boolean).length;
@@ -186,6 +268,7 @@ function buildPlan(planner,c,reviewId,{hash,recordMap}){
  if(log.sets!==undefined&&!plain(log.sets))fail('failed-precondition',ERRORS.shape);
  if(c.type==='finish_workout'||c.type==='reopen_workout')return sessionPlan(log,c,hash);
  if(log.status==='finished'||log.finishedAt)fail('failed-precondition',ERRORS.finished);
+ if(c.type==='add_exercise')return additionPlan(log,c,reviewId,hash);
  const matches=log.exercises.filter(e=>plain(e)&&(norm(e.name)===norm(c.exercise)||norm(displayName(e.name))===norm(c.exercise)));
  if(matches.length!==1)fail('failed-precondition',ERRORS.match);
  const ex=matches[0],count=Number(ex.sets);
@@ -194,6 +277,7 @@ function buildPlan(planner,c,reviewId,{hash,recordMap}){
  if(sets!==undefined&&!plain(sets))fail('failed-precondition',ERRORS.shape);
  const old=sets?.[ex.id];
  if(!validRecords(old))fail('failed-precondition',ERRORS.shape);
+ if(c.type==='edit_exercise_prescription')return editPrescriptionPlan(log,ex,old,count,c,hash);
  if(['skip_exercise','restore_exercise','swap_exercise'].includes(c.type))return modificationPlan(log,ex,old,count,c,reviewId,hash);
  if(ex.skipped===true)fail('failed-precondition',ERRORS.skipped);
  const records=old===undefined?[]:structuredClone(old),completed=Array.from({length:count},(_,i)=>records[i]?.done===true);
@@ -223,4 +307,4 @@ function buildPlan(planner,c,reviewId,{hash,recordMap}){
  return {summary:{type:c.type,title:ex.name.trim().replace(/\s+/g,' ').slice(0,120),list:'Train',detail:c.date+' · '+(batch?indices.length+' set'+(indices.length===1?'':'s'):'Set '+(indices[0]+1))+' · '+(check?'check off':'uncheck'),rows},writes,
   targetHash:hash({exercise:ex,records:old??null,session:{title:log.title??null,status:log.status??null,finishedAt:log.finishedAt??null,importSource:log.importSource??null,dayType:log.dayType??null},indices})};
 }
-module.exports={COMMAND_FIELDS,ERRORS,validateCommand,fieldsFor,buildPlan};
+module.exports={COMMAND_FIELDS,ERRORS,validateCommand,validateExerciseDraft,fieldsFor,buildPlan};

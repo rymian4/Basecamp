@@ -182,3 +182,15 @@ test('confirmed swap, finish, and reopen update native Train fields and preserve
  const reopen={type:'reopen_workout',date:h.day,today:h.day},rr=await h.preview({command:reopen});await h.confirm({command:reopen,reviewId:rr.reviewId,confirm:true});
  log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.status,undefined);assert.equal(log.finishedAt,undefined);assert.equal(log.notes,'Keep');assert.equal(log.exercises[0].name,'Chest press');
 });
+
+test('confirmed add and prescription edit update native workout array only; recorded sets remain untouched',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ p.workoutLogs[h.day]={title:'Workout',importSource:'manual',exercises:[{name:'Bench press',id:'bench',sets:3,block:'Lift',reps:'10',rest:'60s'}],sets:{bench:[{done:true,weight:100,actualReps:10}]}};
+ const add={type:'add_exercise',exercise:'Lateral raises',section:'Lift',completionMode:'sets',sets:3,target:'12 reps',rest:'60 sec',trackingType:'weight_reps',date:h.day,today:h.day};
+ const before=structuredClone(p),r=await h.preview({command:add});assert.deepEqual(h.docs.get(h.plannerPath).data,before);
+ await h.confirm({command:add,reviewId:r.reviewId,confirm:true});
+ let log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.exercises.at(-1).id,r.reviewId);assert.equal(log.exercises.at(-1).reps,'12 reps');assert.deepEqual(log.sets,before.workoutLogs[h.day].sets);
+ const edit={type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'8 reps'},date:h.day,today:h.day},r2=await h.preview({command:edit});await h.confirm({command:edit,reviewId:r2.reviewId,confirm:true});
+ log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.exercises[0].sets,4);assert.equal(log.exercises[0].reps,'8 reps');assert.deepEqual(log.sets,before.workoutLogs[h.day].sets);
+ assert.ok(h.writes.filter(w=>w.path===h.plannerPath).every(w=>JSON.stringify(w.field)===JSON.stringify(['data','workoutLogs',h.day,'exercises'])));
+});

@@ -51,3 +51,12 @@ test('intent interpreter accepts only supported native workout actions',()=>{
  assert.deepEqual(parse({kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Incline dumbbell press',date:today}}).command,{type:'swap_exercise',exercise:'Bench press',replacement:'Incline dumbbell press',date:today,today});
  assert.throws(()=>parse({kind:'action',command:{type:'delete_workout',date:today}}),{code:'invalid-intent'});
 });
+test('new exercise intent is a partial, non-executable user-editable draft; no default tracking or section returned',()=>{
+ const draft={exercise:'Lateral Raises',section:null,completionMode:'sets',sets:3,target:'12 reps',rest:null,trackingType:null,date:today};
+ assert.deepEqual(parse({kind:'exercise_draft',draft}),{kind:'exercise_draft',draft});
+ assert.throws(()=>parse({kind:'exercise_draft',draft:{...draft,uid:'owner'}}),{code:'invalid-intent'});
+ assert.throws(()=>parse({kind:'exercise_draft',draft:{...draft,trackingType:'automatic'}}),{code:'invalid-intent'});
+ assert.throws(()=>parse({kind:'action',command:{type:'add_exercise',...draft}}),{code:'invalid-intent'});
+ assert.deepEqual(parse({kind:'action',command:{type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'10 reps'},date:today}}).command,{type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'10 reps'},date:today,today});
+ assert.throws(()=>parse({kind:'action',command:{type:'edit_exercise_prescription',exercise:'Bench press',changes:{weight:100},date:today}}),{code:'invalid-intent'});
+});

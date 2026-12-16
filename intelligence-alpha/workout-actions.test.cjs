@@ -103,3 +103,44 @@ test('finish confirmation refuses stale checked sets or plan changes and rest/ac
  assert.throws(()=>commit(r,c,p),/target changed/);
  p.workoutLogs[date].dayType='rest';assert.throws(()=>review(c,p),/No saved workout/);
 });
+
+const newExercise=(extra={})=>modify('add_exercise',{exercise:'Lateral Raises',section:'Lift',completionMode:'sets',sets:3,target:'12 reps',rest:'60 sec',trackingType:'weight_reps',...extra});
+test('exercise addition inserts after the last exercise in selected section, not inside a superset, and never creates actuals',()=>{
+ const p=workout(),log=p.workoutLogs[date],c=newExercise(),r=review(c,p),out=commit(r,c,p);
+ assert.equal(out.writes.length,1);assert.deepEqual(out.writes[0].path,['data','workoutLogs',date,'exercises']);
+ const next=out.writes[0].value;assert.deepEqual(next.map(e=>e.id),['bench','row',id,'mobility','treadmill']);
+ assert.deepEqual(next[2],{id,name:'Lateral Raises',block:'Lift',sectionExplicit:true,sets:3,reps:'12 reps',rest:'60 sec',trackingType:'weight_reps',completionMode:'sets',superset:''});
+ assert.deepEqual(next[0],log.exercises[0]);assert.deepEqual(next[1],log.exercises[1]);assert.equal(log.sets[id],undefined);
+ assert.ok(r.summary.rows.some(x=>x.value.includes('3 sets · 12 reps')));
+});
+test('add exercise to an empty section, future dates, and single completion; refuse unknown settings, duplicate names, and finished sessions',()=>{
+ const p=workout(),c=newExercise({exercise:'Stretching',section:'Stretching',completionMode:'single',sets:1,target:'Complete',rest:'',trackingType:'completion'}),r=review(c,p);
+ const added=commit(r,c,p).writes[0].value.at(-1);assert.equal(added.rest,'—');assert.equal(added.sets,1);assert.equal(added.completionMode,'single');
+ assert.doesNotThrow(()=>newExercise({date:'2026-12-16'}));
+ for(const extra of [{sets:0},{sets:21},{section:'unknown'},{trackingType:'automatic'},{completionMode:'single'},{target:''},{date:'2026-12-23'},{extra:'bad'}])assert.throws(()=>newExercise(extra));
+ assert.throws(()=>review(newExercise({exercise:'Bench Press'}),p),/already in the workout/);
+ p.workoutLogs[date].status='finished';assert.throws(()=>review(c,p),/finished/);
+});
+test('prescription edit increases sets and changes plan target/rest while keeping ID, order, group, flags and all actuals',()=>{
+ const p=workout(),log=p.workoutLogs[date],c=modify('edit_exercise_prescription',{exercise:'Bench Press',changes:{sets:4,target:'10',rest:'90 sec'}});
+ const r=review(c,p),out=commit(r,c,p);
+ assert.equal(out.writes.length,1);assert.deepEqual(out.writes[0].path,['data','workoutLogs',date,'exercises']);
+ assert.equal(out.writes[0].value[0].id,'bench');assert.equal(out.writes[0].value[0].superset,'A');assert.equal(out.writes[0].value[0].sets,4);assert.equal(out.writes[0].value[0].reps,'10');assert.equal(out.writes[0].value[0].rest,'90 sec');
+ assert.deepEqual(log.sets.bench,workout().workoutLogs[date].sets.bench);
+ assert.ok(r.summary.rows.some(x=>x.label==='Before'&&x.value.includes('3 sets')));assert.ok(r.summary.rows.some(x=>x.label==='After'&&x.value.includes('4 sets')));
+});
+test('cannot reduce through checked or unchecked actuals, change tracking after recording, silently override per-set reps, or change arbitrary fields',()=>{
+ const p=workout(),c=changes=>modify('edit_exercise_prescription',{exercise:'Bench Press',changes});
+ assert.throws(()=>review(c({sets:2}),p),/hide a logged set/);
+ assert.throws(()=>review(c({trackingType:'reps'}),p),/recorded sets or actuals/);
+ assert.throws(()=>c({section:'Cardio'}));assert.throws(()=>c({done:true}));assert.throws(()=>c({}));assert.throws(()=>c({sets:3,completionMode:'single'}));
+ p.workoutLogs[date].exercises[0].setTargets=[{reps:10},null,null];assert.throws(()=>review(c({target:'12'}),p),/individual set targets/);
+ const r=review(c({sets:4}),p);assert.deepEqual(commit(r,c({sets:4}),p).writes[0].value[0].setTargets,[{reps:10},null,null,null]);
+});
+test('safe reduction drops only unlogged prescribed sets; stale review rejects concurrent exercise edit or new actuals',()=>{
+ const p=workout(),log=p.workoutLogs[date];log.sets.bench[2]=null;log.exercises[0].setTargets=[{weightLb:100},null,{weightLb:120}];
+ const c=modify('edit_exercise_prescription',{exercise:'Bench Press',changes:{sets:2}}),r=review(c,p);
+ assert.deepEqual(commit(r,c,p).writes[0].value[0].setTargets,[{weightLb:100},null]);
+ log.sets.bench[2]={done:false,weight:125};assert.throws(()=>commit(r,c,p),/target changed/);
+ const add=newExercise(),r2=review(add,p);log.exercises.reverse();assert.throws(()=>commit(r2,add,p),/target changed/);
+});
