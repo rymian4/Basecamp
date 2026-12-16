@@ -255,3 +255,12 @@ test('meal context preview shares only approved owner fields; changed context re
  assert.equal(h.writes.filter(x=>x.path==='basecampIntelligenceAlphaUsage/global').length,1);
  assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,0);
 });
+test('confirmed saved-meal substitution reads own meal library and prep marks, updates only the reviewed native slot',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data,slot=h.day+'|3';
+ p.mealEntries[slot]={name:'Original dinner',status:'planned',calories:123};p.mealLibrary={saved:{name:'Saved dinner',calories:600,protein:40,macroSource:'label',notes:'Saved notes',recipe:{servings:2,portion:1,ingredients:[{name:'Rice',quantity:2,unit:'cup',category:'Bread & grains'}],instructions:'Cook rice.'}}};
+ p.mealOrder={[h.day]:['3']};p.prepMealChecks={};
+ const command={type:'replace_planned_meals',date:h.day,today:h.day,meals:[{mealType:'Dinner',savedMeal:'Saved dinner'}]};
+ const r=await h.preview({command});assert.equal(h.docs.get(h.plannerPath).data.mealEntries[slot].name,'Original dinner');assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.mealEntries','data.mealLibrary','data.prepMealChecks']);assert.equal(r.summary.meals[0].previous,'Original dinner');
+ await h.confirm({command,reviewId:r.reviewId,confirm:true});
+ const updated=h.docs.get(h.plannerPath).data;assert.equal(updated.mealEntries[slot].name,'Saved dinner');assert.equal(updated.mealEntries[slot].calories,600);assert.deepEqual(updated.mealEntries[slot].recipe,p.mealLibrary.saved.recipe);assert.deepEqual(updated.mealLibrary,p.mealLibrary);assert.deepEqual(updated.mealOrder,p.mealOrder);assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,1);
+});

@@ -18,7 +18,7 @@ function validateScopes(scopes){
 }
 function authorizeMealContextPreview(auth,data,email,now=Date.now()){
  authorizedTester(auth,email);
- if(!exact(data,['date','today','mealTypes','scopes','review'])||data.review!==true)fail('failed-precondition','Choose meal context to review first.');
+ if(!exact(data,['date','today','mealTypes','scopes','review',...(Object.hasOwn(data||{},'mode')?['mode']:[])])||data.review!==true)fail('failed-precondition','Choose meal context to review first.');
  return {...validateMealPlanningSelection(data,now),scopes:validateScopes(data.scopes)};
 }
 function fieldsFor(scopes){
@@ -53,15 +53,18 @@ function typedEntries(entries){
 }
 function buildMealContext(planner,selection){
  if(!plain(planner))fail('failed-precondition','No synchronized Basecamp planner was found for this account.');
- const {date,today,mealTypes,scopes}=selection,groups=[];
+ const {date,today,mealTypes,scopes,mode}=selection,groups=[];
  if(scopes.includes('library')){
-  const rows=Object.values(recordMap(planner,'mealLibrary')).filter(plain).map(r=>({name:clean(r.name),type:typeOf(r,''),ingredients:ingredients(r)})).filter(r=>r.name);
+  const records=Object.values(recordMap(planner,'mealLibrary')).filter(plain);
+  const normalized=x=>typeof x==='string'?x.trim().replace(/[’‘]/g,"'").replace(/\s+/g,' ').toLocaleLowerCase('en-US'):'';
+  const counts=new Map();for(const r of records){const key=normalized(r.name);counts.set(key,(counts.get(key)||0)+1);}
+  const rows=records.map(r=>{const name=clean(r.name);return {name,type:typeOf(r,''),ingredients:ingredients(r),reuse:!!name&&normalized(name)===normalized(r.name)&&counts.get(normalized(r.name))===1};}).filter(r=>r.name);
   // Relevant meal types first, then untyped/other entries; stable ordering, bounded disclosure.
   const rank=r=>mealTypes.includes(r.type)?0:r.type==='Type not specified'?1:2;
   rows.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name)||a.type.localeCompare(b.type)||a.ingredients.localeCompare(b.ingredients));
   const unique=[],seen=new Set();
   for(const r of rows){const key=JSON.stringify(r);if(!seen.has(key)){seen.add(key);unique.push(r);}}
-  groups.push({category:'Saved meals',rows:unique.length?unique.slice(0,30).map(r=>({label:r.name,value:r.type+(r.ingredients?' · Ingredients: '+r.ingredients:'')})):[{label:'Library',value:'No shareable saved meal names found.'}],limitations:['Up to 30 saved meal names, their recorded meal types and up to eight ingredient names per recipe. Selected meal types appear first.','No recipe quantities, instructions, notes, recorded nutrition values or library IDs. These are inspiration, not exact recipe imports.']});
+  groups.push({category:'Saved meals',rows:unique.length?unique.slice(0,30).map(r=>({label:r.name,value:r.type+(r.ingredients?' · Ingredients: '+r.ingredients:'')+(r.reuse?' · Saved copy available':' · Inspiration only (name not uniquely reusable)'),reuse:r.reuse})):[{label:'Library',value:'No shareable saved meal names found.'}],limitations:['Up to 30 saved meal names, their recorded meal types and up to eight ingredient names per recipe. Selected meal types appear first.','No recipe quantities, instructions, notes, recorded nutrition values or library IDs. Unique marked names may be selected for an exact saved copy. Full recipes and recorded values are reviewed within Basecamp before saving, not sent to AI.']});
  }
  const entries=scopes.includes('history')||scopes.includes('schedule')?typedEntries(recordMap(planner,'mealEntries')):[];
  if(scopes.includes('history')){
@@ -73,9 +76,9 @@ function buildMealContext(planner,selection){
   const day=entries.filter(e=>e.date===date&&(e.record.status==='eaten'||e.record.status==='planned'||e.record.status===undefined||e.record.status===null));
   const rank=e=>mealTypes.includes(e.type)?0:1;
   day.sort((a,b)=>rank(a)-rank(b)||a.type.localeCompare(b.type)||a.name.localeCompare(b.name)||a.slot.localeCompare(b.slot));
-  groups.push({category:'Meals on selected date',rows:day.length?day.slice(0,16).map(e=>({label:e.type,value:e.name+' · '+(e.record.status==='eaten'?'logged':'planned')})):[{label:date,value:'No shareable saved meals on this date.'}],limitations:['Up to 16 names and meal statuses on the selected date. Existing meals are preserved whether or not this context is approved.','Planned is not proof of consumption. No notes, recipe quantities, nutrition values, or identifiers.']});
+  groups.push({category:'Meals on selected date',rows:day.length?day.slice(0,16).map(e=>({label:e.type,value:e.name+' · '+(e.record.status==='eaten'?'logged':'planned')})):[{label:date,value:'No shareable saved meals on this date.'}],limitations:['Up to 16 names and meal statuses on the selected date. Logged, prepared and ambiguous meals remain protected. Replacements require a separate confirmation.','Planned is not proof of consumption. No notes, recipe quantities, nutrition values, or identifiers.']});
  }
- return {schema:'basecamp-meal-context-v1',date,today,mealTypes,groups};
+ return {schema:'basecamp-meal-context-v1',date,today,mealTypes,...(mode?{mode}:{}),groups};
 }
 const digest=context=>createHash('sha256').update(JSON.stringify(context),'utf8').digest('hex');
 function verifyMealContext(context,expected){if(digest(context)!==expected)fail('failed-precondition',STALE);return context;}

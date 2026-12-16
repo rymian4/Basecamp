@@ -69,3 +69,8 @@ test('daily meal plan intent selects one date and known slots but cannot generat
  assert.deepEqual(parse({kind:'meal_plan_request',date:today,mealTypes:['Dinner','Lunch']}),{kind:'meal_plan_request',date:today,mealTypes:['Lunch','Dinner']});
  for(const bad of [{kind:'meal_plan_request',date:'2026-12-14',mealTypes:['Dinner']},{kind:'meal_plan_request',date:today,mealTypes:['Snack']},{kind:'meal_plan_request',date:today,mealTypes:['Dinner'],meals:[]},{kind:'action',command:{type:'plan_meals',date:today,meals:[]}}])assert.throws(()=>parse(bad),{code:'invalid-intent'});
 });
+test('explicit meal substitution request has bounded replacement mode and still cannot write',()=>{
+ assert.deepEqual(parse({kind:'meal_plan_request',date:today,mealTypes:['Dinner'],mode:'replace'}),{kind:'meal_plan_request',date:today,mealTypes:['Dinner'],mode:'replace'});
+ assert.throws(()=>parse({kind:'meal_plan_request',date:today,mealTypes:['Dinner'],mode:'overwrite'}),{code:'invalid-intent'});
+ assert.throws(()=>parse({kind:'action',command:{type:'replace_planned_meals',date:today,meals:[]}}),{code:'invalid-intent'});
+});

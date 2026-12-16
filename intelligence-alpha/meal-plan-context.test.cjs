@@ -54,3 +54,18 @@ test('meal context volume is bounded even when library and dated entries are lar
  const c=buildMealContext(p,selection);
  assert.deepEqual(c.groups.map(g=>g.rows.length),[30,24,16]);assert.ok(!JSON.stringify(c).includes('ingredient 8'));assert.ok(JSON.stringify(c).length<12000);
 });
+test('saved meal reuse is limited to uniquely named, untruncated reviewed library rows',()=>{
+ const {parseMealPlan}=require('./meal-plan-provider.cjs');
+ const c=buildMealContext(planner,selection),data={...selection,mealTypes:['Dinner'],mode:'replace',message:'Suggest a replacement dinner',consent:'daily-meal-context-v1',digest:digest(c)};
+ const chosen=authorizeMealPlan(auth,data,email,now);
+ const row=c.groups[0].rows.find(r=>r.label==='Chicken rice bowl');assert.equal(row.reuse,true);assert.match(row.value,/Saved copy available/);
+ const v={kind:'plan',meals:[{mealType:'Dinner',savedMeal:'Chicken rice bowl'}]};
+ assert.deepEqual(parseMealPlan(JSON.stringify(v),chosen,now,c).command,{type:'replace_planned_meals',date,today,meals:v.meals});
+ assert.throws(()=>parseMealPlan(JSON.stringify(v),chosen,now,null),{code:'invalid-plan'});
+ for(const meal of [{mealType:'Dinner',savedMeal:'Invented meal'},{...v.meals[0],calories:500},{...v.meals[0],recipe:{}}])assert.throws(()=>parseMealPlan(JSON.stringify({kind:'plan',meals:[meal]}),chosen,now,c),{code:'invalid-plan'});
+ const duplicate=structuredClone(planner);duplicate.mealLibrary.other={name:'chicken rice bowl',recipe:{ingredients:[]}};
+ const ambiguous=buildMealContext(duplicate,selection);assert.equal(ambiguous.groups[0].rows.find(r=>r.label==='Chicken rice bowl').reuse,false);assert.throws(()=>parseMealPlan(JSON.stringify(v),chosen,now,ambiguous),{code:'invalid-plan'});
+ const differentMode=buildMealContext(planner,{...selection,mode:'replace'});assert.throws(()=>verifyMealContext(differentMode,digest(c)),{code:'failed-precondition'});
+ assert.throws(()=>authorizeMealPlan(auth,{...data,mode:'overwrite'},email,now));
+ assert.deepEqual(authorizeMealContextPreview(auth,{...selection,mode:'replace',review:true},email,now),{...selection,mode:'replace'});
+});

@@ -113,3 +113,31 @@ test('daily meal plan fails closed on all filled slots, duplicate types, bad dat
  const changed=structuredClone(template);changed.mealEntries['2026-12-14|1'].name='Different yesterday';assert.equal(confirm(fullDay,changed,r).writes.length,2);
  const malformed=structuredClone(template);malformed.mealEntries[today+'|unknown']={name:'Unknown slot'};assert.throws(()=>review(fullDay,malformed),{code:'failed-precondition'});
 });
+test('AI plan saved meal references copy native recipe, notes and recorded values without inventing nutrition',()=>{
+ const command={type:'plan_meals',date:today,today,meals:[{mealType:'Breakfast',savedMeal:'Chicken and rice'},{mealType:'Evening snack',savedMeal:'Simple soup'}]};
+ assert.deepEqual(fieldsFor(command),['data.mealEntries','data.mealLibrary']);
+ const r=review(command),result=confirm(command,template,r);
+ assert.equal(r.summary.meals[0].source,'library');assert.equal(r.summary.meals[0].notes,'Original notes');assert.match(r.summary.meals[0].nutrition[0].value,/620 kcal/);assert.deepEqual(r.summary.meals[0].recipe,template.mealLibrary.saved.recipe);
+ const saved=result.writes[0].value;assert.equal(saved.calories,620);assert.equal(saved.protein,45);assert.equal(saved.macroSource,'label');assert.deepEqual(saved.recipe,template.mealLibrary.saved.recipe);assert.equal(saved.status,'planned');assert.equal(saved.mealType,'Breakfast');assert.equal(result.writes[1].value.calories,undefined);assert.equal(r.summary.meals[1].recipe,null);
+ const changed=structuredClone(template);changed.mealLibrary.saved.calories=670;assert.throws(()=>confirm(command,changed,r),{code:'failed-precondition'});
+ const duplicate=structuredClone(template);duplicate.mealLibrary.other={name:'Chicken and rice'};assert.throws(()=>review(command,duplicate),{code:'failed-precondition'});
+ assert.throws(()=>review({...command,meals:[{mealType:'Breakfast',savedMeal:'Chicken and rice',calories:500}]}),{code:'invalid-argument'});
+});
+test('explicit replacement mode updates only one unlogged unprepared slot at a time, preserves all other meal records and order',()=>{
+ const p=structuredClone(template);p.prepMealChecks={[snack]:'prep marker'};p.mealEntries[today+'|extra-12345678-1234-4234-9234-123456789abe']={name:'Second lunch',mealType:'Lunch',status:'planned'};
+ const command={type:'replace_planned_meals',date:today,today,meals:['Breakfast','Morning snack','Lunch','Afternoon snack','Dinner'].map(mealType=>({mealType,savedMeal:'Chicken and rice'}))};
+ assert.deepEqual(fieldsFor(command),['data.mealEntries','data.mealLibrary','data.prepMealChecks']);
+ const r=review(command,p);assert.deepEqual(r.summary.meals.map(m=>m.kind),['keep','keep','keep','keep','replace']);
+ assert.match(r.summary.meals[1].detail,/Logged/);assert.match(r.summary.meals[2].detail,/Multiple/);assert.match(r.summary.meals[3].detail,/prep/);
+ assert.equal(r.summary.meals[4].previous,'Rice bowl');
+ const result=confirm(command,p,r);assert.equal(result.writes.length,1);assert.deepEqual(result.writes[0].path,['data','mealEntries',dinner]);assert.deepEqual(result.writes[0].value.recipe,template.mealLibrary.saved.recipe);
+ const newlyPrepared=structuredClone(p);newlyPrepared.prepMealChecks[dinner]='new';assert.throws(()=>confirm(command,newlyPrepared,r),{code:'failed-precondition'});
+ const nowEaten=structuredClone(p);nowEaten.mealEntries[dinner].status='eaten';assert.throws(()=>confirm(command,nowEaten,r),{code:'failed-precondition'});
+ assert.throws(()=>review(command,newlyPrepared),{code:'already-exists'});
+ assert.throws(()=>review({...command,date:'2026-12-14'},p),{code:'invalid-argument'});
+});
+test('generated replacement stores a new recipe without stale recorded nutrition and never fills nonexistent slots',()=>{
+ const command={type:'replace_planned_meals',date:today,today,meals:[{mealType:'Breakfast',name:'New breakfast',recipe:dailyRecipe},{mealType:'Dinner',name:'New dinner',recipe:dailyRecipe}]};
+ const r=review(command),result=confirm(command,template,r);assert.equal(result.writes.length,1);assert.deepEqual(result.writes[0],{path:['data','mealEntries',dinner],value:{name:'New dinner',mealType:'Dinner',status:'planned',notes:'',recipe:dailyRecipe}});
+ assert.equal(r.summary.meals[0].detail,'No planned meal to replace');
+});

@@ -9,7 +9,8 @@ const COMMAND_FIELDS={
  swap_planned_meal:['type','target','replacement','date','today'],
  schedule_library_meal:['type','replacement','mealType','date','today'],
  log_described_meal:['type','name','mealType','date','today','nutrition','saveToLibrary','keepPlanned'],
- plan_meals:['type','date','today','meals']
+ plan_meals:['type','date','today','meals'],
+ replace_planned_meals:['type','date','today','meals']
 };
 const MEAL_TYPES=['Pre-workout','Post-workout','Breakfast','Morning snack','Lunch','Afternoon snack','Dinner','Dessert','Evening snack','Protein shake','Drink','Other'];
 const DAILY_TYPES=['Breakfast','Morning snack','Lunch','Afternoon snack','Dinner','Evening snack'];
@@ -34,7 +35,8 @@ function validateMealPlanningSelection(command,now,{validateDate,dateValue}){
  const today=validateDate(command.today,now,'today'),d=dateValue(command.date);
  if(d===null||d<dateValue(today)||d-dateValue(today)>7*DAY_MS)fail('invalid-argument','Plan meals for today or one of the next seven days.');
  if(!Array.isArray(command.mealTypes)||!command.mealTypes.length||command.mealTypes.length>DAILY_TYPES.length||command.mealTypes.some(t=>!DAILY_TYPES.includes(t))||new Set(command.mealTypes).size!==command.mealTypes.length)fail('invalid-argument','Choose one or more meal types to plan.');
- return {date:command.date,today,mealTypes:DAILY_TYPES.filter(t=>command.mealTypes.includes(t))};
+ if(Object.hasOwn(command,'mode')&&!['fill','replace'].includes(command.mode))fail('invalid-argument','Choose how to save the meal plan.');
+ return {date:command.date,today,mealTypes:DAILY_TYPES.filter(t=>command.mealTypes.includes(t)),...(Object.hasOwn(command,'mode')?{mode:command.mode}:{})};
 }
 function planText(value,max){
  if(typeof value!=='string'||!value.trim()||value.length>max||/[|\u0000-\u001f\u007f]/.test(value)||/\b(?:calories?|kcals?|caloric|starvation|purge|fasting|appetite suppress(?:ant|ion)|fat[- ]burning)\b/i.test(value))fail('invalid-argument',PLAN_ERROR);
@@ -49,13 +51,13 @@ function validatePlannedRecipe(recipe){
  return {servings:recipe.servings,portion:1,ingredients,instructions:planText(recipe.instructions,900)};
 }
 function validateDailyPlan(command,now,helpers){
- if(!Array.isArray(command.meals)||!command.meals.length||command.meals.length>DAILY_TYPES.length||command.meals.some(m=>!exact(m,['mealType','name','recipe'])))fail('invalid-argument',PLAN_ERROR);
+ if(!Array.isArray(command.meals)||!command.meals.length||command.meals.length>DAILY_TYPES.length||command.meals.some(m=>!exact(m,['mealType','name','recipe'])&&!exact(m,['mealType','savedMeal'])))fail('invalid-argument',PLAN_ERROR);
  const choice=validateMealPlanningSelection({...command,mealTypes:command.meals.map(m=>m.mealType)},now,helpers);
- const meals=choice.mealTypes.map(type=>{const m=command.meals.find(x=>x.mealType===type);return {mealType:type,name:planText(m.name,120),recipe:validatePlannedRecipe(m.recipe)};});
- return {type:'plan_meals',date:choice.date,today:choice.today,meals};
+ const meals=choice.mealTypes.map(type=>{const m=command.meals.find(x=>x.mealType===type);return Object.hasOwn(m,'savedMeal')?{mealType:type,savedMeal:label(m.savedMeal,120)}:{mealType:type,name:planText(m.name,120),recipe:validatePlannedRecipe(m.recipe)};});
+ return {type:command.type,date:choice.date,today:choice.today,meals};
 }
 function validateCommand(command,now,{validateDate,dateValue}){
- if(command.type==='plan_meals')return validateDailyPlan(command,now,{validateDate,dateValue});
+ if(['plan_meals','replace_planned_meals'].includes(command.type))return validateDailyPlan(command,now,{validateDate,dateValue});
  const today=validateDate(command.today,now,'today'),value=dateValue(command.date);
  if(value===null)fail('invalid-argument','Choose a valid meal date.');
  const delta=(value-dateValue(today))/DAY_MS;
@@ -78,7 +80,9 @@ function validateCommand(command,now,{validateDate,dateValue}){
  if(command.type==='swap_planned_meal')result.replacement=label(command.replacement);
  return result;
 }
-function fieldsFor(command){return ['swap_planned_meal','schedule_library_meal','log_described_meal'].includes(command.type)?['data.mealEntries','data.mealLibrary']:['data.mealEntries'];}
+function fieldsFor(command){
+ if(['plan_meals','replace_planned_meals'].includes(command.type))return ['data.mealEntries',...(command.meals.some(m=>Object.hasOwn(m,'savedMeal'))?['data.mealLibrary']:[]),...(command.type==='replace_planned_meals'?['data.prepMealChecks']:[])];
+ return ['swap_planned_meal','schedule_library_meal','log_described_meal'].includes(command.type)?['data.mealEntries','data.mealLibrary']:['data.mealEntries'];}
 function status(record){
  if(record.status==='eaten')return 'eaten';
  if(record.status==='planned'||record.status===undefined||record.status===null)return 'planned';
@@ -203,29 +207,45 @@ function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
   sameType: sameType.map(e=>({key:e.key,status:status(e.record),name:foodNorm(e.record.name)})).sort((a,b)=>a.key.localeCompare(b.key))};
 }
 function dailyPlan(planner,command,reviewId,{hash,recordMap}){
- const entries=recordMap(planner,'mealEntries'),date=command.date,dated=dateEntries(entries,date);
+ const entries=recordMap(planner,'mealEntries'),date=command.date,dated=dateEntries(entries,date),replace=command.type==='replace_planned_meals';
+ const checks=replace?recordMap(planner,'prepMealChecks'):{};
  // Fail closed on an unrecognized native dated record, rather than double-book it.
  if(Object.keys(entries).filter(k=>k.startsWith(date+'|')).length!==dated.length)fail('failed-precondition','Some dated meal records are unsupported. Review them in Nutrition first.');
- const writes=[],meals=[];
+ const writes=[],meals=[],sources=[];
  for(const meal of command.meals){
-  const existing=dated.filter(e=>norm(e.type)===norm(meal.mealType));
-  const outcomes=existing.map(e=>status(e.record));
-  if(existing.length){
-   meals.push({mealType:meal.mealType,kind:'keep',name:existing.map(e=>label(e.record.name,500)).join('; ').slice(0,500),recipe:null,detail:outcomes.includes('eaten')?'Existing logged or planned meals kept':'Existing planned meal kept'});
+  const existing=dated.filter(e=>norm(e.type)===norm(meal.mealType)),outcomes=existing.map(e=>status(e.record));
+  let keepReason='';
+  if(!replace&&existing.length)keepReason=outcomes.includes('eaten')?'Existing logged or planned meals kept':'Existing planned meal kept';
+  if(replace){
+   if(!existing.length)keepReason='No planned meal to replace';
+   else if(existing.length!==1)keepReason='Multiple meals in this slot; kept';
+   else if(outcomes.includes('eaten'))keepReason='Logged meal kept';
+   else if(Object.hasOwn(checks,existing[0].key))keepReason='Prepared or prep-marked meal kept';
+  }
+  if(keepReason){
+   meals.push({mealType:meal.mealType,kind:'keep',name:existing.length?existing.map(e=>label(e.record.name,500)).join('; ').slice(0,500):'No meal',recipe:null,detail:keepReason});
    continue;
   }
-  const h=hash([reviewId,meal.mealType]),slot='extra-'+h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32),key=date+'|'+slot;
-  if(Object.hasOwn(entries,key))fail('already-exists','This meal was already added.');
-  const record={name:meal.name,mealType:meal.mealType,status:'planned',notes:'',recipe:meal.recipe};
+  let record,source='generated';
+  if(Object.hasOwn(meal,'savedMeal')){
+   const [id,saved]=findSavedMeal(recordMap(planner,'mealLibrary'),meal.savedMeal);
+   record=copySavedMeal(saved,meal.mealType).record;source='library';sources.push({id,hash:hash(saved)});
+  }else record={name:meal.name,mealType:meal.mealType,status:'planned',notes:'',recipe:meal.recipe};
+  // Keep the native slot, status, and order when replacing. New slots use deterministic review-bound IDs.
+  const h=hash([reviewId,meal.mealType]),slot='extra-'+h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32),key=replace?existing[0].key:date+'|'+slot;
+  if(!replace&&Object.hasOwn(entries,key))fail('already-exists','This meal was already added.');
+  if(replace&&hash(record)===hash(existing[0].record)){
+   meals.push({mealType:meal.mealType,kind:'keep',name:label(existing[0].record.name,500),recipe:null,detail:'Already matches this meal'});continue;
+  }
   writes.push({path:['data','mealEntries',key],operation:'value',value:record});
-  meals.push({mealType:meal.mealType,kind:'add',name:meal.name,recipe:meal.recipe,detail:'Add as planned'});
+  meals.push({mealType:meal.mealType,kind:replace?'replace':'add',name:label(record.name,500),recipe:record.recipe||null,source,detail:replace?'Replace unlogged planned meal':'Add as planned',...(replace?{previous:label(existing[0].record.name,500)}:{}),...(source==='library'?{nutrition:summarizeNutrition(record),notes:record.notes}:{})});
  }
- if(!writes.length)fail('already-exists','All selected meal types already have meals. Choose a different date or edit them in Nutrition.');
- return {summary:{type:command.type,title:'Meal plan',list:'Nutrition',detail:date+' · '+writes.length+' new meal'+(writes.length===1?'':'s'),rows:[{label:'Existing meals',value:'All existing planned, prepared and logged meals stay unchanged.'},{label:'Nutrition values',value:'Not estimated. Review ingredients and preparation, including allergens, before cooking.'}],meals},writes,
+ if(!writes.length)fail('already-exists',replace?'No selected meal can be replaced. Logged, prepared, multiple, missing or unchanged meals stay as they are.':'All selected meal types already have meals. Choose a different date or edit them in Nutrition.');
+ return {summary:{type:command.type,title:replace?'Meal replacements':'Meal plan',list:'Nutrition',detail:date+' · '+writes.length+(replace?' replacement':' new meal')+(writes.length===1?'':'s'),rows:[{label:'Existing meals',value:replace?'Only selected single unlogged, unprepared meals may be replaced; all others stay unchanged.':'All existing planned, prepared and logged meals stay unchanged.'},{label:'Nutrition values',value:'Saved meals copy recorded values, if available; new recipes have no estimates. Review ingredients and preparation, including allergens, before cooking.'}],meals},writes,sources,
   dated:dated.map(e=>({key:e.key,hash:hash(e.record)})).sort((a,b)=>a.key.localeCompare(b.key))};
 }
 function buildPlan(planner,command,reviewId,{hash,recordMap}){
- if(command.type==='plan_meals')return dailyPlan(planner,command,reviewId,{hash,recordMap});
+ if(['plan_meals','replace_planned_meals'].includes(command.type))return dailyPlan(planner,command,reviewId,{hash,recordMap});
  if(command.type==='log_described_meal')return describedMealPlan(planner,command,reviewId,{hash,recordMap});
  const entries=recordMap(planner,'mealEntries'),dated=dateEntries(entries,command.date),date=command.date;
  if(command.type==='schedule_library_meal'){
