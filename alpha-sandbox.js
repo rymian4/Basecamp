@@ -1,5 +1,5 @@
 // A pinned, network-isolated planner copy for Alpha 11.1.
-const SNAPSHOT_SHA256='f908ffca86b4cb4283484c2c48b663a2f74bb185c7139e8421641aa13ccfe910';
+const SNAPSHOT_SHA256='5b2fbf92cce94368a2e8749ebdb9adde167fe4dab564633bb6c079194e895b3f';
 export const FRAME_PERMISSIONS='allow-scripts allow-modals allow-forms';
 function ensure(value){if(!value)throw Error('Unavailable preview');return value}
 function object(value){return value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype}
@@ -66,7 +66,17 @@ function sandboxPage(snapshot,origin){
  splice('<div class="nutrition-import-toolbar no-print">','<div class="a94-grocery-options-row">');
  splice('<div class="nutrition-paste-panel hidden" id="nutrition-paste-groceries">','<div class="grocery-search-add">');
  splice('<details class="nutrition-options no-print b5316-grocery-options"><summary>Export or reset','</section>\n<section id="meal-plan"');
- splice('<div id="workout-paste-panel"','</details><div id="b53-workout-focus"', '<div id="workout-paste-panel" hidden></div>');
+ splice('/* Paste or upload JSON from','function refreshGroceryCategories');
+ once('<button type="button" onclick="b53162CopyPrep()">Copy prep plan</button>','');
+ splice('function b53162CopyPrep()', 'function renderPrep()');
+ splice('<div id="workout-paste-panel"','</details><div id="b53-workout-focus"');
+ once("document.getElementById('workout-paste-panel').classList.add('hidden')",'');
+ once('togglePasteWorkout(false);renderWorkouts();','renderWorkouts();');
+ splice('function allowWorkoutAutoImport()', 'function removeWorkoutForDate');
+ splice('function downloadWorkoutTemplate()', 'function normalizeSetTargets');
+ splice('function applyImportedWorkout(data)', 'function isLoadTrackable');
+ once("+(future?' A new daily workout may be imported automatically on that date.':' Automatic import will stay disabled for this date until you enable it again.')",'');
+ html=html.replaceAll('on this device','in this preview');
  html=html.replace(/<button [^>]*onclick="(?:togglePasteWorkout|a644CopySummary|copyWorkoutSummary|allowWorkoutAutoImport|downloadWorkoutTemplate)\([^"]*\)"[^>]*>[^<]*<\/button>/g,'');
  ensure(!/window\.(?:applyCloudPlanner|cloudSave|parent\.postMessage)|getLocalPlanner|\bseedDemo\b|\ba7[34]Seed\b|\bfetch\(|\b(?:localStorage|sessionStorage|indexedDB)\b|id="(?:a101-intelligence|a102-open|a102-live|import-local|hub-check-update)"|type="file"|\bnavigator\.clipboard\b/.test(html));
  // No planner data in the HTML, URL or wildcard messages. Only this frame receives

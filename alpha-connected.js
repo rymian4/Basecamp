@@ -1,6 +1,6 @@
 // Alpha 11.1. A separate, session-only account, one user-requested server read,
 // and a fresh offline planner in an opaque-origin sandbox. No production journal.
-import {FRAME_PERMISSIONS,confirmedCopy,extractSnapshot,sandboxPage} from './alpha-sandbox.js?build=11.1';
+import {FRAME_PERMISSIONS,confirmedCopy,extractSnapshot,sandboxPage} from './alpha-sandbox.js?build=11.1.1';
 const CONFIG={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-planner-e6f56.firebaseapp.com",projectId:"meal-planner-e6f56",storageBucket:"meal-planner-e6f56.firebasestorage.app",messagingSenderId:"352648482315",appId:"1:352648482315:web:3e0bbf95531543b82a410e"};
 const byId=id=>document.getElementById(id);
 function status(message='',error=false){
@@ -56,7 +56,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
  // window, message or subsequent navigation gets the planner.
  window.addEventListener('message',e=>{
   const request=active;
-  if(!request?.frame||request.port||e.data!=='basecamp:preview-port'||e.source!==request.frame.contentWindow||
+  if(!request?.copy||!request.frame?.contentWindow||request.port||e.data!=='basecamp:preview-port'||e.source!==request.frame.contentWindow||
      e.origin!=='null'||e.ports?.length!==1||!current(request))return;
   const port=request.port=e.ports[0];
   port.onmessageerror=()=>fail(request);
@@ -77,7 +77,7 @@ function start(app,auth,{onAuthStateChanged,signInWithPopup,GoogleAuthProvider,s
   display();
   status('Preparing the preview…');
   try{
-   const response=await fetch('./alpha.html?build=11.1',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
+   const response=await fetch('./alpha.html?build=11.1.1',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
    if(!response.ok)throw Error();
    const html=await extractSnapshot(await response.text());
    if(!current(request))return;

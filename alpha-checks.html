@@ -17,7 +17,7 @@ iframe{display:block;border:0;position:absolute;top:0;left:0}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
 <h1>Basecamp Alpha 11.1 checks</h1>
-<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at two widths. Skips real accounts, saves, deletes, imports and live Intelligence.</p>
+<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at three widths. Skips real accounts, saves, deletes, imports and live Intelligence.</p>
 <button id="again" type="button">Run again</button>
 <p id="result" role="status"></p><main id="reports"></main><div id="lab" aria-hidden="true" inert></div>
 <script>
@@ -205,7 +205,7 @@ async function checkSample(token){
  await run('Nutrition progress',()=>{
   nav('meals','menu');sub('nutrition','progress');
   for(const view of ['overview','trends','targets']){go('Nutrition '+view,'[data-a75-nutrition-view="'+view+'"]','progress');disclosures('Nutrition '+view+' details')}
-  sub('mealhistory','menu');filter('History search','#b533-meal-history-query','menu');
+  sub('mealhistory','menu');disclosures('History actions');filter('History search','#b533-meal-history-query','menu');
  });
  await run('Nutrition library',()=>{
   nav('meals','menu');sub('library','menu');
@@ -263,7 +263,7 @@ function valid(d,token){
 }
 async function viewport(source,width,height){
  const frame=document.createElement('iframe'),card=document.createElement('article');
- const title=make('h2',(width===390?'Phone':'Desktop')+' · '+width+' × '+height);
+ const title=make('h2',(width<=390?'Phone':'Desktop')+' · '+width+' × '+height);
  card.append(title,make('p','Checking sample screens…'));byId('reports').append(card);
  const token=crypto.randomUUID();
  const result=new Promise(resolve=>{
@@ -289,7 +289,7 @@ async function viewport(source,width,height){
 }
 // Two additional fixtures run the same offline renderer as My data. No sign-in, provider or real records.
 async function checkPrivate(source,withRecords){
- const {sandboxPage,confirmedCopy,extractSnapshot}=await import('./alpha-sandbox.js?build=11.1');
+ const {sandboxPage,confirmedCopy,extractSnapshot}=await import('./alpha-sandbox.js?build=11.1.1');
  const html=await extractSnapshot(source),frame=document.createElement('iframe'),card=document.createElement('article');
  const title=make('h2','Planner copy · '+(withRecords?'Test records':'Empty account'));
  card.append(title,make('p','Checking sandbox…'));byId('reports').append(card);
@@ -344,14 +344,14 @@ async function run(){
  const button=byId('again');if(button.disabled)return;button.disabled=true;byId('reports').replaceChildren();
  byId('result').textContent='Loading the public sample…';
  try{
-  const request=await fetch('./alpha.html?build=11.1',{cache:'no-store',credentials:'omit',redirect:'error'});
+  const request=await fetch('./alpha.html?build=11.1.1',{cache:'no-store',credentials:'omit',redirect:'error'});
   if(!request.ok)throw Error('Sample unavailable');
   const text=await request.text(),match=text.match(/const snapshot=("(?:\\.|[^"\\])*");\s*\/\/ LIVE_ENTRY_START/);
   if(!match)throw Error('Could not locate sample');
   const source=JSON.parse(match[1]);
   if(!source.includes("connect-src 'none'")||!source.includes('const demoMemory=')||!source.includes('function seedDemo(')||!source.includes('<head>')||!source.includes('</body>')||source.includes('firebase-app.js'))throw Error('Expected offline sample');
   byId('result').textContent='Running isolated sample checks…';
-  const result=await Promise.all([viewport(source,390,844),viewport(source,1280,900),checkPrivate(text,false),checkPrivate(text,true)]);
+  const result=await Promise.all([viewport(source,360,740),viewport(source,390,844),viewport(source,1280,900),checkPrivate(text,false),checkPrivate(text,true)]);
   byId('result').textContent=result.every(Boolean)?'Navigation checks completed. Review any layout or control warnings below.':'One or more checks failed. See the details below.';
  }catch{byId('result').textContent='Could not load the offline Alpha sample. Check its URL, wrapper and sandbox policy.'}
  finally{button.disabled=false}
