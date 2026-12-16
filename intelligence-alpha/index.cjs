@@ -14,6 +14,7 @@ const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfir
 const {authorizeEstimate,requestMealEstimate}=require('./meal-estimate-provider.cjs');
 const {authorizeIntent,requestIntent}=require('./intent-provider.cjs');
 const {authorizeWorkoutPlan,requestWorkoutPlan}=require('./workout-plan-provider.cjs');
+const {authorizePlanContextPreview,fieldsFor:workoutContextFields,buildPlanContext,digest:workoutContextDigest,verifyPlanContext}=require('./workout-plan-context.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -129,11 +130,34 @@ exports.basecampIntelligenceInterpretIntent=onCall(options,makeHandler({
  callProvider:payload=>requestIntent(payload,{apiKey:apiKey.value()})
 }));
 
-// Generation is separately consented, reads no planner records and shares the global quota.
-exports.basecampIntelligenceWorkoutPlan=onCall({...options,timeoutSeconds:60},makeHandler({
- validate:authorizeWorkoutPlan,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:payload=>requestWorkoutPlan(payload,{apiKey:apiKey.value()})
-}));
+// Preview is read-only, has no provider secret, and uses the verified owner's UID.
+async function loadWorkoutPlanContext(uid,selection){
+ const db=getFirestore(),ref=db.collection('users').doc(uid).collection('planner').doc('main');
+ const [snapshot]=await db.getAll(ref,{fieldMask:workoutContextFields(selection.scopes)});
+ if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
+ return buildPlanContext(snapshot.data()?.data,selection);
+}
+exports.basecampIntelligenceWorkoutPlanContext=onCall({...options,secrets:[]},async request=>{
+ try{
+  const selection=authorizePlanContextPreview(request.auth,request.data,authorizeEmail());
+  await reserveReviewQuota();
+  const context=await loadWorkoutPlanContext(request.auth.uid,selection);
+  return {mode:'workout-context-review',context,digest:workoutContextDigest(context)};
+ }catch(error){throw safeError(error);}
+});
+// A new digest must be reviewed if the reduced records or selected date/mode changed.
+exports.basecampIntelligenceWorkoutPlan=onCall({...options,timeoutSeconds:60},async request=>{
+ try{
+  const payload=authorizeWorkoutPlan(request.auth,request.data,authorizeEmail());
+  let context=null;
+  if(payload.scopes){
+   await reserveReviewQuota();
+   context=verifyPlanContext(await loadWorkoutPlanContext(request.auth.uid,payload),payload.digest);
+  }
+  await reserveGlobalQuota();
+  return await requestWorkoutPlan(payload,{apiKey:apiKey.value(),context});
+ }catch(error){throw safeError(error);}
+});
 
 // Owner-only Alpha. Preview stores only hashes and an expiring review identifier,
 // not a copy of personal records. Confirm updates only the reviewed native planner fields and the

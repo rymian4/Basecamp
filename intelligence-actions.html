@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f6f8">
 <meta name="robots" content="noindex,nofollow">
-<title>Basecamp Intelligence · Alpha 10.7.6</title>
+<title>Basecamp Intelligence · Alpha 10.7.7</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://meal-planner-e6f56.firebaseapp.com https://us-central1-meal-planner-e6f56.cloudfunctions.net; frame-src https://meal-planner-e6f56.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <style>
 :root{color-scheme:light;--bg:#f5f6f8;--card:#fff;--ink:#17202d;--muted:#66717e;--border:#e1e5eb;--accent:#334155;--accent2:#e9edf2;--error:#a63838;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -30,7 +30,7 @@
 <header class="top"><div class="brand"><span class="mark" aria-hidden="true">✦</span>Basecamp</div><a href="./alpha.html">Back to Alpha preview</a></header>
 <section class="panel" aria-labelledby="title">
 <div class="head"><div><h1 id="title">Intelligence</h1><div id="status" class="status" role="status"><span class="dot"></span><span id="status-label">Connecting to sign-in…</span></div></div><div class="account"><button id="sign-in" class="primary" disabled>Sign in</button><button id="clear" hidden>Clear</button><button id="sign-out" hidden>Sign out</button></div></div>
-<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.7.6 · Workout planning.</strong> Log or modify workouts, track meals, ask about your day, or manage your planner. Review changes before saving.</span></div>
+<div id="info" class="notice"><span aria-hidden="true">ⓘ</span><span><strong>Alpha 10.7.7 · Personalized workout planning.</strong> Log or modify workouts, track meals, ask about your day, or manage your planner. Review changes before saving.</span></div>
 <div id="approved-bar" class="approved-bar" hidden><span id="approved-label"></span><button id="view-context" type="button" aria-expanded="false">Reviewed data</button></div>
 <div id="context-view" class="review-view" hidden><h2>Approved for this session</h2><div id="approved-rows"></div><p class="share-copy">Follow-ups can share only approved, unchanged data plus recent chat. Clear to revoke access in this session.</p></div>
 <div id="log" class="chat-log" aria-live="polite" aria-relevant="additions text"><div id="intro" class="intro"><h2>How can I help today?</h2><p id="intro-copy">Sign in with your Basecamp Google account.</p><div class="starter-prompts" id="starters"><button data-starter disabled>How am I doing today?</button><button data-starter disabled>I had a chicken sandwich and fries</button><button data-starter disabled>How many steps today?</button><button data-starter disabled>Complete my morning habits</button></div></div></div>
@@ -58,6 +58,12 @@
 <h2 id="plan-heading">Plan a workout</h2><p id="plan-question" class="review-question"></p>
 <div class="describe-grid"><label class="field">Date<input type="date" id="plan-date"></label><label class="field">Save mode<select id="plan-mode"><option value="create">Create new workout</option><option value="replace">Replace unstarted workout</option></select></label></div>
 <label class="field" id="plan-title-label" hidden>Workout title<input id="plan-title" maxlength="120"></label>
+<div id="plan-context-options">
+<p class="share-copy">Personalize using Basecamp (optional)</p>
+<div class="scope-choice" aria-label="Workout planning data"><label><input type="checkbox" id="plan-history"> Recent training</label><label><input type="checkbox" id="plan-schedule"> Saved plans</label></div>
+<div id="plan-context-list" class="context-list" hidden aria-label="Exact workout context"></div>
+<p id="plan-context-feedback" class="feedback" role="status" hidden></p>
+</div>
 <p class="share-copy" id="plan-copy">Generation sends only your typed request, selected date and save mode to OpenAI, not your workout history or catalog. Review the entire draft before saving.</p>
 <p id="plan-timer-notice" class="share-copy" hidden>Stop any running workout timer in Train before replacing a session.</p><div class="review-actions"><button id="plan-cancel" type="button">Cancel</button><button id="plan-go" class="primary" type="button">Generate workout</button></div>
 </div>
@@ -91,7 +97,7 @@ const config={apiKey:"AIzaSyBpQ4-oBJxy9sZKvWzDkkIHVhwD_Fv-9tk",authDomain:"meal-
 const app=initializeApp(config,'basecamp-intelligence-alpha');
 const auth=getAuth(app);
 const functions=getFunctions(app,'us-central1'),previewCall=httpsCallable(functions,'basecampIntelligenceContextGroup',{timeout:35000}),contextCall=httpsCallable(functions,'basecampIntelligenceContextual',{timeout:35000});
-const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000});
+const actionPreviewCall=httpsCallable(functions,'basecampIntelligenceActionPreview',{timeout:35000}),actionConfirmCall=httpsCallable(functions,'basecampIntelligenceActionConfirm',{timeout:35000}),mealEstimateCall=httpsCallable(functions,'basecampIntelligenceMealEstimate',{timeout:35000}),intentCall=httpsCallable(functions,'basecampIntelligenceInterpretIntent',{timeout:35000}),workoutPlanCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlan',{timeout:65000}),workoutContextCall=httpsCallable(functions,'basecampIntelligenceWorkoutPlanContext',{timeout:35000});
 const $=id=>document.getElementById(id);
 // ROUTER_START
 const SCOPES_ORDER=['fitness','nutrition','activity','life','goals'];
@@ -398,7 +404,7 @@ function controls(){
  $('review-flow').hidden=!proposal;$('approved-bar').hidden=!approved;
  if(approved){$('approved-label').textContent=approved.scopes.map(s=>SCOPE_LABELS[s]).join(' · ')+' · '+approved.date;}
  $('view-context').disabled=pending||!!proposal||!!actionProposal||!!mealDraft||!!intentProposal||!!exerciseDraft||!!planRequest;
- $('plan-panel').hidden=!planRequest;$('plan-timer-notice').hidden=$('plan-mode').value!=='replace';$('plan-cancel').disabled=pending;$('plan-go').disabled=pending||!planRequest||!planReady();$('plan-go').textContent=planRequest?.draft?'Review workout':'Generate workout';$('plan-title-label').hidden=!planRequest?.draft;$('plan-date').disabled=pending;$('plan-mode').disabled=pending;$('plan-title').disabled=pending;
+ $('plan-panel').hidden=!planRequest;$('plan-timer-notice').hidden=$('plan-mode').value!=='replace';$('plan-cancel').disabled=pending;$('plan-go').disabled=pending||!planRequest||!planReady();$('plan-go').textContent=planRequest?.draft?'Review workout':planScopes().length?(planContextReviewCurrent()?'Approve & generate':'Review workout context'):'Generate workout';$('plan-title-label').hidden=!planRequest?.draft;$('plan-date').disabled=pending;$('plan-mode').disabled=pending;$('plan-title').disabled=pending;$('plan-context-options').hidden=!!planRequest?.draft;$('plan-history').disabled=pending;$('plan-schedule').disabled=pending;
  $('exercise-panel').hidden=!exerciseDraft;$('exercise-cancel').disabled=pending;$('exercise-review').disabled=pending||!exerciseDraft||!exerciseReady();$('exercise-sets-label').hidden=$('exercise-mode').value==='single';$('exercise-sets').disabled=$('exercise-mode').value==='single';
  $('intent-panel').hidden=!intentProposal;$('intent-cancel').disabled=pending;$('intent-allow').disabled=pending;
  $('describe-panel').hidden=!mealDraft;$('describe-cancel').disabled=pending;$('describe-review').disabled=pending||!mealDraft||!descriptionReady();
@@ -513,37 +519,63 @@ for(const message of ['Plan a workout for today or one of the next seven days.',
 function actionError(error){const message=String(error?.message||'');return ACTION_MESSAGES.has(message)?message:errorMessage(error);}
 function clearActionPanel(){actionProposal=null;$('action-question').textContent='';$('action-kind').textContent='';$('action-title').textContent='';$('action-detail').textContent='';$('action-targets').replaceChildren();$('action-targets').hidden=true;$('action-details').replaceChildren();$('action-details').hidden=true;$('action-plan-exercises').replaceChildren();$('action-plan-exercises').hidden=true;actionFeedback();controls();}
 function describeFeedback(message=''){$('describe-feedback').textContent=message;$('describe-feedback').hidden=!message;}
-function clearPlanFields(){$('plan-date').value='';$('plan-mode').value='create';$('plan-title').value='';$('plan-question').textContent='';}
+function planScopes(){return ['history','schedule'].filter(k=>$('plan-'+k).checked);}
+function planContextFeedback(text=''){$('plan-context-feedback').textContent=text;$('plan-context-feedback').hidden=!text;}
+function clearPlanContext(){if(planRequest)planRequest.contextReview=null;$('plan-context-list').replaceChildren();$('plan-context-list').hidden=true;planContextFeedback();}
+function clearPlanFields(){$('plan-date').value='';$('plan-mode').value='create';$('plan-title').value='';$('plan-question').textContent='';$('plan-history').checked=false;$('plan-schedule').checked=false;clearPlanContext();}
+function planContextReviewCurrent(){
+ const r=planRequest?.contextReview;
+ return !!r&&r.date===$('plan-date').value&&r.mode===$('plan-mode').value&&r.today===localDay(new Date())&&r.scopes.join('|')===planScopes().join('|');
+}
+function updatePlanCopy(){
+ if(!planRequest||planRequest.draft)return;
+ $('plan-copy').textContent=planScopes().length?'Review the exact reduced records first. Approval sends them with your typed request, date and save mode to OpenAI for this draft only. No notes, device-local library or health readings. OpenAI may retain request data.':'Only your typed request, date and save mode are sent to OpenAI. Include preferences or equipment in your request. Review the draft before saving.';
+}
+async function loadPlanContext(question,date,today,mode,scopes){
+ const ticket=generation,original=planRequest;clearPlanContext();pending=true;controls();planContextFeedback('Reading your selected workout records…');status('Preparing workout context · No AI request','ready');
+ try{
+  const response=await workoutContextCall({date,today,mode,scopes,review:true});
+  if(ticket!==generation||planRequest!==original)return;
+  const data=response.data,c=data?.context;
+  if(data?.mode!=='workout-context-review'||c?.schema!=='basecamp-workout-context-v1'||c.date!==date||c.today!==today||c.mode!==mode||!/^[a-f0-9]{64}$/.test(data.digest)||!Array.isArray(c.groups)||c.groups.length!==scopes.length||c.groups.some((g,i)=>g.category!==(scopes[i]==='history'?'Recent training':'Saved training schedule')||!Array.isArray(g.rows)||g.rows.some(r=>typeof r.label!=='string'||typeof r.value!=='string')||!Array.isArray(g.limitations)||g.limitations.some(x=>typeof x!=='string')))throw Error('Invalid workout context');
+  original.contextReview={date,today,mode,scopes,digest:data.digest};drawContexts($('plan-context-list'),c.groups.map(context=>({context:{...context,date}})));$('plan-context-list').hidden=false;planContextFeedback();status('Workout context ready · Not sent to AI','ready');
+ }catch(e){if(ticket===generation){planContextFeedback(errorMessage(e));status('Workout context unavailable','error');}}
+ finally{if(ticket===generation){pending=false;controls();}}
+}
 function planReady(){
  const date=$('plan-date').value,mode=$('plan-mode').value,title=$('plan-title').value.trim();
  return !!planRequest&&!!date&&$('plan-date').validity.valid&&['create','replace'].includes(mode)&&(!planRequest.draft||!!title&&title.length<=120&&!checkSensitive(title));
 }
 function openPlanRequest(question,selection,draft=null){
- if(!ready())return;clearPlanFields();planRequest={question,draft};
+ if(!ready())return;clearPlanFields();planRequest={question,draft,contextReview:null};
  const today=localDay(new Date()),max=new Date(today+'T12:00:00');max.setDate(max.getDate()+7);
  $('plan-date').min=today;$('plan-date').max=localDay(max);$('plan-date').value=selection.date||today;$('plan-mode').value=selection.mode||'create';$('plan-title').value=draft?.title||'';
- $('plan-question').textContent=question;$('plan-copy').textContent=draft?'Your draft is ready. Changing the date or save mode does not send another AI request. Review before saving.':'Generation sends only your typed request, selected date and save mode to OpenAI, not your workout history or catalog. Review the entire draft before saving.';
+ $('plan-question').textContent=question;$('plan-copy').textContent=draft?'Your draft is ready. Changing the date or save mode does not send another AI request. Review before saving.':'';updatePlanCopy();
  $('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');status(draft?'Choose workout review details':'Choose workout date','ready');controls();
 }
-for(const id of ['plan-date','plan-mode','plan-title']){const field=$(id);field.addEventListener('input',controls);field.addEventListener('change',controls);}
+for(const id of ['plan-date','plan-mode','plan-title','plan-history','plan-schedule']){
+ const field=$(id),changed=()=>{if(id!=='plan-title'){clearPlanContext();updatePlanCopy();}controls();};
+ field.addEventListener('input',changed);field.addEventListener('change',changed);
+}
 $('plan-cancel').addEventListener('click',()=>{if(pending||!planRequest)return;$('question').value=planRequest.question;planRequest=null;clearPlanFields();initialStatus();controls();});
 $('plan-edit').addEventListener('click',()=>{if(pending||actionProposal?.uncertain||actionProposal?.command.type!=='plan_workout')return;const {question,command}=actionProposal;clearActionPanel();openPlanRequest(question,command,command);});
-const PLAN_CLARIFICATION={details:'Describe the workout you want: focus, available equipment and time. I cannot see the existing workout during generation.',saved_template:'Saved local workout templates are not available to Intelligence yet. Describe the workout you want, or select the template in Train.',unsupported:'This request is not supported for single-session workout planning. No change was made.'};
+const PLAN_CLARIFICATION={details:'Describe the focus, available equipment and time, or choose relevant saved plans and recent training for context.',saved_template:'Device-local workout library templates are not available here. Describe the workout or use a synced starting template in Train.',unsupported:'This request is not supported for single-session workout planning. No change was made.'};
 $('plan-go').addEventListener('click',async()=>{
  if(pending||!planReady())return;const original=planRequest,question=original.question,date=$('plan-date').value,mode=$('plan-mode').value,today=localDay(new Date());
  feedback();
  if(original.draft){const command={...original.draft,date,mode,today,title:$('plan-title').value.trim()};planRequest=null;clearPlanFields();return beginAction(question,command);}
+ const scopes=planScopes();if(scopes.length&&!planContextReviewCurrent())return loadPlanContext(question,date,today,mode,scopes);
  const ticket=generation;pending=true;controls();status('Generating workout · No change yet','ready');
  let command;
  try{
-  const response=await workoutPlanCall({message:question,date,today,mode,consent:'workout-plan-v1'});
+  const response=await workoutPlanCall({message:question,date,today,mode,...(scopes.length?{consent:'workout-plan-context-v1',scopes,digest:original.contextReview.digest}:{consent:'workout-plan-v1'})});
   if(ticket!==generation)return;
   const data=response.data,result=data?.result;
   if(data?.mode!=='workout-draft')throw Error('Invalid workout response');
   if(result?.kind==='clarify'&&Object.hasOwn(PLAN_CLARIFICATION,result.reason)){feedback(PLAN_CLARIFICATION[result.reason]);status('Workout needs more details','ready');return;}
   if(result?.kind!=='plan'||result.command?.type!=='plan_workout'||result.command.date!==date||result.command.mode!==mode||result.command.today!==today||typeof result.command.title!=='string'||!Array.isArray(result.command.exercises)||!result.command.exercises.length||result.command.exercises.length>20)throw Error('Invalid workout draft');
   command=result.command;planRequest=null;clearPlanFields();
- }catch(e){if(ticket===generation){feedback(errorMessage(e)+' No changes were made.');status('Workout not generated','error');}}
+ }catch(e){if(ticket===generation){if(scopes.length&&String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){clearPlanContext();planContextFeedback('Your workout context changed. Review it again before generating.');}feedback(errorMessage(e)+' No changes were made.');status('Workout not generated','error');}}
  finally{if(ticket===generation){pending=false;controls();}}
  if(ticket===generation&&command)await beginAction(question,command);
 });

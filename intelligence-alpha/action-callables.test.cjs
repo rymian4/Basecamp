@@ -212,3 +212,19 @@ test('full workout create/replace writes only the selected native workout date, 
  log.notes='Keep';const replace={...c,title:'Replacement',mode:'replace'},r2=await h.preview({command:replace});await h.confirm({command:replace,reviewId:r2.reviewId,confirm:true});
  log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.title,'Replacement');assert.equal(log.notes,'Keep');assert.deepEqual(log.sets,{});assert.equal(h.docs.get(h.plannerPath).data.workoutLogs.preserve,true);
 });
+
+test('reviewed workout generation reads only approved fields, rejects changed context before quota or provider, and never writes planner',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data,selection={date:h.day,today:h.day,mode:'create',scopes:['history']};
+ p.workoutLogs[h.day]={title:'Push',status:'finished',notes:'not shared',exercises:[{id:'bench',name:'Bench',sets:1}],sets:{bench:[{done:true,actualReps:10,weight:100}]}};
+ const contextCall=h.exports.basecampIntelligenceWorkoutPlanContext,generate=h.exports.basecampIntelligenceWorkoutPlan;
+ await assert.rejects(contextCall({auth:null,data:{...selection,review:true}}),{code:'unauthenticated'});assert.equal(h.reads.length,0);
+ const result=await contextCall({auth,data:{...selection,review:true}});assert.equal(result.mode,'workout-context-review');assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.workoutLogs','data.workoutRemovedDates']);assert.ok(!JSON.stringify(result).includes('not shared'));
+ const data={...selection,message:'Plan my next workout',consent:'workout-plan-context-v1',digest:result.digest};
+ p.workoutLogs[h.day].sets.bench[0].weight=120;
+ await assert.rejects(generate({auth,data}),{code:'failed-precondition',message:'Your workout context changed after review. Review the updated records before generating.'});
+ assert.equal(h.writes.filter(x=>x.path==='basecampIntelligenceAlphaUsage/global').length,0);
+ const updated=await contextCall({auth,data:{...selection,review:true}});
+ await assert.rejects(generate({auth,data:{...data,digest:updated.digest}}),{code:'unavailable'}); // mock provider secret throws, after global quota
+ assert.equal(h.writes.filter(x=>x.path==='basecampIntelligenceAlphaUsage/global').length,1);
+ assert.equal(h.writes.filter(x=>x.path===h.plannerPath).length,0);
+});
