@@ -21,6 +21,12 @@ assert.equal(chatRoute('What is the capital of France?',{...opts,lane:'context',
 assert.equal(chatRoute('What about dumbbells?',{...opts,lane:'general',lastScopes:['nutrition']}).kind,'general');
 assert.equal(chatRoute('Compare two breakfast options',{...opts,force:true}).kind,'context');
 
+assert.equal(chatRoute('Why is the sky blue?',{...opts,lane:'context',lastScopes:['fitness']}).kind,'general');
+assert.equal(chatRoute('Can you explain progressive overload?',{...opts,lane:'context',lastScopes:['fitness']}).kind,'general');
+assert.equal(chatRoute('Tell me more',{...opts,lane:'context',lastScopes:['fitness']}).kind,'context');
+assert.deepEqual(chatRoute('More detail',{...opts,lane:'context',lastScopes:['fitness']}).plan.scopes,['fitness']);
+assert.equal(chatRoute('Why?',{...opts,lane:'context',lastScopes:['fitness']}).kind,'context');
+
 const actionRoute=new Function(router+code.split('// ACTION_ROUTER_START')[1].split('// ACTION_ROUTER_END')[0]+';return actionCommand;')();
 assert.deepEqual(actionRoute('Add a to-do to call dentist tomorrow',today),{command:{type:'add_task',title:'call dentist',date:'2026-12-16'}});
 assert.deepEqual(actionRoute('Please add call dentist to my to-do list today',today),{command:{type:'add_task',title:'call dentist',date:today}});
@@ -150,7 +156,7 @@ class El{
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
  const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',handoffName='basecampIntelligenceHandoff',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
- const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false,chatFails=false;
+ const continueName='basecampIntelligenceContinueChat',refineName='basecampIntelligenceRefinePlan';let refineFails=false,chatFails=false,chatAnswer=null;
  const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName,continueName,refineName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,[mealPlanName,refineName].includes(n)?125000:n===handoffName?50000:[planName,chatName,modelName,continueName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
   if(payload.preferences){
@@ -175,7 +181,7 @@ class El{
    if(final==='Use that recipe')return {data:{mode:'conversation-handoff',result:{kind:'conversation'}}};
    return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Dumbbell bench press',date:payload.today,today:payload.today}}}};
   }
-  if(n===chatName){if(chatFails){chatFails=false;throw {code:'functions/unavailable'};}assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:'**General advice** <img src=x>\n- A useful comparison'}};}
+  if(n===chatName){if(chatFails){chatFails=false;throw {code:'functions/unavailable'};}assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:chatAnswer??'**General advice** <img src=x>\n- A useful comparison'}};}
 
   if(n===mealContextName){
    assert.deepEqual(Object.keys(payload).sort(),['date',...(payload.end?['end']:[]),'mealTypes',...(payload.mode?['mode']:[]),'review','scopes','today']);assert.equal(payload.review,true);
@@ -417,10 +423,10 @@ class El{
  await ask('What about incline dumbbells?');assert.equal(general().length,beforeChat+2);assert.equal(general().at(-1).payload.messages.length,3);assert.equal(general().at(-1).payload.messages[0].text,'Should I swap barbell bench for dumbbells?');assert.equal(models().length,contextBefore);assert.equal(reviews().length,reviewChatBefore);
  await ask('What is the capital of France?');assert.equal(general().length,beforeChat+3);assert.equal(reviews().length,reviewChatBefore);
  // Explicitly requesting reviewed records preserves the record lane and does not send general turns.
- await ask('How many steps today?');assert.equal(models().length,contextBefore+1);assert.ok(!JSON.stringify(models().at(-1).payload.messages).includes('dumbbells'));
+ await ask('How many steps today?');assert.equal(models().length,contextBefore);assert.equal(reviews().length,reviewChatBefore+1);assert.equal(els['discussion-include'].checked,false);await click('approve');assert.equal(models().length,contextBefore+1);assert.equal(models().at(-1).payload.messages.length,1);assert.ok(!JSON.stringify(models().at(-1).payload.messages).includes('dumbbells'));
  await ask('How many more until I hit my goal?');assert.equal(models().length,contextBefore+2);
  await ask('Compare two breakfast options');assert.equal(general().length,beforeChat+4);assert.ok(!JSON.stringify(general().at(-1).payload.messages).includes('How many steps'));
- els.question.value='Compare two breakfast options';els.question.handlers.input();await click('use-my-data');assert.equal(els['review-flow'].hidden,false);assert.equal(reviews().length,reviewChatBefore+1);await click('cancel-review');
+ els.question.value='Compare two breakfast options';els.question.handlers.input();await click('use-my-data');assert.equal(els['review-flow'].hidden,false);assert.equal(reviews().length,reviewChatBefore+2);await click('cancel-review');
  await ask('Create a packing list for a trip');assert.equal(general().length,beforeChat+5);assert.equal(els['intent-panel'].hidden,true);
  await click('clear');await ask('Tell me a joke');assert.equal(els['chat-consent'].hidden,false);assert.equal(general().length,beforeChat+5);await click('chat-cancel');
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
@@ -610,5 +616,35 @@ class El{
  await click('reply-refine');await click('reply-alternative');assert.equal(requests.length,continuationBefore+1);assert.equal(requests.at(-1).name,continueName);assert.equal(requests.at(-1).payload.receipt,recentReceipt);assert.ok(requests.at(-1).payload.messages.at(-1).text.includes('alternatives'));assert.equal(els['action-panel'].hidden,true);
  await click('memory-toggle');assert.equal(els['reply-tools'].hidden,true);await click('memory-cancel');assert.equal(els['reply-tools'].hidden,false);
  await click('sign-out');assert.equal(els['reply-tools'].hidden,true);assert.equal(els['reply-note'].textContent,'');
- console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls.');
+ // A deliberate general-to-reviewed bridge includes only the last two exact messages.
+ await click('sign-in');await ask('What is the capital of France?');await click('chat-enable');
+ await ask('Should I swap barbell bench for dumbbells?');const bridgePair=general().at(-1).payload.messages.at(-1);
+ const bridgeAnswer=copied.length;await click('reply-copy');assert.equal(copied.length,bridgeAnswer+1);
+ const bridgeModelCount=models().length;
+ await ask('Which option fits my workout today?');assert.equal(models().length,bridgeModelCount);assert.equal(els['discussion-bridge'].hidden,false);assert.equal(els['discussion-include'].checked,false);
+ assert.equal(els['discussion-text'].textContent,'You: '+bridgePair.text+'\n\nIntelligence: '+copied.at(-1));assert.ok(!els['discussion-text'].textContent.includes('capital of France'));
+ const priorBridgePreview=requests.length;els['discussion-include'].checked=true;els['discussion-include'].handlers.change();assert.equal(els['discussion-preview'].open,true);assert.equal(requests.length,priorBridgePreview);
+ await click('cancel-review');assert.equal(els['discussion-text'].textContent,'');assert.equal(els['discussion-include'].checked,false);
+ await ask('Which option fits my workout today?');assert.equal(els['discussion-include'].checked,false);
+ els['discussion-include'].checked=true;els['discussion-include'].handlers.change();await click('approve');
+ assert.equal(models().length,bridgeModelCount+1);
+ const bridgeRequest=models().at(-1).payload;
+ assert.deepEqual(bridgeRequest.messages,[bridgePair,{role:'assistant',text:copied.at(-1)},{role:'user',text:'Which option fits my workout today?'}]);assert.deepEqual(bridgeRequest.scopes,['fitness']);
+ require('./intelligence-alpha/conversation-provider.cjs').validateMessages(bridgeRequest.messages);
+ assert.equal(els['discussion-text'].textContent,'');assert.equal(els['discussion-bridge'].hidden,true);
+ await ask('What about incline dumbbells?');assert.equal(models().at(-1).payload.messages.length,5);assert.deepEqual(models().at(-1).payload.messages.slice(0,2),bridgeRequest.messages.slice(0,2));assert.equal(els['discussion-bridge'].hidden,true);
+ // General-only explicitly leaves records behind even for a normally contextual question.
+ els.question.value='What is my workout today?';els.question.handlers.input();assert.equal(els['general-only'].hidden,false);
+ const bridgeGeneralBefore=requests.length;await click('general-only');assert.equal(requests.length,bridgeGeneralBefore+1);assert.equal(requests.at(-1).name,chatName);assert.ok(!JSON.stringify(requests.at(-1).payload).includes('Which option fits my workout today?'));assert.ok(!JSON.stringify(requests.at(-1).payload).includes('Sample reply'));assert.equal(els['approved-bar'].hidden,true);assert.equal(els['approved-rows'].children.length,0);
+ // Same date and category needs a fresh review after leaving reviewed chat.
+ await ask('What is my workout today?');assert.equal(els['review-flow'].hidden,false);assert.equal(els['discussion-include'].checked,false);await click('approve');assert.equal(models().at(-1).payload.messages.length,1);
+ await ask('Why is the sky blue?');assert.equal(requests.at(-1).name,chatName);assert.equal(els['approved-bar'].hidden,true);
+ // Even from general lane, user can send an app-looking request as a read-only question.
+ els.question.value='Add eggs to my grocery list';els.question.handlers.input();assert.equal(els['general-only'].hidden,false);const beforeGeneralOnly=requests.length;await click('general-only');assert.equal(requests.length,beforeGeneralOnly+1);assert.equal(requests.at(-1).name,chatName);assert.equal(els['action-panel'].hidden,true);
+ // Oversized, sensitive, archived or non-live exchanges cannot be included.
+ chatAnswer='x'.repeat(4001);await ask('Explain a workout technique');chatAnswer=null;await ask('What is my workout today?');assert.equal(els['discussion-bridge'].hidden,true);await click('cancel-review');
+ chatAnswer='Contact someone@example.invalid for details';await click('clear');await ask('Explain a workout technique');await click('chat-enable');chatAnswer=null;await ask('What is my workout today?');assert.equal(els['discussion-bridge'].hidden,true);await click('cancel-review');
+ await click('clear');await ask('Should I use dumbbells?');await click('chat-enable');await click('thread-new');await click('thread-toggle');await selectThread('Should I use dumbbells?');await ask('What is my workout today?');assert.equal(els['discussion-bridge'].hidden,true);await click('cancel-review');await click('sign-out');
+ assert.equal(els['discussion-bridge'].hidden,true);assert.equal(els['discussion-text'].textContent,'');
+ console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes.');
 })().catch(e=>{console.error(e);process.exit(1)});
