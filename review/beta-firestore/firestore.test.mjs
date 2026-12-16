@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {planSetupChanges} from '../../setup-schema.mjs';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {collection,doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,deleteField,serverTimestamp,Timestamp,runTransaction} from 'firebase/firestore';
 const projectId='demo-basecamp-beta';
@@ -59,6 +60,21 @@ test('real Firestore rules: owner compatibility, independent invited accounts an
    const saved=await getDoc(ref(one,ONE));
    assert.equal(saved.data().data.trainingRestDays['2026-12-17'],true);
    assert.equal(saved.data().data.todoCompletions.sample,true);
+  });
+  await t.test('onboarding atomically applies selected native settings and starter habits only to the signed in planner',async()=>{
+   const own=ref(two,TWO);
+   await assertSucceeds(runTransaction(two,async tx=>{
+    const snapshot=await tx.get(own);
+    const result=planSetupChanges(snapshot.data().data,{units:'metric',focus:['fitness','life'],sessions:'3',starters:['plan','walk'],location:'gym',nutritionNote:'Quick dinners'},'2026-12-16');
+    const patch=Object.fromEntries(Object.entries(result.updates).map(([key,value])=>['data.'+key,value]));
+    tx.update(own,{...patch,updatedAt:serverTimestamp()});
+   }));
+   const d=(await getDoc(own)).data().data;
+   assert.equal(d.preferences.measurements.systems.mass,'metric');assert.equal(d.goals.weeklyWorkouts,3);
+   assert.equal(d.todoItems['basecamp-setup-plan'].type,'habit');assert.ok(d.todoItems.test);
+   assert.equal(d.preferences.basecampSetup.choices.nutritionNote,'Quick dinners');
+   assert.ok(!((await getDoc(ref(one,ONE))).data().data.preferences?.basecampSetup));
+   await assertFails(updateDoc(ref(one,TWO),{'data.preferences.basecampSetup':{},updatedAt:serverTimestamp()}));
   });
   await t.test('unknown and signed-out users denied, even if a planner exists',async()=>{
    for(const actor of [unknown,guest]){

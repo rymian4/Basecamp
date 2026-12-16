@@ -71,11 +71,12 @@ button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;backgroun
 <button id="skip" class="link">Skip tour</button>
 </section>
 <section id="finish" hidden>
-<h1>You're ready.</h1><p>Your planner has been prepared for the selected Google account. Open Basecamp to start adding your own records.</p>
+<h1>You're ready.</h1><p>Your private planner is ready. Personalize your training, nutrition and daily routines, or skip setup and start exploring.</p>
 <div class="card">
 <h2>Add Basecamp to your iPhone</h2>
 <p>Open the app in Safari, tap Share, then Add to Home Screen. Give it the name Basecamp, then tap Add.</p><p class="note">Install from the main app page, not from this welcome screen.</p>
-<a class="primary" id="open" href="./">Open Basecamp</a>
+<a class="primary" id="open" href="./setup.html">Personalize my Basecamp</a>
+<a class="primary secondary" id="skipSetup" href="./">Skip setup &amp; open Basecamp</a>
 <button class="link" id="again">Replay tour</button>
 <button class="link" id="finishSwitch">Switch Google account</button>
 </div>
@@ -132,5 +133,5 @@ el('preview').onclick=el('again').onclick=()=>{step=0;renderTour()};
 el('prev').onclick=()=>{if(step){step--;renderTour()}else finishTour()};
 el('next').onclick=()=>{if(step<slides.length-1){step++;renderTour()}else finishTour()};
 el('skip').onclick=finishTour;
-el('open').onclick=e=>{if(!user||readyUid!==user.uid){e.preventDefault();show('welcome');setStatus('Verify your invitation first.',true)}};
+el('open').onclick=el('skipSetup').onclick=e=>{if(!user||readyUid!==user.uid){e.preventDefault();show('welcome');setStatus('Verify your invitation first.',true)}};
 </script><noscript>Basecamp onboarding requires JavaScript.</noscript></body></html>
