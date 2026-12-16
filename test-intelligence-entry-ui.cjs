@@ -15,7 +15,7 @@ function runEntryTests(alpha,live){
  const sections=['home','fitness','nutrition','health','life'];
  for(const section of sections){
   eq(entrySection('?from='+section),section,'read scope');
-  eq(returnToPreview(section),'./alpha.html?build=10.10.1&section='+section,'safe return link');
+  eq(returnToPreview(section),'./alpha.html?build=10.10.2&section='+section,'safe return link');
   eq(ENTRY_CONTEXTS[section].prompts.length,4,'four starter prompts');
  }
  for(const search of ['?from=constructor','?from=__proto__','?from=https://attacker.test','?from=fitness&from=nutrition','?from=%3Cscript%3E',''])eq(entrySection(search),'home','reject unknown/duplicate section');
@@ -35,7 +35,7 @@ function runEntryTests(alpha,live){
   const message=(data,source=frame.contentWindow,origin='null')=>events.message({data,source,origin});
   return{frame,link,reset,buttons,doc,events,posted,navigated,replaced,message,listeners};
  }
- const parent=parentHarness('?build=10.10.1&section=nutrition&size=phone');
+ const parent=parentHarness('?build=10.10.2&section=nutrition&size=phone');
  eq(parent.link.href,'./intelligence-actions.html?from=nutrition','context-aware initial link');
  eq(parent.doc.body.dataset.viewport,'phone','restore preview size');
  parent.message({type:'basecamp:section',section:'home'});
