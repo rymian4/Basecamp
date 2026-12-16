@@ -111,7 +111,7 @@ function checkPlan(base,plan,logged){
 }
 function mergeLog(r,b,d){
   if(!map(r)||!map(b)||!map(d))conflict();
-  for(const k of ['dayType','trainingPlan','templateId','importSource']){
+  for(const k of ['dayType','trainingPlan','templateId','importSource','sourceSha']){
     if(!same(r[k],d[k]))conflict();
   }
   checkPlan(b,r,d);

@@ -1,5 +1,5 @@
-// A pinned, network-isolated planner editor for Alpha 11.2.
-const SNAPSHOT_SHA256='2583537b694f30122696b0058b0520e5757b6a30a0b7fe8fff8dab12e95b9125';
+// A pinned, network-isolated planner editor for Alpha 11.3.
+const SNAPSHOT_SHA256='0ea1f1ab6867d1ba358716efed1a2a4b04ae32d6f730926c13beb0967d3de04c';
 export const FRAME_PERMISSIONS='allow-scripts allow-modals allow-forms';
 export const STORAGE_KEYS=Object.freeze([
  'basecamp-v6-fitness-library-v1','basecamp-v6-exercise-catalog-v1',
@@ -25,10 +25,89 @@ async function extractSnapshot(source){
  const start='<script>const snapshot=',end=';\n// LIVE_ENTRY_START',i=source.indexOf(start),j=source.indexOf(end,i+start.length);
  ensure(i>=0&&j>i&&source.lastIndexOf(start)===i&&source.lastIndexOf(end)===j);
  const html=JSON.parse(source.slice(i+start.length,j));
- ensure(typeof html==='string'&&html.includes('App build 6.0.0-alpha.11.2'));
+ ensure(typeof html==='string'&&html.includes('App build 6.0.0-alpha.11.3'));
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(html));
  ensure([...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,'0')).join('')===SNAPSHOT_SHA256);
  return html;
+}
+// Installed in the private planner script, alongside the editor's own controls.
+// The host receives only a route, never search terms, field contents or chat text.
+function connectEditor(send){
+ const launcher=document.getElementById('alpha-intelligence'),access=document.getElementById('alpha-access');
+ const routes={
+  home:()=>showTab('home'),nutrition:()=>homeOpenMeals(),
+  // Return to the active session without selecting a new date or rebuilding it.
+  train:()=>workoutTimer.running?showTab('workouts'):homeOpenWorkout(),
+  groceries:()=>openListGroceries(),tasks:()=>showTab('todos','upcoming'),
+  habits:()=>openCustomList('builtin-habits'),life:()=>openListsOverview(),
+  health:()=>a81OpenHealth('today'),goals:()=>openProgress('goals')
+ };
+ let opener=launcher,waiting=false;
+ launcher.onclick=()=>{
+  const id=document.querySelector('.tab-panel:not([hidden])')?.id;
+  const section=({workouts:'fitness',meals:'nutrition',health:'health',lists:'life'})[activeSectionGroup(id)]||'home';
+  let destination=section==='fitness'?'train':section;
+  if(id==='groceries')destination='groceries';
+  if(id==='todos'){
+   const view=a76LifeSubview(id,todoListScope);
+   if(view==='tasks'||view==='habits')destination=view;
+  }
+  if(id==='progress'&&progressView==='goals')destination='goals';
+  opener=launcher;
+  send({type:'intelligence',section,destination});
+ };
+ access.onclick=()=>{opener=access;send({type:'access'})};
+ // Some drag handlers are local to individual rows. Keep their DOM intact
+ // during the entire gesture, including the interval before a drag starts.
+ const pointers=new Set();
+ function editing(){
+  return pointers.size||document.querySelector('dialog[open],#prep-editor:not(.hidden),.a610-dragging')||
+   document.activeElement?.matches('input:not([type=checkbox],[type=radio],[type=button],[type=submit]),textarea,select,[contenteditable="true"]')||
+   editingWorkout||b5313EditExercises||addingExerciseIn||editingGrocery||
+   homeLayoutEditing||activeHomeDrag||activeExerciseDrag||activeMealDrag||activeHabitDrag||
+   a94OrderDrag||v6ModuleDrag||v6NavDrag||flTemplateDrag||homeActionDrag;
+ }
+ function busy(){return workoutTimer.running||editing()}
+ function checkIdle(){
+  if(waiting)setTimeout(()=>{if(waiting&&!busy()){waiting=false;send({type:'idle'})}},0);
+ }
+ window.addEventListener('pointerdown',e=>pointers.add(e.pointerId),true);
+ for(const name of ['pointerup','pointercancel'])window.addEventListener(name,e=>{pointers.delete(e.pointerId);checkIdle()},true);
+ window.addEventListener('blur',()=>{pointers.clear();checkIdle()});
+ for(const name of ['close','focusout','change','click'])document.addEventListener(name,checkIdle,true);
+ function apply(data,changedKeys){
+  const top=window.scrollY,left=window.scrollX;
+  waiting=false;
+  state={...defaultState(),...data};
+  ensureWorkoutState();
+  if(FITNESS_THEMES.includes(state.preferences?.theme)&&document.documentElement.dataset.theme!==state.preferences.theme)applyFitnessTheme(state.preferences.theme);
+  // Library readers consult demoLocal directly. Rehydrate cached choices
+  // only if changed so temporary view selections survive unrelated updates.
+  function read(key){
+   try{return JSON.parse(demoLocal.getItem(key))}catch{return null}
+  }
+  for(const key of changedKeys){
+   if(key===v6NavKey){v6NavOrder=v6NormalizeNavOrder(read(key));v6ApplyNavOrder()}
+   if(key===v6ModuleKey)v6ModulePrefs=read(key)||{};
+   if(key===a94OrderKey)a94Orders=read(key)||{};
+   if(key===todoTabDefaultKey)todoTabDefault=validListsDefault(demoLocal.getItem(key)||'overview');
+   if(key===homeLayoutKey)homeLayout=normalizeHomeLayout(read(key));
+   if(key==='basecamp-hide-purchased')document.getElementById('hidePurchased').checked=demoLocal.getItem(key)==='1';
+  }
+  window.renderPlanner();
+  if(!document.getElementById('fitness-library').hidden)flRender();
+  window.scrollTo({top,left,behavior:'instant'});
+ }
+ return {
+  busy,apply,wait:()=>{waiting=true},
+  focus:()=>{(opener===access&&access.closest('dialog[open]')?access:launcher).focus({preventScroll:true})},
+  navigate(destination){
+   if(typeof destination!=='string'||!Object.hasOwn(routes,destination)||editing())return;
+   a761Intent={source:a761Route(),direct:false};
+   routes[destination]();
+   window.scrollTo({top:0,behavior:'instant'});
+  }
+ };
 }
 function sandboxPage(snapshot,origin){
  ensure(/^https?:\/\/[a-zA-Z0-9.:-]+$/.test(origin));
@@ -48,9 +127,13 @@ function sandboxPage(snapshot,origin){
  html=html.slice(0,html.indexOf(end)+end.length);
  splice('<meta http-equiv="Content-Security-Policy"', '<script>const demoMemory=',`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">`);
  html=html.replace(/<link [^>]*>/g,'').replace(/<img src="\.\/icons\/basecamp-mountain-192\.png"[^>]*>/,'');
- splice('<button type="button" id="app-sync-indicator"','<button type="button" id="app-settings-toggle"');
+ splice('<button type="button" id="app-sync-indicator"','<button type="button" id="a102-open"');
+ once('id="a102-open"', 'id="alpha-intelligence"');
+ once(' aria-expanded="false" aria-haspopup="dialog" aria-controls="a102-dialog"',' aria-haspopup="dialog"');
+ html=html.replaceAll('#a102-open','#alpha-intelligence');
  splice('<div class="sync-bar">','<div class="v6-settings-groups">');
- splice('<section class="v6-settings-group"><h3>Connections','<section class="v6-settings-group"><h3>About Basecamp');
+ splice('<section class="v6-settings-group"><h3>Connections','<section class="v6-settings-group"><h3>About Basecamp',
+  '<section class="v6-settings-group"><h3>Intelligence</h3><button type="button" id="alpha-access" aria-haspopup="dialog">Intelligence access</button></section>');
  splice('<button type="button" id="hub-check-update"','</div></section></div></section><dialog id="v6-settings-dialog"');
  once("document.getElementById('account-details').open=false;",'');
  splice('function appConnectionState(','function b533BottomNav(');
@@ -100,9 +183,9 @@ function sandboxPage(snapshot,origin){
  html=html.replaceAll('on this device','in this preview');
  html=html.replace(/<button [^>]*onclick="(?:togglePasteWorkout|a644CopySummary|copyWorkoutSummary|allowWorkoutAutoImport|downloadWorkoutTemplate)\([^"]*\)"[^>]*>[^<]*<\/button>/g,'');
  ensure(!/window\.(?:applyCloudPlanner|cloudSave|parent\.postMessage)|getLocalPlanner|\bseedDemo\b|\ba7[34]Seed\b|\bfetch\(|\b(?:localStorage|sessionStorage|indexedDB)\b|id="(?:a101-intelligence|a102-open|a102-live|import-local|hub-check-update)"|type="file"|\bnavigator\.clipboard\b/.test(html));
- // Only the parent owns Firebase. The frame accepts a single decoded planner
- // over its private port. Edits are snapshots, never instructions to write.
+ // Only the parent owns Firebase. Edits are snapshots, never instructions to write.
  once('</main><script>', '</main><script id="private-source" type="text/plain">');
+ html+='\nwindow.connectAlphaControls('+connectEditor.toString()+');delete window.connectAlphaControls;\n';
  const boot=`(()=>{
   const channel=new MessageChannel(),port=channel.port1;
   let failed=false;
@@ -112,7 +195,8 @@ function sandboxPage(snapshot,origin){
   port.onmessage=e=>{
    port.onmessage=null;
    const source=document.getElementById('private-source'),script=document.createElement('script');
-   const original=e.data,storage=original.alphaStorage??{},keys=${JSON.stringify(STORAGE_KEYS)};
+   const keys=${JSON.stringify(STORAGE_KEYS)};
+   let original=e.data,storage=original.alphaStorage??{};
    if(typeof storage!=='object'||Array.isArray(storage))return fail();
    // Hydrate only explicitly supported preferences and libraries before the
    // app reads them. Preserve unrecognized data without activating it.
@@ -121,11 +205,9 @@ function sandboxPage(snapshot,origin){
     if(typeof storage[key]!=='string')return fail();
     demoLocal.setItem(key,storage[key]);
    }
-   let read,ready=false,scheduled=false,previous='';
+   let read,ui,ready=false,scheduled=false,applying=false,previous='',revision=0,lastApplied=0;
    const defaults=['prep','progress','workoutLogs','workoutTemplates','workoutRemovedDates'];
-   function publish(type){
-    if(failed)return;
-    try{
+   function encodeState(){
      const data={...read()},stored={...storage};
      for(const key of keys){
       const value=demoLocal.getItem(key);
@@ -140,14 +222,20 @@ function sandboxPage(snapshot,origin){
      }
      // Match the planner's JSON round-trip for sparse per-set arrays. A
      // no-op save or repeated preference value should not flag an edit.
-     const json=JSON.stringify(data);
+     return JSON.stringify(data);
+   }
+   function publish(type){
+    if(failed)return;
+    try{
+     const json=encodeState();
      if(json===previous)return;
      previous=json;
+     if(type==='edit')revision++;
      port.postMessage({type,data:JSON.parse(json)});
     }catch{fail()}
    }
    const changed=()=>{
-    if(!ready||failed||scheduled)return;
+    if(!ready||failed||scheduled||applying)return;
     scheduled=true;
     queueMicrotask(()=>{scheduled=false;publish('edit')});
    };
@@ -161,9 +249,41 @@ function sandboxPage(snapshot,origin){
    }
    window.takePreviewCopy=()=>original;
    window.connectPreviewState=getter=>{read=getter;return changed};
+   window.connectAlphaControls=install=>{ui=install(msg=>{if(ready&&!failed)port.postMessage(msg)})};
    script.textContent=source.textContent;source.remove();document.body.appendChild(script);script.remove();
+   delete window.connectAlphaControls;
    if(failed||!read||window.takePreviewCopy||window.connectPreviewState||document.getElementById('planner-content').classList.contains('locked'))return fail();
    publish('ready');ready=!failed;
+   if(!ui||!ready)return;
+   port.onmessage=({data:msg})=>{
+    if(failed||!msg||typeof msg!=='object'||Array.isArray(msg))return;
+    const {type,id,data}=msg,n=Object.keys(msg).length;
+    if(type==='focus'&&n===1)return ui.focus();
+    if(type==='navigate'&&n===2)return ui.navigate(msg.destination);
+    if(type!=='refresh'||!Number.isSafeInteger(id)||id<1)return;
+    const defer=()=>port.postMessage({type:'deferred',id});
+    // The host merges and validates every incoming planner. Reject stale
+    // snapshots locally too, including edits made while a reply was in flight.
+    if(n!==4||id<=lastApplied||scheduled||msg.revision!==revision)return defer();
+    if(ui.busy()){ui.wait();return defer()}
+    const map=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+    const prefs=data?.alphaStorage??{};
+    if(!map(data)||!map(data.menu)||!Array.isArray(data.groceries)||!map(prefs)||
+       keys.some(k=>Object.hasOwn(prefs,k)&&typeof prefs[k]!=='string'))return defer();
+    try{
+     if(encodeState()!==previous)return defer();
+     applying=true;
+     original=data;storage=prefs;
+     const changedKeys=keys.filter(k=>demoLocal.getItem(k)!==(storage[k]??null));
+     for(const key of changedKeys){
+      if(Object.hasOwn(storage,key))demoLocal.setItem(key,storage[key]);
+      else demoLocal.removeItem(key);
+     }
+     ui.apply(data,changedKeys);
+     previous=encodeState();lastApplied=id;
+     port.postMessage({type:'applied',id});
+    }catch{fail()}finally{applying=false}
+   };
   };
   window.parent.postMessage('basecamp:preview-port',${JSON.stringify(origin)},[channel.port2]);
  })();`;

@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
-<title>Basecamp Alpha 11.2 · Sample interface checks</title>
+<title>Basecamp Alpha 11.3 · Sample interface checks</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#182436;background:#f4f6f8}
 body{max-width:920px;margin:30px auto;padding:0 16px}
@@ -16,7 +16,7 @@ iframe{display:block;border:0;position:absolute;top:0;left:0}
 #lab{position:relative;overflow:hidden;height:1px;width:1px;pointer-events:none}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
-<h1>Basecamp Alpha 11.2 checks</h1>
+<h1>Basecamp Alpha 11.3 checks</h1>
 <p>Disposable sample data only. Exercises navigation, filters and editor dialogs at three widths. Checks edits against an in-memory planner. Skips real accounts, cloud writes, imports and live Intelligence.</p>
 <button id="again" type="button">Run again</button>
 <p id="result" role="status"></p><main id="reports"></main><div id="lab" aria-hidden="true" inert></div>
@@ -289,10 +289,10 @@ async function viewport(source,width,height){
 }
 // Two additional fixtures run the same offline renderer as My data. No sign-in, provider or real records.
 async function checkPrivate(source,withRecords){
- const {equal,readPlanner,proposedPlanner,describeChanges,syncPlanner,recoverDraft,draftText}=await import('./alpha-sync.js?build=11.2');
- const {sandboxPage,extractSnapshot}=await import('./alpha-sandbox.js?build=11.2');
+ const {equal,readPlanner,proposedPlanner,describeChanges,syncPlanner,recoverDraft,draftText}=await import('./alpha-sync.js?build=11.3');
+ const {sandboxPage,extractSnapshot}=await import('./alpha-sandbox.js?build=11.3');
  const html=await extractSnapshot(source),frame=document.createElement('iframe'),card=document.createElement('article');
- const title=make('h2','Edit & recover · '+(withRecords?'Test records':'Empty account'));
+ const title=make('h2','Edit, refresh & chat · '+(withRecords?'Test records':'Empty account'));
  card.append(title,make('p','Checking sandbox…'));byId('reports').append(card);
  const sample={menu:{},groceries:[],prep:[],progress:[]};
  if(withRecords){
@@ -309,7 +309,14 @@ async function checkPrivate(source,withRecords){
   window.addEventListener('error',e=>send('fixture-error-'+e.lineno+'-'+String(e.message).slice(0,130)));
   window.addEventListener('unhandledrejection',()=>send('fixture-error-async'));
   window.addEventListener('message',e=>{
-   if(e.source!==window.parent||e.data!=='fixture-run')return;
+   if(e.source!==window.parent)return;
+   if(e.data==='fixture-verify'){
+    if(state.goals?.steps!==8800)return send('fixture-error-Missing fresh data');
+    showTab('home');
+    document.getElementById('alpha-intelligence').click();
+    return;
+   }
+   if(e.data!=='fixture-run')return;
    try{
     const root=document.getElementById('home-dashboard');
     if(!root?.textContent.trim()||root.textContent.includes('Pick up groceries')||root.textContent.includes('Upper body & core'))throw Error('Bad initial home state');
@@ -347,6 +354,12 @@ async function checkPrivate(source,withRecords){
      if(!equal(copy,msg.data))return finish('Unexpected startup mutation');
      initial=msg.data;frame.contentWindow.postMessage('fixture-run','*');return;
     }
+    if(msg.type==='deferred')return finish('Editor still busy');
+    if(msg.type==='applied'&&msg.id===1){
+     frame.contentWindow.postMessage('fixture-verify','*');
+     return;
+    }
+    if(msg.type==='intelligence')return finish(msg.section==='home'&&msg.destination==='home'?'Passed':'Incorrect chat destination');
     if(msg.type!=='edit'||!initial)return finish('Unexpected edit envelope');
     try{
      const desired=proposedPlanner(copy,initial,msg.data);
@@ -358,7 +371,7 @@ async function checkPrivate(source,withRecords){
       runTransaction:(_,fn)=>fn({get:()=>snapshot(remote),update:(ref,change)=>{patch=change}})});
      if(merged.written.length!==1||merged.planner.goals.steps!==8800||!patch||Object.keys(patch).length!==2)return finish('Unexpected transaction mask');
      if(withRecords?!patch['data.groceries']?.[0]?.checked:!patch['data.alphaStorage']?.['basecamp-v6-fitness-library-v1'])return finish('Missing edit');
-     finish('Passed');
+     port.postMessage({type:'refresh',id:1,revision:1,data:merged.planner});
     }catch{finish('Edit or draft recovery failed')}
    };
    port.postMessage(copy);
@@ -372,7 +385,7 @@ async function run(){
  const button=byId('again');if(button.disabled)return;button.disabled=true;byId('reports').replaceChildren();
  byId('result').textContent='Loading the public sample…';
  try{
-  const request=await fetch('./alpha.html?build=11.2',{cache:'no-store',credentials:'omit',redirect:'error'});
+  const request=await fetch('./alpha.html?build=11.3',{cache:'no-store',credentials:'omit',redirect:'error'});
   if(!request.ok)throw Error('Sample unavailable');
   const text=await request.text(),match=text.match(/const snapshot=("(?:\\.|[^"\\])*");\s*\/\/ LIVE_ENTRY_START/);
   if(!match)throw Error('Could not locate sample');
