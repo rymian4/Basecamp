@@ -5,7 +5,12 @@ const COMMAND_FIELDS={
  log_workout_set:['type','exercise','setNumber','actuals','date','today'],
  unlog_workout_set:['type','exercise','setNumber','date','today'],
  complete_exercise:['type','exercise','date','today'],
- unlog_exercise:['type','exercise','date','today']
+ unlog_exercise:['type','exercise','date','today'],
+ skip_exercise:['type','exercise','date','today'],
+ restore_exercise:['type','exercise','date','today'],
+ swap_exercise:['type','exercise','replacement','date','today'],
+ finish_workout:['type','date','today'],
+ reopen_workout:['type','date','today']
 };
 const MASS={lb:1,kg:0.45359237,oz:16,g:453.59237},METERS={mi:1609.344,km:1000,m:1,yd:0.9144,ft:0.3048};
 const TRACKING={completion:[],reps:['actualReps'],weight_reps:['weight','actualReps'],duration:['durationSeconds'],weight_duration:['weight','durationSeconds'],distance:['distanceMiles'],distance_duration:['distanceMiles','durationSeconds']};
@@ -22,12 +27,22 @@ const ERRORS={
  noneDone:'There are no checked sets to unlog in this exercise.',
  unlogged:'That set is not checked.',
  tracking:'Those actuals do not match the exercise’s tracking type. Check the exercise in Train.',
- future:'Choose today or one of the last seven days for workout logging.'
+ future:'Choose today or one of the last seven days for workout logging.',
+ swapDate:'Choose a workout date within seven days of today.',
+ recorded:'This exercise has recorded sets or actuals. Keep it and add a new exercise in Train.',
+ duplicate:'That exercise is already in this workout. Choose a different replacement.',
+ same:'Choose a different replacement exercise.',
+ alreadySkipped:'That exercise is already skipped.',
+ notSkipped:'That exercise is not skipped.',
+ alreadyFinished:'This workout is already finished.',
+ notFinished:'This workout is not finished.',
+ unsupportedSwap:'Review this exercise in Train to change its configuration before swapping.'
 };
 function fail(code,message){throw new GuardError(code,message);}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));}
 const exact=(x,keys)=>plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
 const safeId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(x)&&!['constructor','prototype','__proto__'].includes(x);
+const displayName=x=>typeof x==='string'?x.trim().replace(/^\s*(?:Superset|Circuit|Giant Set|Tri-set)\s+(?:[A-Za-z]+(?:[1-9]\d*)?|\d+)\s*[—–:-]\s*/i,'').trim():'';
 const norm=x=>typeof x==='string'?x.trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US'):'';
 function number(x,max,integer=false){if(typeof x!=='number'||!Number.isFinite(x)||x<0||x>max||(integer&&!Number.isInteger(x)))fail('invalid-argument','Enter valid nonnegative workout actuals.');return x;}
 function validateActuals(x){
@@ -50,8 +65,11 @@ function validateActuals(x){
 }
 function validateCommand(c,now,{validateDate,dateValue,cleanLabel}){
  const today=validateDate(c.today,now,'today'),value=dateValue(c.date);
- if(value===null||value>dateValue(today)||dateValue(today)-value>7*86400000)fail('invalid-argument',ERRORS.future);
- const result={type:c.type,exercise:cleanLabel(c.exercise),date:c.date,today};
+ if(value===null||Math.abs(dateValue(today)-value)>7*86400000||value>dateValue(today)&&c.type!=='swap_exercise')fail('invalid-argument',c.type==='swap_exercise'?ERRORS.swapDate:ERRORS.future);
+ const result={type:c.type,date:c.date,today};
+ if(c.type==='finish_workout'||c.type==='reopen_workout')return result;
+ result.exercise=cleanLabel(c.exercise);
+ if(c.type==='swap_exercise')result.replacement=cleanLabel(displayName(cleanLabel(c.replacement)));
  if(c.type.endsWith('_set')){
   if(c.setNumber===null&&c.type==='log_workout_set')result.setNumber=null;
   else if(Number.isInteger(c.setNumber)&&c.setNumber>=1&&c.setNumber<=100)result.setNumber=c.setNumber;
@@ -61,6 +79,22 @@ function validateCommand(c,now,{validateDate,dateValue,cleanLabel}){
  return result;
 }
 function fieldsFor(){return ['data.workoutLogs','data.workoutRemovedDates'];}
+function sectionOf(ex){
+ if(ex.block==='Warmup'||ex.block==='Mobility'||ex.block==='Cardio'&&ex.sectionExplicit!==true&&/\b(warm[ -]?up|cool[ -]?down prep)\b/i.test(ex.name))return 'Warmup';
+ return BLOCKS.includes(ex.block)?ex.block:'Lift';
+}
+function supersetLabel(ex){
+ const name=typeof ex.name==='string'?ex.name:'',prefix=name.match(/^\s*((?:Superset|Circuit|Giant Set|Tri-set)\s+(?:[A-Za-z]+(?:[1-9]\d*)?|\d+))\s*[—–:-]/i);
+ let label=String(ex.superset||prefix?.[1]||'').trim();if(!label)return '';
+ if(!/^(?:superset|circuit|giant set|tri-set)\b/i.test(label))label='Superset '+label;
+ const m=label.match(/^(superset|circuit|giant set|tri-set)\s+(.+)$/i);
+ if(!m)return 'Superset '+label.toUpperCase();
+ const kind=({'superset':'Superset','circuit':'Circuit','giant set':'Giant Set','tri-set':'Tri-set'})[m[1].toLowerCase()];
+ const token=m[2].trim(),letter=token.match(/^([A-Za-z]+)(?:[1-9]\d*)?$/);
+ return kind+' '+(letter?letter[1].toUpperCase():token);
+}
+const TRACKING_LABEL={completion:'Completion only',reps:'Reps',weight_reps:'Weight & reps',duration:'Duration',weight_duration:'Weight & duration',distance:'Distance',distance_duration:'Distance & duration'};
+const SECTION_LABEL={Warmup:'Warm-up & mobility',Activation:'Activation / prehab',MobilityWork:'Mobility work',Cardio:'Main cardio',Skill:'Skill / technique',Power:'Power / plyometrics',Lift:'Main workout',Accessories:'Accessory work',Core:'Core',Conditioning:'Conditioning / finisher',Cooldown:'Cool-down',Stretching:'Stretching / flexibility',Recovery:'Recovery'};
 function trackingType(ex){
  if(Object.hasOwn(TRACKING,ex.trackingType))return ex.trackingType;
  if(ex.block==='Warmup'||ex.block==='Mobility'||ex.block==='Cardio'&&ex.sectionExplicit!==true&&/\b(warm[ -]?up|cool[ -]?down prep)\b/i.test(ex.name))return 'completion';
@@ -84,22 +118,84 @@ function actualLabel(a){return !a?'No new actual values':[
  Object.hasOwn(a,'durationSeconds')&&(Math.floor(a.durationSeconds/60)+'m '+a.durationSeconds%60+'s'),
  a.distance&&a.distance.value+' '+a.distance.unit
  ].filter(Boolean).join(' · ');}
-function buildPlan(planner,c,_reviewId,{hash,recordMap}){
+function validRecords(old){
+ return old===undefined||((Array.isArray(old)||plain(old))&&Object.keys(old).every(k=>/^\d+$/.test(k)&&Number(k)<100&&String(Number(k))===k)&&Object.values(old).every(r=>r===null||plain(r)&&(!Object.hasOwn(r,'done')||typeof r.done==='boolean')));
+}
+function sessionSummary(log){
+ let total=0,checked=0,skipped=0;const ids=new Set();
+ for(const ex of log.exercises){
+  const count=Number(ex?.sets);
+  if(!plain(ex)||typeof ex.name!=='string'||!safeId(ex.id)||ids.has(ex.id)||!Number.isInteger(count)||count<1||count>100)fail('failed-precondition',ERRORS.shape);
+  if(!validRecords(log.sets?.[ex.id]))fail('failed-precondition',ERRORS.shape);
+  ids.add(ex.id);total+=count;
+  for(let i=0;i<count;i++){
+   const r=log.sets?.[ex.id]?.[i];
+   if(r?.done===true)checked++;
+   else if(ex.skipped===true)skipped++;
+  }
+ }
+ return {total,checked,skipped,remaining:total-checked-skipped};
+}
+function sessionPlan(log,c,hash){
+ const finished=log.status==='finished'||!!log.finishedAt,finish=c.type==='finish_workout';
+ if(finished===finish)fail('already-exists',finish?ERRORS.alreadyFinished:ERRORS.notFinished);
+ const stats=sessionSummary(log),path=['data','workoutLogs',c.date];
+ const rows=[{label:'Checked sets',value:stats.checked+' of '+stats.total},{label:'Skipped sets',value:String(stats.skipped)},{label:'Remaining unchecked',value:String(stats.remaining)},{label:'Result',value:finish?'Finish session; unchecked sets stay unchecked.':'Reopen session; sets and actuals stay unchanged.'}];
+ const writes=finish?[{path:[...path,'status'],operation:'value',value:'finished'},{path:[...path,'finishedAt'],operation:'stamp'}]:
+  ['status','finishedAt'].filter(key=>Object.hasOwn(log,key)).map(key=>({path:[...path,key],operation:'delete'}));
+ return {summary:{type:c.type,title:String(log.title||'Workout').slice(0,120),list:'Train',detail:c.date+' · '+(finish?'Finish workout':'Reopen workout'),rows},writes,targetHash:hash({title:log.title??null,exercises:log.exercises,sets:log.sets??{},status:log.status??null,finishedAt:log.finishedAt??null,dayType:log.dayType??null,importSource:log.importSource??null})};
+}
+function modificationPlan(log,ex,old,count,c,reviewId,hash){
+ const index=log.exercises.indexOf(ex),path=['data','workoutLogs',c.date],exercises=structuredClone(log.exercises),title=displayName(ex.name).slice(0,120);
+ const checked=Array.from({length:count},(_,i)=>old?.[i]?.done===true).filter(Boolean).length;
+ const rows=[{label:'Workout',value:String(log.title||'Workout').slice(0,240)}];
+ let detail,summaryTitle=title,writes;
+ if(c.type==='skip_exercise'||c.type==='restore_exercise'){
+  const skip=c.type==='skip_exercise';
+  if((ex.skipped===true)===skip)fail('already-exists',skip?ERRORS.alreadySkipped:ERRORS.notSkipped);
+  if(skip&&checked===count)fail('already-exists',ERRORS.allDone);
+  if(skip)exercises[index].skipped=true;else delete exercises[index].skipped;
+  rows.push({label:'Already checked',value:checked+' of '+count},{label:'Change',value:skip?'Skip '+(count-checked)+' remaining sets':'Restore '+(count-checked)+' unchecked sets'},{label:'Performance',value:'Existing checked sets and actuals kept'});
+  detail=skip?'Skip remaining sets':'Restore exercise';
+  writes=[{path:[...path,'exercises'],operation:'value',value:exercises}];
+ }else{
+  if(Object.values(old||{}).some(hasActual))fail('failed-precondition',ERRORS.recorded);
+  if(norm(displayName(ex.name))===norm(c.replacement))fail('already-exists',ERRORS.same);
+  if(log.exercises.some(e=>e!==ex&&norm(displayName(e?.name))===norm(c.replacement)))fail('already-exists',ERRORS.duplicate);
+  if(log.exercises.some(e=>e?.id===reviewId)||Object.hasOwn(log.sets||{},reviewId)||!safeId(reviewId))fail('failed-precondition',ERRORS.shape);
+  const block=sectionOf(ex),group=supersetLabel(ex),tracking=trackingType(ex);
+  const mode=['single','sets'].includes(ex.completionMode)?ex.completionMode:count===1&&['Cardio','Mobility','Warmup','Recovery','MobilityWork','Conditioning','Cooldown','Stretching'].includes(ex.block)?'single':'sets';
+  const reps=typeof ex.reps==='string'||typeof ex.reps==='number'?String(ex.reps):'',rest=typeof ex.rest==='string'||typeof ex.rest==='number'?String(ex.rest):'';
+  if(ex.trackingType&&(!Object.hasOwn(TRACKING,ex.trackingType)||typeof ex.trackingType!=='string')||count>20||mode==='single'&&count!==1||!reps.trim()&&tracking!=='completion'||reps.length>80||rest.length>80||group.length>40)fail('failed-precondition',ERRORS.unsupportedSwap);
+  // Named custom replacement: inherit plan settings for review, never infer catalog defaults.
+  // Use a fresh ID and clear the unlogged old set array exactly as native Train swaps.
+  const replacement={id:reviewId,name:c.replacement,sets:count,reps:reps.trim()||'Complete',rest,block,sectionExplicit:true,superset:group,completionMode:mode,trackingType:tracking};
+  exercises[index]=replacement;
+  summaryTitle=c.replacement;detail='Replace '+title;
+  rows.push({label:'Replace',value:title},{label:'Section / group',value:SECTION_LABEL[block]+(group?' · '+group:'')},{label:'Completion',value:mode==='single'?'Single completion':count+' sets'},{label:'Target / rest',value:replacement.reps+(rest?' · rest '+rest:'')},{label:'Tracking',value:TRACKING_LABEL[tracking]},{label:'Plan settings',value:'Inherited from original; no catalog defaults or previous actuals copied'+(ex.setTargets?' · Original per-set targets removed':'')});
+  writes=[{path:[...path,'exercises'],operation:'value',value:exercises}];
+  if(old!==undefined)writes.push({path:[...path,'sets',ex.id],operation:'delete'});
+ }
+ return {summary:{type:c.type,title:summaryTitle,list:'Train',detail:c.date+' · '+detail,rows},writes,targetHash:hash({exercise:ex,records:old??null,session:{title:log.title??null,status:log.status??null,finishedAt:log.finishedAt??null,importSource:log.importSource??null,dayType:log.dayType??null}})};
+}
+function buildPlan(planner,c,reviewId,{hash,recordMap}){
  const logs=recordMap(planner,'workoutLogs'),removed=recordMap(planner,'workoutRemovedDates'),log=logs[c.date];
  // Fail closed for potential legacy untouched placeholders, matching read-only awareness.
  if(removed[c.date]||!plain(log)||!Array.isArray(log.exercises)||!log.exercises.length||(!log.importSource&&!log.status&&!log.finishedAt&&!String(log.notes||'').trim()&&!Object.keys(log.sets||{}).length))fail('failed-precondition',ERRORS.missing);
- if(log.status==='finished'||log.finishedAt)fail('failed-precondition',ERRORS.finished);
  if(['rest','activity'].includes(log.dayType))fail('failed-precondition',ERRORS.missing);
- const matches=log.exercises.filter(e=>plain(e)&&norm(e.name)===norm(c.exercise));
+ if(log.sets!==undefined&&!plain(log.sets))fail('failed-precondition',ERRORS.shape);
+ if(c.type==='finish_workout'||c.type==='reopen_workout')return sessionPlan(log,c,hash);
+ if(log.status==='finished'||log.finishedAt)fail('failed-precondition',ERRORS.finished);
+ const matches=log.exercises.filter(e=>plain(e)&&(norm(e.name)===norm(c.exercise)||norm(displayName(e.name))===norm(c.exercise)));
  if(matches.length!==1)fail('failed-precondition',ERRORS.match);
  const ex=matches[0],count=Number(ex.sets);
  if(!safeId(ex.id)||log.exercises.filter(e=>e?.id===ex.id).length!==1||!Number.isInteger(count)||count<1||count>100)fail('failed-precondition',ERRORS.shape);
- if(ex.skipped===true)fail('failed-precondition',ERRORS.skipped);
  const sets=log.sets;
  if(sets!==undefined&&!plain(sets))fail('failed-precondition',ERRORS.shape);
  const old=sets?.[ex.id];
- if(old!==undefined&&!Array.isArray(old)&&!plain(old))fail('failed-precondition',ERRORS.shape);
- if(old!==undefined&&(Object.keys(old).some(k=>!/^\d+$/.test(k)||Number(k)>=100||String(Number(k))!==k)||Object.values(old).some(r=>r!==null&&(!plain(r)||Object.hasOwn(r,'done')&&typeof r.done!=='boolean'))))fail('failed-precondition',ERRORS.shape);
+ if(!validRecords(old))fail('failed-precondition',ERRORS.shape);
+ if(['skip_exercise','restore_exercise','swap_exercise'].includes(c.type))return modificationPlan(log,ex,old,count,c,reviewId,hash);
+ if(ex.skipped===true)fail('failed-precondition',ERRORS.skipped);
  const records=old===undefined?[]:structuredClone(old),completed=Array.from({length:count},(_,i)=>records[i]?.done===true);
  const check=c.type==='log_workout_set'||c.type==='complete_exercise',batch=!c.type.endsWith('_set');
  let indices;

@@ -51,3 +51,55 @@ test('independent exercise changes survive a reviewed exercise write; duplicate 
  assert.throws(()=>review(cmd({setNumber:1}),p),/already checked/);
  const q=workout();delete q.workoutLogs[date].importSource;q.workoutLogs[date].notes='';q.workoutLogs[date].sets={};assert.throws(()=>review(c,q),/No saved workout/);
 });
+
+const modify=(type,extra={})=>validateCommand({type,date,today:date,...extra},now);
+test('swap retains position, section, grouping and reviewed plan settings, uses a new native ID, never moves previous actuals',()=>{
+ const p=workout(),log=p.workoutLogs[date];
+ log.exercises[1]={id:'row',name:'Superset A2 — Row',sets:3,block:'Lift',superset:'A2',reps:'8–12',rest:'60s',trackingType:'weight_reps',completionMode:'sets',setTargets:[{weight:50},null,null]};
+ log.sets.row=[null,{done:false}];
+ const c=modify('swap_exercise',{exercise:'Row',replacement:'Cable Row'}),r=review(c,p),out=commit(r,c,p);
+ assert.deepEqual(out.writes[0].path,['data','workoutLogs',date,'exercises']);
+ assert.deepEqual(out.writes[0].value[1],{id,name:'Cable Row',sets:3,reps:'8–12',rest:'60s',block:'Lift',sectionExplicit:true,superset:'Superset A',completionMode:'sets',trackingType:'weight_reps'});
+ assert.deepEqual(out.writes[0].value[0],log.exercises[0]);
+ assert.deepEqual(out.writes[1],{path:['data','workoutLogs',date,'sets','row'],remove:true});
+ assert.ok(r.summary.rows.some(x=>x.value.includes('Original per-set targets removed')));
+ assert.ok(r.summary.rows.some(x=>x.value.includes('Superset A')));
+ assert.equal(log.exercises[1].name,'Superset A2 — Row');
+});
+test('swap fails with recorded work, duplicate name, future out of bounds, finished workout or stale array',()=>{
+ const c=modify('swap_exercise',{exercise:'Row',replacement:'Cable Row'});
+ assert.throws(()=>review(c,workout()),/recorded sets/);
+ const p=workout(),log=p.workoutLogs[date];log.sets.row=[];log.exercises[1].reps='10';
+ assert.throws(()=>review(modify('swap_exercise',{exercise:'Row',replacement:'Bench Press'}),p),/already in this workout/);
+ assert.throws(()=>review(modify('swap_exercise',{exercise:'Row',replacement:'row'}),p),/different replacement/);
+ const r=review(c,p);log.exercises.reverse();assert.throws(()=>commit(r,c,p),/target changed/i);
+ assert.doesNotThrow(()=>modify('swap_exercise',{exercise:'Row',replacement:'Cable Row',date:'2026-12-16'}));
+ assert.throws(()=>modify('swap_exercise',{exercise:'Row',replacement:'Cable Row',date:'2026-12-23'}));
+ log.status='finished';assert.throws(()=>review(c,p),/finished/);
+});
+test('skip and restore preserve all actuals, change only exercise array; stale logged sets block confirmation',()=>{
+ const p=workout(),c=modify('skip_exercise',{exercise:'Bench Press'}),r=review(c,p),out=commit(r,c,p);
+ assert.deepEqual(out.writes[0].path,['data','workoutLogs',date,'exercises']);assert.equal(out.writes[0].value[0].skipped,true);
+ assert.equal(out.writes.length,1);assert.ok(r.summary.rows.some(x=>x.value==='Skip 2 remaining sets'));
+ p.workoutLogs[date].exercises=out.writes[0].value;
+ const restore=modify('restore_exercise',{exercise:'Bench Press'}),r2=review(restore,p);
+ assert.equal(Object.hasOwn(commit(r2,restore,p).writes[0].value[0],'skipped'),false);
+ assert.deepEqual(p.workoutLogs[date].sets.bench,workout().workoutLogs[date].sets.bench);
+ p.workoutLogs[date].sets.bench[1]={done:true,actualReps:8};assert.throws(()=>commit(r2,restore,p),/target changed/i);
+});
+test('finishing shows checked, skipped and unchecked sets, preserves notes/actuals, stamps native session; reopen deletes only state',()=>{
+ const p=workout(),log=p.workoutLogs[date];log.exercises[0].skipped=true;
+ const c=modify('finish_workout'),r=review(c,p),out=commit(r,c,p);
+ assert.deepEqual(r.summary.rows.slice(0,3),[{label:'Checked sets',value:'2 of 8'},{label:'Skipped sets',value:'2'},{label:'Remaining unchecked',value:'4'}]);
+ assert.deepEqual(out.writes,[{path:['data','workoutLogs',date,'status'],value:'finished'},{path:['data','workoutLogs',date,'finishedAt'],value:new Date(now+1000).toISOString()}]);
+ log.status='finished';log.finishedAt=new Date(now+1000).toISOString();assert.throws(()=>review(c,p),/already finished/);
+ const reopen=modify('reopen_workout');assert.deepEqual(commit(review(reopen,p),reopen,p).writes,[{path:['data','workoutLogs',date,'status'],remove:true},{path:['data','workoutLogs',date,'finishedAt'],remove:true}]);
+ assert.equal(log.notes,'Keep this note');
+ assert.throws(()=>modify('finish_workout',{date:'2026-12-16'}));
+ assert.throws(()=>review(reopen,workout()),/not finished/);
+});
+test('finish confirmation refuses stale checked sets or plan changes and rest/activity records',()=>{
+ const p=workout(),c=modify('finish_workout'),r=review(c,p);p.workoutLogs[date].sets.bench[1]={done:true};
+ assert.throws(()=>commit(r,c,p),/target changed/);
+ p.workoutLogs[date].dayType='rest';assert.throws(()=>review(c,p),/No saved workout/);
+});

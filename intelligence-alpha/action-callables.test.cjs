@@ -169,3 +169,16 @@ test('workout set preview and confirm use native exercise array and never change
  const after=h.docs.get(h.plannerPath).data;
  assert.deepEqual(after.workoutLogs[h.day].sets.bench[1],{done:true,weight:135,weightUnit:'lb',actualReps:10});assert.deepEqual(after.workoutLogs[h.day].sets.other,before.workoutLogs[h.day].sets.other);assert.deepEqual(after.mealEntries,before.mealEntries);
 });
+
+test('confirmed swap, finish, and reopen update native Train fields and preserve unrelated data',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ p.workoutLogs[h.day]={title:'Workout',importSource:'manual',notes:'Keep',exercises:[{name:'Bench press',id:'bench',sets:3,block:'Lift',reps:'10',rest:'60s',superset:'A'}],sets:{bench:[null],other:[{done:true}]}};
+ const swap={type:'swap_exercise',exercise:'Bench press',replacement:'Chest press',date:h.day,today:h.day};
+ const r=await h.preview({command:swap});assert.equal(h.docs.get(h.plannerPath).data.workoutLogs[h.day].exercises[0].name,'Bench press');
+ await h.confirm({command:swap,reviewId:r.reviewId,confirm:true});
+ let log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.exercises[0].name,'Chest press');assert.equal(log.exercises[0].id,r.reviewId);assert.equal(log.exercises[0].superset,'Superset A');assert.equal(log.sets.bench,undefined);assert.deepEqual(log.sets.other,[{done:true}]);
+ const finish={type:'finish_workout',date:h.day,today:h.day},f=await h.preview({command:finish});await h.confirm({command:finish,reviewId:f.reviewId,confirm:true});
+ log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.status,'finished');assert.ok(Number.isFinite(Date.parse(log.finishedAt)));assert.equal(log.notes,'Keep');assert.deepEqual(log.sets.other,[{done:true}]);
+ const reopen={type:'reopen_workout',date:h.day,today:h.day},rr=await h.preview({command:reopen});await h.confirm({command:reopen,reviewId:rr.reviewId,confirm:true});
+ log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.status,undefined);assert.equal(log.finishedAt,undefined);assert.equal(log.notes,'Keep');assert.equal(log.exercises[0].name,'Chest press');
+});
