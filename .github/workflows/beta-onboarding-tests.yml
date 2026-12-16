@@ -1,0 +1,17 @@
+name: Private beta onboarding checks
+on:
+  push:
+    branches: [beta-6.0.1]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test onboarding and account transitions
+        run: node --test review/test-beta-onboarding.cjs
