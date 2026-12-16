@@ -684,17 +684,17 @@ class El{
  await click('sign-in');assert.equal(els['planner-links'].hidden,true);await ask('How am I doing today?');assert.equal(els['planner-links'].hidden,true);await click('approve');
  assert.equal(els['planner-links'].hidden,false);assert.equal(els['planner-multiple'].hidden,false);assert.equal(els['planner-single'].hidden,true);
  const plannerTargets=els['planner-destinations'].children;
- assert.deepEqual(plannerTargets.map(a=>a.href),['train','nutrition','health','life','goals'].map(key=>'./index.html?bc-open='+key+'&build=6.0.0'));
+ assert.deepEqual(plannerTargets.map(a=>a.href),['train','nutrition','health','life','goals'].map(key=>'./index.html?bc-open='+key+'&build=6.0.1'));
  assert.ok(plannerTargets.every(a=>a.target==='_blank'&&a.rel==='noopener noreferrer'));
- await ask('How many steps today?');assert.equal(els['planner-single'].hidden,false);assert.equal(els['planner-single'].href,'./index.html?bc-open=health&build=6.0.0');
+ await ask('How many steps today?');assert.equal(els['planner-single'].hidden,false);assert.equal(els['planner-single'].href,'./index.html?bc-open=health&build=6.0.1');
  await ask('Why is the sky blue?');if(!els['chat-consent'].hidden)await click('chat-enable');assert.equal(els['planner-links'].hidden,true);
  await click('clear');await ask('Add eggs to my grocery list');assert.equal(els['planner-links'].hidden,true);await click('action-confirm');
- assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.0.0');assert.equal(els['planner-single'].textContent,'Open Groceries in Basecamp');
- await ask('Why is that better?');await click('continue-enable');assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.0.0');
+ assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.0.1');assert.equal(els['planner-single'].textContent,'Open Groceries in Basecamp');
+ await ask('Why is that better?');await click('continue-enable');assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.0.1');
  await click('clear');await ask('Generate a workout for tomorrow');await click('plan-go');assert.equal(els['planner-links'].hidden,true);
- await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=train&build=6.0.0');
+ await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=train&build=6.0.1');
  await click('clear');await ask('Log my lunch');actionFailure='functions/unavailable';await click('action-confirm');assert.equal(els['planner-links'].hidden,true);await click('action-cancel');
- await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=6.0.0');assert.ok(!els['planner-single'].href.includes('Lunch'));
+ await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=6.0.1');assert.ok(!els['planner-single'].href.includes('Lunch'));
  await click('thread-new');assert.equal(els['planner-links'].hidden,true);await click('thread-toggle');await selectThread('Log my lunch');assert.equal(els['planner-links'].hidden,true); // restored receipts are historical
  // Quick save is opt-in, account-scoped, and still sends the validated preview and confirm pair.
  await click('clear');assert.equal(els['quick-save'].textContent,'Quick save: Off');await click('quick-save');
