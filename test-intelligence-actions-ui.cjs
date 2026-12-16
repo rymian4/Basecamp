@@ -52,6 +52,14 @@ const exactSnack=actionRoute('i had an afternoon snack of a wendys spicy chicken
 assert.deepEqual(exactSnack,{command:{type:'log_described_meal',name:'wendys spicy chicken sandwhich and medium fries',mealType:'Afternoon snack',date:today,today,nutrition:null,saveToLibrary:false,keepPlanned:false}});
 assert.equal(actionRoute('Add burrito to lunch and log it',today).command.mealType,'Lunch');
 assert.equal(actionRoute('I just had a burrito',today).interpret,true);
+assert.deepEqual(actionRoute('Log set 2 of Bench press at 135 lb for 10 reps',today),{command:{type:'log_workout_set',exercise:'Bench press',setNumber:2,date:today,today,actuals:{weight:{value:135,unit:'lb'},reps:10}}});
+assert.deepEqual(actionRoute('Log next set of Cable row',today),{command:{type:'log_workout_set',exercise:'Cable row',setNumber:null,date:today,today,actuals:null}});
+assert.deepEqual(actionRoute('Unlog set 2 of Bench press yesterday',today),{command:{type:'unlog_workout_set',exercise:'Bench press',setNumber:2,date:'2026-12-14',today}});
+assert.equal(actionRoute('Complete exercise Mobility session',today).command.type,'complete_exercise');
+assert.equal(actionRoute('Mark exercise Mobility session as done',today).command.exercise,'Mobility session');
+assert.equal(actionRoute('Unlog exercise Mobility session',today).command.type,'unlog_exercise');
+assert.equal(actionRoute('Log bench press set 2 with 135 pounds',today).interpret,true);
+assert.ok(actionRoute('Log set 1 of Bench press tomorrow',today).error);
 const wendys=actionRoute("I had a Wendy's spicy chicken sandwich and medium fries",today);
 assert.equal(wendys.described.name,"Wendy's spicy chicken sandwich and medium fries");assert.equal(wendys.described.mealType,'');
 assert.equal(actionRoute('I ate a burrito for lunch yesterday',today).command.date,'2026-12-14');
@@ -105,6 +113,7 @@ class El{
     if(c.type==='swap_planned_meal')summary.rows.unshift({label:'Replace',value:'Old dinner'});
    }
 
+   if(['log_workout_set','unlog_workout_set','complete_exercise','unlog_exercise'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · Set '+(c.setNumber??1);summary.rows=[{label:'Set',value:String(c.setNumber??1)},{label:'Actuals',value:c.actuals?.weight?.value?c.actuals.weight.value+' '+c.actuals.weight.unit+' · '+c.actuals.reps+' reps':'No new actuals'}];}
    if(c.type==='log_described_meal'){summary.title=c.name;summary.list='Nutrition';summary.detail=c.date+' · '+c.mealType+' · add and log as eaten';summary.rows=[{label:'Recorded nutrition',value:c.nutrition?.source==='estimated'?'850 kcal · AI estimate':c.nutrition?.source==='user-provided'?'User-provided values':'Not recorded'}];}
    return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary,expiresAt:1234567890}};
   }
@@ -152,7 +161,7 @@ class El{
  const intents=()=>requests.filter(r=>r.name===intentName);
  const before=ap().length,confirmed=ac().length;
  await ask('Delete my workouts');assert.equal(ap().length,before);assert.equal(intents().length,0);assert.equal(els['intent-panel'].hidden,false);await click('intent-allow');
- assert.equal(intents().length,1);assert.ok(els.feedback.textContent.includes('Workout changes'));assert.equal(ap().length,before);assert.equal(ac().length,confirmed);assert.equal(models().length,modelBefore);
+ assert.equal(intents().length,1);assert.ok(els.feedback.textContent.includes('Workout set and exercise'));assert.equal(ap().length,before);assert.equal(ac().length,confirmed);assert.equal(models().length,modelBefore);
  await ask('Please record my dinner: burrito');assert.equal(intents().length,2);assert.equal(els['intent-panel'].hidden,true);assert.equal(ap().at(-1).payload.command.mealType,'Dinner');assert.equal(ac().length,confirmed);await click('action-cancel');
  await ask('Put eggs on my grocery list');assert.equal(intents().length,3);assert.equal(ap().at(-1).payload.command.type,'add_grocery');assert.equal(ac().length,confirmed);await click('action-cancel');
  await ask('i had an afternoon snack of a wendys spicy chicken sandwhich and medium fries');assert.equal(intents().length,3);assert.equal(ap().at(-1).payload.command.mealType,'Afternoon snack');assert.equal(ap().at(-1).payload.command.name,'wendys spicy chicken sandwhich and medium fries');assert.equal(ac().length,confirmed);await click('action-cancel');
@@ -190,6 +199,10 @@ class El{
  await ask('Unlog it');assert.equal(ap().at(-1).payload.command.type,'unlog_meal');assert.equal(ap().at(-1).payload.command.target,"Wendy's spicy chicken sandwich and medium fries");await click('action-confirm');assert.ok(els.log.textContent.includes('Marked planned'));
  const preDirect=ap().length;await ask('For dinner I had a carne asada burrito');assert.equal(els['describe-panel'].hidden,true);assert.equal(ap().length,preDirect+1);assert.equal(ap().at(-1).payload.command.mealType,'Dinner');await click('describe-edit');assert.equal(els['describe-panel'].hidden,false);els['describe-save-library'].checked=true;els['describe-calories'].value='650';els['describe-calories'].handlers.input();await click('describe-review');assert.equal(ap().at(-1).payload.command.saveToLibrary,true);assert.equal(ap().at(-1).payload.command.nutrition.source,'user-provided');assert.equal(ap().at(-1).payload.command.nutrition.calories,650);await click('action-cancel');
  assert.equal(models().length,modelBefore);
+ const workoutBefore=ac().length;
+ await ask('Log set 2 of Bench press at 135 lb for 10 reps');assert.equal(ac().length,workoutBefore);assert.equal(els['action-panel'].hidden,false);assert.ok(els['action-details'].textContent.includes('135 lb'));assert.ok(els['action-kind'].textContent.includes('Train'));await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'log_workout_set');assert.ok(els.log.textContent.includes('Checked: Bench press'));
+ await ask('Unlog it');assert.equal(ap().at(-1).payload.command.exercise,'Bench press');assert.equal(ap().at(-1).payload.command.setNumber,2);assert.equal(ac().at(-1).payload.command.type,'log_workout_set');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'unlog_workout_set');assert.ok(els.log.textContent.includes('Unchecked: Bench press'));
+ await ask('Complete exercise Mobility session');await click('action-cancel');assert.equal(ac().length,workoutBefore+2);
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,3);await click('intent-cancel');
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);

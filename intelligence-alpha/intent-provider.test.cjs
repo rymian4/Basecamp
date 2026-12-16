@@ -43,3 +43,9 @@ test('provider adapter accepts only validated JSON and returns no confirmation o
  }});
  assert.equal(result.mode,'intent-route');assert.equal(result.result.command.mealType,'Afternoon snack');assert.equal(result.result.command.nutrition,null);
 });
+test('intent interpreter accepts only the four native workout check-in actions',()=>{
+ const command={type:'log_workout_set',exercise:'Bench press',setNumber:1,actuals:{weight:{value:135,unit:'lb'},reps:10},date:today};
+ assert.deepEqual(parse({kind:'action',command}).command,{...command,today});
+ assert.throws(()=>parse({kind:'action',command:{...command,actuals:{weight:{value:135,unit:'stones'}}}}),{code:'invalid-intent'});
+ assert.throws(()=>parse({kind:'action',command:{type:'finish_workout',date:today}}),{code:'invalid-intent'});
+});

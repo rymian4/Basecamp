@@ -157,3 +157,15 @@ test('intent callable requires consent and reserves only global provider quota; 
  assert.deepEqual(h.reads.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
  assert.deepEqual(h.writes.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
 });
+
+test('workout set preview and confirm use native exercise array and never change unrelated records',async()=>{
+ const h=makeHarness(),planner=h.docs.get(h.plannerPath).data;
+ planner.workoutLogs[h.day]={title:'Workout',importSource:'manual',exercises:[{name:'Bench press',id:'bench',sets:3,block:'Lift'}],sets:{bench:[{done:true,weight:100,actualReps:10}],other:[{done:true}]}};
+ const c={type:'log_workout_set',exercise:'Bench press',setNumber:2,actuals:{weight:{value:135,unit:'lb'},reps:10},date:h.day,today:h.day};
+ const before=structuredClone(planner),r=await h.preview({command:c});
+ assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.workoutLogs','data.workoutRemovedDates']);assert.deepEqual(h.docs.get(h.plannerPath).data,before);
+ await h.confirm({command:c,reviewId:r.reviewId,confirm:true});
+ assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath),[{path:h.plannerPath,kind:'update',field:['data','workoutLogs',h.day,'sets','bench']}]);
+ const after=h.docs.get(h.plannerPath).data;
+ assert.deepEqual(after.workoutLogs[h.day].sets.bench[1],{done:true,weight:135,weightUnit:'lb',actualReps:10});assert.deepEqual(after.workoutLogs[h.day].sets.other,before.workoutLogs[h.day].sets.other);assert.deepEqual(after.mealEntries,before.mealEntries);
+});
