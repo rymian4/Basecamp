@@ -35,23 +35,20 @@ button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;backgroun
 <main class="shell">
 <header class="brand"><img src="./icons/basecamp-mountain-192.png" alt="">Basecamp</header>
 <section id="welcome">
-<h1>Welcome to your Basecamp.</h1>
+<h1>Welcome to Basecamp.</h1>
 <p class="intro">A place to organize your training, nutrition, habits and everyday life.</p>
 <div class="card">
 <h2>Get started</h2>
-<div class="row"><span class="icon" aria-hidden="true">◎</span><div><strong>Your own account</strong><p>Start with a private, empty planner connected to your invited Google account.</p></div></div>
-<div class="row"><span class="icon" aria-hidden="true">↗</span><div><strong>Pick what matters to you</strong><p>Choose your routines, goals, lists and how your home screen is organized.</p></div></div>
-<div class="row"><span class="icon" aria-hidden="true">✦</span><div><strong>Intelligence, when you want it</strong><p>Use your own AI session to help plan and organize. You choose what data to share.</p></div></div>
+<p id="intro-copy">Use the Google account you were invited with. Then choose what you want Basecamp to help you with.</p>
 <button id="login" disabled>Continue with Google</button>
 <p id="status" class="status" role="status" aria-live="polite">Preparing sign-in…</p>
 <section id="signed" hidden>
 <p id="account" class="account"></p>
-<h2>Before you enter</h2>
-<p>Basecamp is an early private beta. Your planner is saved in Firebase, and only invited Google accounts can enroll. Avoid logging highly sensitive medical or financial details.</p>
-<p>Optional Intelligence requests use OpenAI. You control selected planner access and should review proposed changes before confirming. Your personal ChatGPT account is not needed. Basecamp is not medical advice.</p>
-<p class="note">Automatic Apple Health and daily workout delivery are not included in this beta. You can log and plan your own workouts, meals, habits and health information in the app.</p>
-<label class="check"><input id="ack" type="checkbox"><span>I've read this notice and want to open my private planner.</span></label>
-<button id="activate" disabled>Set up my Basecamp</button>
+<h2>You're almost in.</h2>
+<p>This is a private beta. Your account data is stored in Firebase. Optional AI requests use OpenAI only when you choose to share information.</p>
+<details class="note"><summary>About this beta</summary><p>Only invited Google accounts can enroll. Avoid logging highly sensitive medical or financial details. Intelligence is optional, not medical advice, and does not need your personal ChatGPT account. Automatic Apple Health and daily workout delivery are not included in this beta.</p></details>
+<label class="check"><input id="ack" type="checkbox"><span>I've read the beta notice and want to set up my account.</span></label>
+<button id="activate" disabled>Continue to Basecamp</button>
 <button class="link" id="switch">Use a different Google account</button>
 </section>
 </div>
@@ -71,13 +68,12 @@ button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;backgroun
 <button id="skip" class="link">Skip tour</button>
 </section>
 <section id="finish" hidden>
-<h1>You're ready.</h1><p>Your private planner is ready. Personalize your training, nutrition and daily routines, or skip setup and start exploring.</p>
+<h1>You're in!</h1><p>Your own Basecamp is ready. Let's make it work for you.</p>
 <div class="card">
-<h2>Add Basecamp to your iPhone</h2>
-<p>Open the app in Safari, tap Share, then Add to Home Screen. Give it the name Basecamp, then tap Add.</p><p class="note">Install from the main app page, not from this welcome screen.</p>
-<a class="primary" id="open" href="./setup.html">Personalize my Basecamp</a>
-<a class="primary secondary" id="skipSetup" href="./">Skip setup &amp; open Basecamp</a>
-<button class="link" id="again">Replay tour</button>
+<a class="primary" id="open" href="./setup.html">Personalize Basecamp</a>
+<a class="primary secondary" id="skipSetup" href="./">Start using Basecamp</a>
+<button class="link" id="again">See the optional tour</button>
+<details class="note"><summary>Install on your iPhone</summary><p>Open the main app in Safari, tap Share, then Add to Home Screen. Install from the app itself, not this welcome screen.</p></details>
 <button class="link" id="finishSwitch">Switch Google account</button>
 </div>
 </section>
@@ -93,14 +89,15 @@ const slides=[
  {title:'Make Home your own',text:'See what is planned today, check off habits and jump to your most-used actions.',tab:'Home',items:[['Today’s workout','Your training plan'],['Meals','Plan or log something you ate'],['Habits & tasks','See what needs doing']],tip:'Use module customization and Quick Actions to make Home work the way you do.'},
  {title:'Train on your terms',text:'Use Fitness to build workouts, track exercise sets and see your progress. Start by creating or choosing a workout.',tab:'Fitness',items:[['Today','Create or log a workout'],['Progress','Review completed training'],['Library','Save exercises and templates']],tip:'Create a template once and reuse it. Nothing is scheduled for you automatically.'},
  {title:'Plan meals, or just log them',text:'Nutrition brings meal planning, daily logging and grocery lists together.',tab:'Nutrition',items:[['Meals','Log what you ate'],['Library','Save food and recipes'],['Groceries','Add or check off groceries']],tip:'Build your own meals and grocery list. Tracking is optional.'},
- {title:'Organize your everyday life',text:'Use Life for personal tasks, habits, and custom lists. Health & Wellness lets you view check-ins and manually entered activity.',tab:'Life & Health',items:[['Tasks','Plan your upcoming to-dos'],['Habits','Create routines that suit you'],['Health & Wellness','Log check-ins and activity']],tip:'Your beta starts without someone else’s goals, habits, or health history.'},
- {title:'Meet Intelligence',text:'Ask for help planning a workout, making a meal plan, or organizing your lists. Review proposed changes before saving.',tab:'Intelligence',items:[['Ask a question','“Build a workout for tomorrow”'],['Review an action','Confirm the details before saving'],['Intelligence access','Choose which sections to share']],tip:'Optional AI access is controlled from Settings. Your remembered choices currently apply to this account in this browser.'}
+ {title:'Organize your everyday life',text:'Use Life for personal tasks, habits, and custom lists. Health & Wellness lets you view check-ins and manually entered activity.',tab:'Life & Health',items:[['Tasks','Plan your upcoming to-dos'],['Habits','Create routines that suit you'],['Health & Wellness','Log check-ins and activity']],tip:'Your data stays in your own account.'},
+ {title:'Meet Intelligence',text:'Ask for help planning a workout, making a meal plan, or organizing your lists. For clear, simple actions, you can turn on Quick save; larger changes still need review.',tab:'Intelligence',items:[['Ask a question','“Build a workout for tomorrow”'],['Quick save','Save clear, simple actions automatically if enabled'],['Intelligence access','Choose which sections to share']],tip:'Optional AI access is controlled from Settings. Your remembered choices currently apply to this account in this browser.'}
 ];
 function show(which){for(const id of ['welcome','tour','finish'])el(id).hidden=id!==which;window.scrollTo(0,0)}
 function setStatus(message,error=false){el('status').textContent=message;el('status').classList.toggle('error',error)}
 function update(){
  el('login').hidden=!!user;el('login').disabled=busy;
  el('signed').hidden=!user;
+ el('intro-copy').hidden=!!user;
  el('account').textContent=user?'Signed in as '+(user.email||'Google account'):'';
  el('activate').disabled=busy||!user||!el('ack').checked;
  el('switch').disabled=busy||!user;
@@ -116,14 +113,14 @@ function renderTour(){
 function finishTour(){show(user&&readyUid===user.uid?'finish':'welcome')}
 onAuthStateChanged(auth,u=>{
  if(user?.uid!==u?.uid){epoch++;readyUid='';el('ack').checked=false;show('welcome')}
- user=u;busy=false;update();setStatus(u?'Review the beta notice below.':'Sign in using your invited Google account.');
+ user=u;busy=false;update();setStatus(u?'':'Sign in with the Google account you were invited with.');
 },()=>{busy=false;update();setStatus('Could not verify sign-in. Reload and try again.',true)});
 el('login').onclick=async()=>{if(busy)return;busy=true;update();setStatus('Opening Google sign-in…');try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(e){setStatus(e?.code==='auth/popup-blocked'?'Allow pop-ups in Safari, then tap Continue with Google again.':'Sign-in did not complete. Try again with your invited Google account.',true);}finally{busy=false;update()}};
 el('ack').onchange=update;
-el('activate').onclick=async()=>{if(busy||!user||!el('ack').checked)return;const uid=user.uid,request=++epoch;busy=true;update();setStatus('Checking your invitation and preparing your planner…');try{
+el('activate').onclick=async()=>{if(busy||!user||!el('ack').checked)return;const uid=user.uid,request=++epoch;busy=true;update();setStatus('Checking your invitation…');try{
  const r=await openBeta({acknowledged:true});
  if(request!==epoch||auth.currentUser?.uid!==uid)return;
- if(r.data?.ready!==true)throw Error('Not ready');readyUid=uid;setStatus('Your private planner is ready.');step=0;renderTour();
+ if(r.data?.ready!==true)throw Error('Not ready');readyUid=uid;setStatus('Your account is ready.');step=0;show('finish');
  }catch(e){if(request!==epoch)return;setStatus(e?.code==='functions/permission-denied'?'This Google account is not on the invitation list, or access has been revoked.':'Beta setup is not available right now. Your existing records were not intentionally changed. Contact your inviter before trying again.',true);}
  finally{if(request===epoch){busy=false;update()}}
 };

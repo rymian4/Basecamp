@@ -18,12 +18,12 @@ test('welcome preview is available without sign-in or server access; never opens
  for(let n=0;n<5;n++)h.click('next');
  assert.equal(h.show('welcome'),true);assert.equal(h.show('finish'),false);assert.equal(h.calls.length,0);
 });
-test('sign in, notice acknowledgement, checked invitation, tour, ready account',async()=>{
+test('sign in, notice acknowledgement, checked invitation, ready account without mandatory tour',async()=>{
  const h=harness();h.account('one','one@example.invalid');assert.equal(h.nodes.get('activate').disabled,true);
  h.ack();assert.equal(h.nodes.get('activate').disabled,false);
- await h.click('activate');assert.equal(h.show('tour'),true);
+ await h.click('activate');assert.equal(h.show('finish'),true);assert.equal(h.show('tour'),false);
  assert.equal(h.calls[0].name,'basecampBetaOpen');assert.equal(JSON.stringify(h.calls[0].payload),'{"acknowledged":true}');
- h.click('skip');assert.equal(h.show('finish'),true);
+ h.click('again');assert.equal(h.show('tour'),true);h.click('skip');assert.equal(h.show('finish'),true);
  h.account('two','two@example.invalid');assert.equal(h.show('finish'),false);assert.equal(h.nodes.get('account').textContent,'Signed in as two@example.invalid');
 });
 test('denied invitation or failed connection cannot show finish',async()=>{

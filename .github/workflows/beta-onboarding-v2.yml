@@ -1,7 +1,7 @@
 name: Account setup and private beta checks
 on:
   push:
-    branches: [beta-onboarding-v2, beta-6.0.1-polish]
+    branches: [beta-onboarding-v2, beta-6.0.1-polish, beta-6.0.2-mobile]
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,7 @@ jobs:
       - run: ln -s _backend-fixture/intelligence-alpha intelligence-alpha
       - run: node test-intelligence-actions-ui.cjs
       - run: rm intelligence-alpha
-      - run: node --test review/test-release114.mjs
+      - run: node --test review/test-release114.mjs review/test-beta-project.cjs
   firestore:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -39,3 +39,14 @@ jobs:
           java-version: '21'
       - run: npm install --no-audit --no-fund
       - run: npm test
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps webkit
+      - run: node review/test-mobile602.mjs

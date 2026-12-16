@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,FieldPath,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from './setup-schema.mjs?build=6.0.1p2';
+import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from './setup-schema.mjs?build=6.0.2';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
 const definitions=[
@@ -10,7 +10,7 @@ const definitions=[
  {id:'nutrition',name:'Nutrition',description:'Configure a meal routine that fits your life. No calorie targets or restrictive plans are required.',fields:[['approach','Eating preference','single'],['meals','Typical meal routine','single'],['planning','What would help?','multi'],['nutritionNote','Food and cooking preferences','note','For example: simple dinners, leftovers for lunch, dislike mushrooms. Do not enter medical or allergy details here.']]},
  {id:'life',name:'Life & routines',description:'Choose how you want to organize your days.',fields:[['life','Organization priorities','multi'],['starters','Add any starter habits','multi','Each selected habit repeats daily starting today. Existing habits are not replaced.'],['routineNote','Routine preferences','note','For example: plan my day in the morning; prefer short, simple checklists.']]},
  {id:'health',name:'Health & Wellness',description:'Choose what you would like to track. You can change this later.',fields:[['wellness','Wellness tracking interests','multi']]},
- {id:'review',name:'Review & finish',description:'Confirm your setup changes and decide whether to use these preferences with Intelligence on this device.',fields:[]}
+ {id:'review',name:'Review & finish',description:'Check your choices, then start using Basecamp.',fields:[]}
 ];
 const steps=()=>setupStepIds(profile).map(id=>definitions.find(step=>step.id===id));
 let user=null,uid='',epoch=0,baseline=null,profile=emptyProfile(),step=0,busy=false,memoryBefore=null,memoryAvailable=false,replaceMemory=false;
@@ -46,14 +46,17 @@ function summary(root){
  if(p.sessions)changes.push('Set the weekly workout goal to '+p.sessions+'.');
  if(plan.added.length)changes.push('Add daily habits: '+plan.added.join(', ')+'.');
  list(root,changes);
- root.append(el('h2','Intelligence preferences'));
- if(plan.items.length)list(root,plan.items.map(i=>i.category[0].toUpperCase()+i.category.slice(1)+': '+i.text));
- else root.append(el('p','No Intelligence preferences selected.'));
- root.append(el('p','Your saved setup syncs with your account. Sharing with Intelligence is optional and still requires the app’s existing sharing controls. This setup does not grant access to your activity, health, or kitchen records.'));
  readDevice();replaceMemory=false;
- if(memoryAvailable&&plan.items.length){const exists=memoryBefore!==null;const i=check(root,'applyMemory',exists?'Replace existing saved Intelligence preferences on this device with the reviewed preferences above.':'Use the reviewed preferences with Intelligence on this device when relevant.');i.onchange=()=>{replaceMemory=i.checked;};if(exists)root.append(el('p','Your current device memory stays unchanged unless you explicitly choose to replace it. You can also edit it manually in Intelligence.'));}
- else if(!memoryAvailable)root.append(el('p','Device storage is unavailable. Your account setup will still save, but Intelligence memory cannot be set here.'));
- root.append(el('p','You can revisit this page on another device to apply your saved setup preferences to that device. External integrations and automated programs are not enabled by this setup.','notice'));
+ if(memoryAvailable&&plan.items.length){
+  const ai=el('details','','notice');ai.append(el('summary','Optional: Personalize Intelligence'));
+  ai.append(el('p','Let Basecamp’s AI use these setup preferences when you ask for help. This is optional. Your activity, health and meal records still have separate access controls.'));
+  list(ai,plan.items.map(i=>i.text));
+  const exists=memoryBefore!==null;
+  const i=check(ai,'applyMemory',exists?'Replace my existing Intelligence preferences with these choices on this device.':'Use these preferences with Intelligence on this device.');
+  i.onchange=()=>{replaceMemory=i.checked;};root.append(ai);
+  if(exists)ai.append(el('p','Your existing preferences will stay as they are unless you select this option.'));
+ }
+ root.append(el('p','You can change setup later from Basecamp’s sync menu.'));
 }
 function render(){
  const sequence=steps(),s=sequence[step];$('heading').textContent=s.name;$('description').textContent=s.description;$('stepLabel').textContent='Setup · '+(step+1)+' of '+steps().length;
@@ -85,13 +88,13 @@ async function save(){
    tx.update(ref,...fields,'updatedAt',serverTimestamp());return result;
   });
   if(!current(id,ticket))return;
-  let memoryMessage=' Intelligence memory was not changed.';
+  let memoryMessage='';
   if(apply&&plan.items.length){try{
    const key=memoryKey(id);if(localStorage.getItem(key)!==priorMemory)throw Error('Memory changed');
    const raw=deviceMemoryValue(plan.items);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error('Storage error');
    memoryMessage=' Your reviewed preferences are now enabled for Intelligence on this device.';
   }catch{memoryMessage=' Your account setup was saved, but device memory could not be updated. Open Intelligence to manage it.';}}
-  $('result').textContent='Your private setup was saved.'+(plan.added.length?' Added '+plan.added.length+' starter habit'+(plan.added.length===1?'':'s')+'.':'')+memoryMessage;
+  $('result').textContent='Your preferences are saved.'+(plan.added.length?' Added '+plan.added.length+' starter habit'+(plan.added.length===1?'':'s')+'.':'')+memoryMessage;
   baseline={...baseline,...plan.updates};show('saved');
  }catch(e){if(current(id,ticket)){status(e?.code==='permission-denied'?'Setup access was denied. Use your invited Google account and complete the welcome step.':e?.message||'Could not save. Try again.',true);}}
  finally{if(current(id,ticket)){busy=false;$('next').disabled=$('back').disabled=false;$('skip').hidden=false;}}
