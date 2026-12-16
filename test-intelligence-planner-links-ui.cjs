@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const prod=fs.readFileSync('index.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8');
 const between=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(start>=0&&end>start,a);return s.slice(start+a.length,end);};
 const code=between(prod,'// INTELLIGENCE_LAUNCH_START','// INTELLIGENCE_LAUNCH_END');
-assert.ok(prod.includes('App build 5.3.18.19'));
+assert.ok(prod.includes('App build 5.3.18.20'));
 assert.ok(prod.includes('openBasecampLaunchSection(window.location.search);'));
 assert.ok(!/fetch\(|localStorage|Firestore|transaction|confirmCall|savePlanner/.test(code));
 const calls=[];
@@ -20,10 +20,10 @@ assert.deepEqual(Object.keys(helpers.PLANNER_DESTINATIONS).sort(),Object.keys(ro
 for(const [key,expected] of Object.entries(routes)){
  const url=new URL(helpers.plannerUrl(key),'https://example.test/Basecamp/intelligence-actions.html');
  assert.equal(url.origin,'https://example.test');assert.equal(url.pathname,'/Basecamp/index.html');
- assert.deepEqual([...url.searchParams.entries()],[['bc-open',key],['build','5.3.18.19']]);
+ assert.deepEqual([...url.searchParams.entries()],[['bc-open',key],['build','5.3.18.20']]);
  calls.length=0;open(url.search);assert.deepEqual(calls,[expected],key);
 }
-for(const invalid of ['', '?build=5.3.18.19','?bc-open=__proto__','?bc-open=constructor','?bc-open=../secrets','?bc-open=https://outside.test','?bc-open=habits&bc-open=train','?bc-open=%3Cscript%3E']){
+for(const invalid of ['', '?build=5.3.18.20','?bc-open=__proto__','?bc-open=constructor','?bc-open=../secrets','?bc-open=https://outside.test','?bc-open=habits&bc-open=train','?bc-open=%3Cscript%3E']){
  calls.length=0;open(invalid);assert.deepEqual(calls,[['showTab','home']],invalid);
 }
 for(const type of helpers.WORKOUT_ACTIONS)assert.equal(helpers.plannerDestinationForAction(type),'train',type);
