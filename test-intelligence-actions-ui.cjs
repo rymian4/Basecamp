@@ -11,6 +11,15 @@ assert.deepEqual(actionRoute('Please add call dentist to my to-do list today',to
 assert.deepEqual(actionRoute('Can you add eggs to my grocery list?',today),{command:{type:'add_grocery',name:'eggs'}});
 assert.deepEqual(actionRoute('Mark call dentist as done',today),{command:{type:'complete_task',title:'call dentist',today}});
 assert.ok(actionRoute('Add eggs and milk to my grocery list',today).error);
+assert.deepEqual(actionRoute('Build a grocery list for today through Friday',today),{command:{type:'plan_groceries',start:today,end:'2026-12-18',today,exclude:[]}});
+assert.deepEqual(actionRoute('Add groceries for my planned meals tomorrow',today).command,{type:'plan_groceries',start:'2026-12-16',end:'2026-12-16',today,exclude:[]});
+assert.equal(actionRoute('Create a grocery list for the next 7 days',today).command.end,'2026-12-21');
+assert.equal(actionRoute('Generate a grocery list through Friday',today).command.start,today);
+assert.equal(actionRoute('Create a grocery list for next week',today).command.start,'2026-12-21');
+assert.ok(actionRoute('Create a grocery list for yesterday',today).error);
+assert.ok(actionRoute('Generate a grocery list for next 20 days',today).error);
+assert.equal(actionRoute('Show my grocery list',today),null);
+
 assert.ok(actionRoute('Remind me to call dentist every Monday',today).error);
 assert.equal(actionRoute('Delete my workouts',today).interpret,true);
 assert.equal(actionRoute('Can you add up my calories?',today),null);
@@ -156,6 +165,11 @@ class El{
   if(n===estimateName){if(estimateFailure){estimateFailure=false;throw {code:'functions/unavailable'};}return {data:{mode:'meal-estimate',nutrition:{source:'estimated',calories:850,protein:30,carbs:80,fat:40}}};}
   if(n===actionPreview){
    const c=payload.command,batch=c.type==='complete_habit_category',summary={type:c.type,title:batch?'Morning habits':c.title||c.name,list:c.list||(c.type==='add_grocery'?'Groceries':c.type.includes('habit')?'Habits':'To-Dos'),detail:c.date||'Other · unchecked'};
+   if(c.type==='plan_groceries'){
+    summary.title='Groceries from planned meals';summary.list='Groceries';summary.detail=c.start+' – '+c.end;
+    summary.coverage={recipes:2,prepared:1,eaten:1};summary.missingMeals=[{name:'Meal <img src=x>',date:c.start,reason:'No usable structured recipe'}];
+    summary.groceryRows=[{name:'Rice',category:'Bread & grains',qty:'400 g',kind:c.exclude.includes('rice')?'skip':'add',sources:2,mixed:false,existing:[],matchCount:0},{name:'Beans',category:'Produce',qty:'2 cups',kind:c.exclude.includes('beans')?'skip':'add',sources:1,mixed:false,existing:[],matchCount:0},{name:'Eggs',category:'Dairy & eggs',qty:'2 pieces',kind:'keep',sources:1,mixed:false,existing:[{qty:'6 pieces',checked:true}],matchCount:1}];
+   }
    if(batch)summary.items=[{title:'Stretch',detail:'07:00'},{title:'Drink water <img src=x>',detail:''}];
    if(['log_meal','unlog_meal','remove_planned_meal','swap_planned_meal','schedule_library_meal'].includes(c.type)){
     summary.title=c.replacement||'Saved '+c.target;summary.list='Nutrition';summary.detail=c.date+' · '+(c.target||c.mealType);
@@ -316,6 +330,14 @@ class El{
  assert.ok(els['mealplan-review'].textContent.includes('Original dinner'));assert.ok(els['mealplan-review'].textContent.includes('430 kcal · 25 g protein'));assert.ok(els['mealplan-review'].textContent.includes('Saved notes <img src=x>'));assert.equal(ac().length,mealSavesBefore+1);
  await click('mealplan-edit');assert.equal(els['mealplan-mode'].value,'replace');els['mealplan-mode'].value='fill';els['mealplan-mode'].handlers.change();await click('mealplan-go');assert.equal(mealPlans().length,5);assert.equal(ap().at(-1).payload.command.type,'plan_meals');
  await click('mealplan-edit');els['mealplan-mode'].value='replace';els['mealplan-mode'].handlers.change();await click('mealplan-go');assert.equal(mealPlans().length,5);assert.equal(ac().length,mealSavesBefore+1);await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'replace_planned_meals');assert.ok(els.log.textContent.includes('Meal replacements saved: 1 planned meal(s)'));
+ const groceryConfirmBefore=ac().length,groceryRequestsBefore=requests.length;
+ await ask('Generate a grocery list for the next 7 days');assert.equal(els['grocery-review'].hidden,false);assert.equal(els['grocery-dates'].hidden,false);assert.equal(ac().length,groceryConfirmBefore);assert.equal(els['action-confirm'].textContent,'Add 2 items');assert.ok(els['grocery-review'].textContent.includes('400 g'));assert.ok(els['grocery-review'].textContent.includes('Purchased 6 pieces'));assert.ok(els['grocery-review'].textContent.includes('Meal <img src=x>'));
+ const rowCheckboxes=()=>els['grocery-review'].children.filter(e=>e.className==='grocery-check').map(e=>e.children[0]);
+ const rice=rowCheckboxes()[0];rice.checked=false;rice.handlers.change();assert.equal(els['action-confirm'].disabled,true);assert.equal(els['grocery-tools'].hidden,false);
+ await click('action-confirm');assert.equal(ac().length,groceryConfirmBefore);await click('grocery-rereview');assert.deepEqual(ap().at(-1).payload.command.exclude,['rice']);assert.equal(els['action-confirm'].textContent,'Add 1 item');
+ els['grocery-end'].value=els['grocery-start'].value;els['grocery-end'].handlers.change();assert.equal(els['action-confirm'].disabled,true);await click('grocery-rereview');assert.deepEqual(ap().at(-1).payload.command.exclude,[]);assert.equal(ap().at(-1).payload.command.start,ap().at(-1).payload.command.end);
+ await click('action-confirm');assert.equal(ac().length,groceryConfirmBefore+1);assert.equal(ac().at(-1).payload.command.type,'plan_groceries');assert.ok(els.log.textContent.includes('Added 2 ingredients to Groceries'));assert.ok(requests.slice(groceryRequestsBefore).every(r=>[actionPreview,actionConfirm].includes(r.name)));assert.equal(els['grocery-review'].hidden,true);
+ await ask('Build a grocery list');for(const input of rowCheckboxes()){input.checked=false;input.handlers.change();}await click('grocery-rereview');assert.equal(els['action-confirm'].disabled,true);assert.ok(els['grocery-review'].textContent.includes('No new groceries selected'));await click('action-confirm');assert.equal(ac().length,groceryConfirmBefore+1);await click('action-cancel');
  // Clearing/reopening must not silently approve or persist meal context.
  await ask('Generate a meal plan for tomorrow');assert.equal(els['mealplan-library'].checked,false);assert.equal(els['mealplan-history'].checked,false);assert.equal(els['mealplan-go'].textContent,'Generate meals');await click('mealplan-cancel');
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
