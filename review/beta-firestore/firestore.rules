@@ -41,6 +41,12 @@ service cloud.firestore {
       let value = d.get(k, []);
       return value is list && value.size() <= n;
     }
+    function validMapEdit(d, changes, k, n) {
+      return !changes.hasAny([k]) || boundedMap(d, k, n);
+    }
+    function validListEdit(d, changes, k, n) {
+      return !changes.hasAny([k]) || boundedList(d, k, n);
+    }
     function boundedString(d, k, n) {
       let value = d.get(k, '');
       return value is string && value.size() <= n;
@@ -58,52 +64,54 @@ service cloud.firestore {
     }
     function validBetaPlanner(p) {
       let d = p.data;
+      let changes = d.diff(resource.data.data).affectedKeys();
+      // Validation is incremental: creation is server-only and each existing
+      // field was initialized by trusted code or passed its prior update check.
       return p.keys().hasOnly(['data','updatedAt'])
         && p.keys().hasAll(['data','updatedAt'])
         && p.updatedAt is timestamp && p.updatedAt == request.time
-        && d is map && d.keys().hasAll(['menu','groceries','progress','workoutTemplates'])
+        && d is map
+        && changes.size() <= 12
+        && !changes.hasAny(['menu','progress','workoutTemplates'])
+        && d.keys().hasAll(['menu','groceries','progress','workoutTemplates'])
         && d.keys().hasOnly(['menu', 'progress', 'workoutTemplates', 'alphaStorage', 'bodyMeasurements', 'customListEntries', 'customLists', 'dailyCheckins', 'foodLibrary', 'goals', 'habitCategories', 'habitCategoryOrder', 'habitOrder', 'mealEntries', 'mealLibrary', 'mealOrder', 'mealWeekPlans', 'nutritionFavorites', 'performanceGoals', 'preferences', 'prepMealChecks', 'recipeLibrary', 'todoCategories', 'trainingPrograms', 'trainingProgramRuns', 'workoutLogs', 'workoutRemovedDates', 'trainingRestDays', 'todoCompletions', 'habitMissed', 'recurringCompletionDays', 'todoItems', 'mealGroceryReview', 'mealLibraryLayout', 'groceries', 'prep', 'prepTasks'])
         && boundedMap(d, 'menu', 7)
         && boundedList(d, 'progress', 1000)
         && boundedMap(d, 'workoutTemplates', 100)
-        && boundedMap(d, 'bodyMeasurements', 5000)
-        && boundedMap(d, 'customListEntries', 5000)
-        && boundedMap(d, 'customLists', 5000)
-        && boundedMap(d, 'dailyCheckins', 5000)
-        && boundedMap(d, 'foodLibrary', 5000)
-        && boundedMap(d, 'goals', 5000)
-        && boundedMap(d, 'habitCategories', 300)
-        && boundedMap(d, 'habitCategoryOrder', 300)
-        && boundedMap(d, 'habitOrder', 300)
-        && boundedMap(d, 'mealEntries', 5000)
-        && boundedMap(d, 'mealLibrary', 5000)
-        && boundedMap(d, 'mealOrder', 5000)
-        && boundedMap(d, 'mealWeekPlans', 5000)
-        && boundedMap(d, 'nutritionFavorites', 5000)
-        && boundedMap(d, 'performanceGoals', 5000)
-        && boundedMap(d, 'preferences', 300)
-        && boundedMap(d, 'prepMealChecks', 5000)
-        && boundedMap(d, 'recipeLibrary', 5000)
-        && boundedMap(d, 'todoCategories', 300)
-        && boundedMap(d, 'trainingPrograms', 5000)
-        && boundedMap(d, 'trainingProgramRuns', 5000)
-        && boundedMap(d, 'workoutLogs', 5000)
-        && boundedMap(d, 'workoutRemovedDates', 5000)
-        && boundedMap(d, 'trainingRestDays', 5000)
-        && boundedMap(d, 'todoCompletions', 5000)
-        && boundedMap(d, 'habitMissed', 5000)
-        && boundedMap(d, 'recurringCompletionDays', 5000)
-        && boundedMap(d, 'todoItems', 5000)
-        && boundedMap(d, 'mealGroceryReview', 5000)
-        && boundedMap(d, 'mealLibraryLayout', 300)
-        && boundedList(d, 'groceries', 1000)
-        && boundedList(d, 'prep', 1000)
-        && boundedList(d, 'prepTasks', 1000)
-        && validStorage(d.get('alphaStorage', {}));
-    }
-    function betaEditOnly() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data','updatedAt'])
-        && !request.resource.data.data.diff(resource.data.data).affectedKeys().hasAny(['menu','progress','workoutTemplates']);
+        && validMapEdit(d, changes, 'bodyMeasurements', 5000)
+        && validMapEdit(d, changes, 'customListEntries', 5000)
+        && validMapEdit(d, changes, 'customLists', 5000)
+        && validMapEdit(d, changes, 'dailyCheckins', 5000)
+        && validMapEdit(d, changes, 'foodLibrary', 5000)
+        && validMapEdit(d, changes, 'goals', 5000)
+        && validMapEdit(d, changes, 'habitCategories', 300)
+        && validMapEdit(d, changes, 'habitCategoryOrder', 300)
+        && validMapEdit(d, changes, 'habitOrder', 300)
+        && validMapEdit(d, changes, 'mealEntries', 5000)
+        && validMapEdit(d, changes, 'mealLibrary', 5000)
+        && validMapEdit(d, changes, 'mealOrder', 5000)
+        && validMapEdit(d, changes, 'mealWeekPlans', 5000)
+        && validMapEdit(d, changes, 'nutritionFavorites', 5000)
+        && validMapEdit(d, changes, 'performanceGoals', 5000)
+        && validMapEdit(d, changes, 'preferences', 300)
+        && validMapEdit(d, changes, 'prepMealChecks', 5000)
+        && validMapEdit(d, changes, 'recipeLibrary', 5000)
+        && validMapEdit(d, changes, 'todoCategories', 300)
+        && validMapEdit(d, changes, 'trainingPrograms', 5000)
+        && validMapEdit(d, changes, 'trainingProgramRuns', 5000)
+        && validMapEdit(d, changes, 'workoutLogs', 5000)
+        && validMapEdit(d, changes, 'workoutRemovedDates', 5000)
+        && validMapEdit(d, changes, 'trainingRestDays', 5000)
+        && validMapEdit(d, changes, 'todoCompletions', 5000)
+        && validMapEdit(d, changes, 'habitMissed', 5000)
+        && validMapEdit(d, changes, 'recurringCompletionDays', 5000)
+        && validMapEdit(d, changes, 'todoItems', 5000)
+        && validMapEdit(d, changes, 'mealGroceryReview', 5000)
+        && validMapEdit(d, changes, 'mealLibraryLayout', 300)
+        && validListEdit(d, changes, 'groceries', 1000)
+        && validListEdit(d, changes, 'prep', 1000)
+        && validListEdit(d, changes, 'prepTasks', 1000)
+        && (!changes.hasAny(['alphaStorage']) || validStorage(d.get('alphaStorage', {})));
     }
     match /users/{userId}/planner/{documentId} {
       // Exact pre-beta principal/path, unchanged to protect existing workflow.
@@ -113,7 +121,7 @@ service cloud.firestore {
       // Neither beta clients nor unknown accounts can create/delete planners.
       allow get: if documentId == 'main' && approvedBeta(userId);
       allow update: if documentId == 'main' && approvedBeta(userId)
-        && validBetaPlanner(request.resource.data) && betaEditOnly();
+        && validBetaPlanner(request.resource.data);
     }
     // All unmatched paths are server-only, including the invite/usage records.
     match /{document=**} {
