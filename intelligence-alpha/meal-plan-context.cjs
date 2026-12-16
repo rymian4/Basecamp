@@ -18,7 +18,7 @@ function validateScopes(scopes){
 }
 function authorizeMealContextPreview(auth,data,email,now=Date.now()){
  authorizedTester(auth,email);
- if(!exact(data,['date','today','mealTypes','scopes','review',...(Object.hasOwn(data||{},'mode')?['mode']:[])])||data.review!==true)fail('failed-precondition','Choose meal context to review first.');
+ if(!exact(data,['date','today','mealTypes','scopes','review',...(Object.hasOwn(data||{},'mode')?['mode']:[]),...(Object.hasOwn(data||{},'end')?['end']:[])])||data.review!==true)fail('failed-precondition','Choose meal context to review first.');
  return {...validateMealPlanningSelection(data,now),scopes:validateScopes(data.scopes)};
 }
 function fieldsFor(scopes){
@@ -53,7 +53,7 @@ function typedEntries(entries){
 }
 function buildMealContext(planner,selection){
  if(!plain(planner))fail('failed-precondition','No synchronized Basecamp planner was found for this account.');
- const {date,today,mealTypes,scopes,mode}=selection,groups=[];
+ const {date,end,today,mealTypes,scopes,mode}=selection,groups=[];
  if(scopes.includes('library')){
   const records=Object.values(recordMap(planner,'mealLibrary')).filter(plain);
   const normalized=x=>typeof x==='string'?x.trim().replace(/[’‘]/g,"'").replace(/\s+/g,' ').toLocaleLowerCase('en-US'):'';
@@ -73,12 +73,12 @@ function buildMealContext(planner,selection){
   groups.push({category:'Recent logged meals',rows:logged.length?logged.slice(0,24).map(e=>({label:e.date+' · '+e.type,value:e.name})):[{label:'Recent meals',value:'No shareable logged meal names in the last 14 days.'}],limitations:['Up to 24 meals marked eaten in the last 14 days, including today.','Names and meal types only, not calorie or macro totals, portions, goals, or medical information. Missing records do not imply skipped meals or inadequate intake.']});
  }
  if(scopes.includes('schedule')){
-  const day=entries.filter(e=>e.date===date&&(e.record.status==='eaten'||e.record.status==='planned'||e.record.status===undefined||e.record.status===null));
+  const day=entries.filter(e=>(end?e.date>=date&&e.date<=end:e.date===date)&&(e.record.status==='eaten'||e.record.status==='planned'||e.record.status===undefined||e.record.status===null));
   const rank=e=>mealTypes.includes(e.type)?0:1;
-  day.sort((a,b)=>rank(a)-rank(b)||a.type.localeCompare(b.type)||a.name.localeCompare(b.name)||a.slot.localeCompare(b.slot));
-  groups.push({category:'Meals on selected date',rows:day.length?day.slice(0,16).map(e=>({label:e.type,value:e.name+' · '+(e.record.status==='eaten'?'logged':'planned')})):[{label:date,value:'No shareable saved meals on this date.'}],limitations:['Up to 16 names and meal statuses on the selected date. Logged, prepared and ambiguous meals remain protected. Replacements require a separate confirmation.','Planned is not proof of consumption. No notes, recipe quantities, nutrition values, or identifiers.']});
+  day.sort((a,b)=>(end?a.date.localeCompare(b.date):0)||rank(a)-rank(b)||a.type.localeCompare(b.type)||a.name.localeCompare(b.name)||a.slot.localeCompare(b.slot));
+  groups.push({category:end?'Meals on selected dates':'Meals on selected date',rows:day.length?day.slice(0,end?60:16).map(e=>({label:end?e.date+' · '+e.type:e.type,value:e.name+' · '+(e.record.status==='eaten'?'logged':'planned')})):[{label:end?date+' – '+end:date,value:end?'No shareable saved meals in the selected range.':'No shareable saved meals on this date.'}],limitations:[(end?'Up to 60 names and meal statuses in the selected date range.':'Up to 16 names and meal statuses on the selected date.')+' Logged, prepared and ambiguous meals remain protected. Replacements require a separate confirmation.','Planned is not proof of consumption. No notes, recipe quantities, nutrition values, or identifiers.']});
  }
- return {schema:'basecamp-meal-context-v1',date,today,mealTypes,...(mode?{mode}:{}),groups};
+ return {schema:'basecamp-meal-context-v1',date,today,mealTypes,...(end?{end}:{}),...(mode?{mode}:{}),groups};
 }
 const digest=context=>createHash('sha256').update(JSON.stringify(context),'utf8').digest('hex');
 function verifyMealContext(context,expected){if(digest(context)!==expected)fail('failed-precondition',STALE);return context;}

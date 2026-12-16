@@ -148,7 +148,7 @@ exports.basecampIntelligenceMealPlanContext=onCall({...options,secrets:[]},async
  }catch(error){throw safeError(error);}
 });
 // Request-only generation still reads no planner data; reviewed context must match the fresh digest.
-exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:60},async request=>{
+exports.basecampIntelligenceMealPlan=onCall({...options,timeoutSeconds:120},async request=>{
  try{
   const payload=authorizeMealPlan(request.auth,request.data,authorizeEmail());
   let context=null;

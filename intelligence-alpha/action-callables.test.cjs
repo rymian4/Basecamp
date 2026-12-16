@@ -281,3 +281,21 @@ test('recipe groceries use narrow owner reads, atomically append only reviewed i
  const r2=await h.preview({command});assert.ok(r2.summary.groceryRows.every(x=>x.kind==='keep'));await assert.rejects(h.confirm({command,reviewId:r2.reviewId,confirm:true}),{code:'failed-precondition'});
  assert.deepEqual(h.calls.slice(-2).map(o=>o.secrets),[[],[]]);
 });
+
+test('weekly meal reviews commit all selected dates atomically and feed the recipe grocery action',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ const next=new Date(Date.parse(h.day)+86400000).toISOString().slice(0,10);
+ const recipe={servings:2,portion:1,ingredients:[{name:'Rice',quantity:300,unit:'g',category:'Bread & grains'}],instructions:'Cook.'};
+ const command={type:'plan_weekly_meals',date:h.day,end:next,today:h.day,mode:'fill',days:[h.day,next].map(date=>({date,meals:[{mealType:'Dinner',name:'Dinner',recipe}]}))};
+ const before=structuredClone(h.docs.get(h.plannerPath)),r=await h.preview({command});
+ assert.equal(r.summary.days.length,2);assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.mealEntries']);assert.deepEqual(h.docs.get(h.plannerPath),before);
+ const confirmation={command,reviewId:r.reviewId,confirm:true};
+ h.db.failCommit=true;await assert.rejects(h.confirm(confirmation),{code:'unavailable'});assert.deepEqual(h.docs.get(h.plannerPath),before);
+ await h.confirm(confirmation);assert.equal((await h.confirm(confirmation)).replayed,true);
+ const after=h.docs.get(h.plannerPath).data;
+ assert.equal(Object.keys(after.mealEntries).filter(k=>k.includes('|extra-')).length,2);assert.deepEqual(after.workoutLogs,before.data.workoutLogs);
+ const groceries={type:'plan_groceries',start:h.day,end:next,today:h.day,exclude:[]},g=await h.preview({command:groceries});
+ assert.equal(g.summary.groceryRows.find(r=>r.name==='Rice').qty,'300 g');assert.equal(g.summary.coverage.recipes,2);
+ await h.confirm({command:groceries,reviewId:g.reviewId,confirm:true});
+ assert.equal(h.docs.get(h.plannerPath).data.groceries.at(-1).qty,'300 g');
+});

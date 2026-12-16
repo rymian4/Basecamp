@@ -10,7 +10,8 @@ const COMMAND_FIELDS={
  schedule_library_meal:['type','replacement','mealType','date','today'],
  log_described_meal:['type','name','mealType','date','today','nutrition','saveToLibrary','keepPlanned'],
  plan_meals:['type','date','today','meals'],
- replace_planned_meals:['type','date','today','meals']
+ replace_planned_meals:['type','date','today','meals'],
+ plan_weekly_meals:['type','date','end','today','mode','days']
 };
 const MEAL_TYPES=['Pre-workout','Post-workout','Breakfast','Morning snack','Lunch','Afternoon snack','Dinner','Dessert','Evening snack','Protein shake','Drink','Other'];
 const DAILY_TYPES=['Breakfast','Morning snack','Lunch','Afternoon snack','Dinner','Evening snack'];
@@ -33,10 +34,12 @@ function exact(x,keys){return plain(x)&&Object.keys(x).length===keys.length&&key
 const PLAN_ERROR='The meal plan is not valid. Review the meal details and try again.';
 function validateMealPlanningSelection(command,now,{validateDate,dateValue}){
  const today=validateDate(command.today,now,'today'),d=dateValue(command.date);
- if(d===null||d<dateValue(today)||d-dateValue(today)>7*DAY_MS)fail('invalid-argument','Plan meals for today or one of the next seven days.');
+ if(d===null||d<dateValue(today)||d-dateValue(today)>(Object.hasOwn(command,'end')?13:7)*DAY_MS)fail('invalid-argument','Plan meals for today or one of the next seven days.');
+ const weekly=Object.hasOwn(command,'end'),end=weekly?dateValue(command.end):null;
+ if(weekly&&(end===null||end<=d||end-d>6*DAY_MS||end-dateValue(today)>13*DAY_MS))fail('invalid-argument','Choose two to seven consecutive days within the next 14 days.');
  if(!Array.isArray(command.mealTypes)||!command.mealTypes.length||command.mealTypes.length>DAILY_TYPES.length||command.mealTypes.some(t=>!DAILY_TYPES.includes(t))||new Set(command.mealTypes).size!==command.mealTypes.length)fail('invalid-argument','Choose one or more meal types to plan.');
  if(Object.hasOwn(command,'mode')&&!['fill','replace'].includes(command.mode))fail('invalid-argument','Choose how to save the meal plan.');
- return {date:command.date,today,mealTypes:DAILY_TYPES.filter(t=>command.mealTypes.includes(t)),...(Object.hasOwn(command,'mode')?{mode:command.mode}:{})};
+ return {date:command.date,today,...(weekly?{end:command.end}:{}),mealTypes:DAILY_TYPES.filter(t=>command.mealTypes.includes(t)),...(Object.hasOwn(command,'mode')?{mode:command.mode}:{})};
 }
 function planText(value,max){
  if(typeof value!=='string'||!value.trim()||value.length>max||/[|\u0000-\u001f\u007f]/.test(value)||/\b(?:calories?|kcals?|caloric|starvation|purge|fasting|appetite suppress(?:ant|ion)|fat[- ]burning)\b/i.test(value))fail('invalid-argument',PLAN_ERROR);
@@ -56,7 +59,23 @@ function validateDailyPlan(command,now,helpers){
  const meals=choice.mealTypes.map(type=>{const m=command.meals.find(x=>x.mealType===type);return Object.hasOwn(m,'savedMeal')?{mealType:type,savedMeal:label(m.savedMeal,120)}:{mealType:type,name:planText(m.name,120),recipe:validatePlannedRecipe(m.recipe)};});
  return {type:command.type,date:choice.date,today:choice.today,meals};
 }
+function validateWeeklyPlan(command,now,helpers){
+ if(!Array.isArray(command.days)||command.days.length<2||command.days.length>7||!['fill','replace'].includes(command.mode)||command.days.some(d=>!exact(d,['date','meals'])||!Array.isArray(d.meals)))fail('invalid-argument',PLAN_ERROR);
+ const choice=validateMealPlanningSelection({...command,mealTypes:command.days[0].meals.map(m=>m?.mealType)},now,helpers);
+ const length=(helpers.dateValue(choice.end)-helpers.dateValue(choice.date))/DAY_MS+1;
+ if(length!==command.days.length)fail('invalid-argument',PLAN_ERROR);
+ const days=command.days.map((d,i)=>{
+  const date=new Date(helpers.dateValue(choice.date)+i*DAY_MS).toISOString().slice(0,10);
+  if(d.date!==date)fail('invalid-argument',PLAN_ERROR);
+  // Validate each daily recipe directly against the same closed native schema.
+  if(d.meals.length!==choice.mealTypes.length||d.meals.some(m=>!exact(m,['mealType','name','recipe'])&&!exact(m,['mealType','savedMeal']))||new Set(d.meals.map(m=>m.mealType)).size!==d.meals.length||d.meals.some(m=>!choice.mealTypes.includes(m.mealType)))fail('invalid-argument',PLAN_ERROR);
+  const meals=choice.mealTypes.map(type=>{const m=d.meals.find(x=>x.mealType===type);return Object.hasOwn(m,'savedMeal')?{mealType:type,savedMeal:label(m.savedMeal,120)}:{mealType:type,name:planText(m.name,120),recipe:validatePlannedRecipe(m.recipe)};});
+  return {date,meals};
+ });
+ return {type:command.type,date:choice.date,end:choice.end,today:choice.today,mode:choice.mode,days};
+}
 function validateCommand(command,now,{validateDate,dateValue}){
+ if(command.type==='plan_weekly_meals')return validateWeeklyPlan(command,now,{validateDate,dateValue});
  if(['plan_meals','replace_planned_meals'].includes(command.type))return validateDailyPlan(command,now,{validateDate,dateValue});
  const today=validateDate(command.today,now,'today'),value=dateValue(command.date);
  if(value===null)fail('invalid-argument','Choose a valid meal date.');
@@ -81,6 +100,7 @@ function validateCommand(command,now,{validateDate,dateValue}){
  return result;
 }
 function fieldsFor(command){
+ if(command.type==='plan_weekly_meals')return ['data.mealEntries',...(command.days.some(d=>d.meals.some(m=>Object.hasOwn(m,'savedMeal')))?['data.mealLibrary']:[]),...(command.mode==='replace'?['data.prepMealChecks']:[])];
  if(['plan_meals','replace_planned_meals'].includes(command.type))return ['data.mealEntries',...(command.meals.some(m=>Object.hasOwn(m,'savedMeal'))?['data.mealLibrary']:[]),...(command.type==='replace_planned_meals'?['data.prepMealChecks']:[])];
  return ['swap_planned_meal','schedule_library_meal','log_described_meal'].includes(command.type)?['data.mealEntries','data.mealLibrary']:['data.mealEntries'];}
 function status(record){
@@ -206,7 +226,7 @@ function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
   source:sourceRecord||null,matchingLibrary:matches.map(([id,record])=>({id,hash:hash(record)})).sort((a,b)=>a.id.localeCompare(b.id)),
   sameType: sameType.map(e=>({key:e.key,status:status(e.record),name:foodNorm(e.record.name)})).sort((a,b)=>a.key.localeCompare(b.key))};
 }
-function dailyPlan(planner,command,reviewId,{hash,recordMap}){
+function dailyPlan(planner,command,reviewId,{hash,recordMap},allowEmpty=false){
  const entries=recordMap(planner,'mealEntries'),date=command.date,dated=dateEntries(entries,date),replace=command.type==='replace_planned_meals';
  const checks=replace?recordMap(planner,'prepMealChecks'):{};
  // Fail closed on an unrecognized native dated record, rather than double-book it.
@@ -240,11 +260,18 @@ function dailyPlan(planner,command,reviewId,{hash,recordMap}){
   writes.push({path:['data','mealEntries',key],operation:'value',value:record});
   meals.push({mealType:meal.mealType,kind:replace?'replace':'add',name:label(record.name,500),recipe:record.recipe||null,source,detail:replace?'Replace unlogged planned meal':'Add as planned',...(replace?{previous:label(existing[0].record.name,500)}:{}),...(source==='library'?{nutrition:summarizeNutrition(record),notes:record.notes}:{})});
  }
- if(!writes.length)fail('already-exists',replace?'No selected meal can be replaced. Logged, prepared, multiple, missing or unchanged meals stay as they are.':'All selected meal types already have meals. Choose a different date or edit them in Nutrition.');
+ if(!writes.length&&!allowEmpty)fail('already-exists',replace?'No selected meal can be replaced. Logged, prepared, multiple, missing or unchanged meals stay as they are.':'All selected meal types already have meals. Choose a different date or edit them in Nutrition.');
  return {summary:{type:command.type,title:replace?'Meal replacements':'Meal plan',list:'Nutrition',detail:date+' · '+writes.length+(replace?' replacement':' new meal')+(writes.length===1?'':'s'),rows:[{label:'Existing meals',value:replace?'Only selected single unlogged, unprepared meals may be replaced; all others stay unchanged.':'All existing planned, prepared and logged meals stay unchanged.'},{label:'Nutrition values',value:'Saved meals copy recorded values, if available; new recipes have no estimates. Review ingredients and preparation, including allergens, before cooking.'}],meals},writes,sources,
   dated:dated.map(e=>({key:e.key,hash:hash(e.record)})).sort((a,b)=>a.key.localeCompare(b.key))};
 }
+function weeklyPlan(planner,command,reviewId,helpers){
+ const replace=command.mode==='replace',plans=command.days.map(d=>dailyPlan(planner,{type:replace?'replace_planned_meals':'plan_meals',date:d.date,today:command.today,meals:d.meals},reviewId,helpers,true));
+ const writes=plans.flatMap(p=>p.writes),days=plans.map((p,i)=>({date:command.days[i].date,meals:p.summary.meals}));
+ if(!writes.length)fail('already-exists','No selected weekly meal slots can be changed. Existing or protected meals remain unchanged.');
+ return {summary:{type:command.type,title:replace?'Weekly meal replacements':'Weekly meal plan',list:'Nutrition',detail:command.date+' – '+command.end+' · '+writes.length+' meal changes',rows:plans[0].summary.rows,days},writes,proof:plans.map(p=>({dated:p.dated,sources:p.sources}))};
+}
 function buildPlan(planner,command,reviewId,{hash,recordMap}){
+ if(command.type==='plan_weekly_meals')return weeklyPlan(planner,command,reviewId,{hash,recordMap});
  if(['plan_meals','replace_planned_meals'].includes(command.type))return dailyPlan(planner,command,reviewId,{hash,recordMap});
  if(command.type==='log_described_meal')return describedMealPlan(planner,command,reviewId,{hash,recordMap});
  const entries=recordMap(planner,'mealEntries'),dated=dateEntries(entries,command.date),date=command.date;
