@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; img-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
-<title>Basecamp Alpha 11.3 · Sample interface checks</title>
+<title>Basecamp Alpha 11.4 · Sample interface checks</title>
 <style>
 :root{font:15px/1.5 system-ui,sans-serif;color:#182436;background:#f4f6f8}
 body{max-width:920px;margin:30px auto;padding:0 16px}
@@ -16,8 +16,8 @@ iframe{display:block;border:0;position:absolute;top:0;left:0}
 #lab{position:relative;overflow:hidden;height:1px;width:1px;pointer-events:none}
 summary{cursor:pointer;font-weight:600}
 </style></head><body>
-<h1>Basecamp Alpha 11.3 checks</h1>
-<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at three widths. Checks edits against an in-memory planner. Skips real accounts, cloud writes, imports and live Intelligence.</p>
+<h1>Basecamp Alpha 11.4 checks</h1>
+<p>Disposable sample data only. Exercises navigation, filters and editor dialogs at four phone widths. Checks edits against an in-memory planner. Skips real accounts, cloud writes, imports and live Intelligence.</p>
 <button id="again" type="button">Run again</button>
 <p id="result" role="status"></p><main id="reports"></main><div id="lab" aria-hidden="true" inert></div>
 <script>
@@ -263,7 +263,7 @@ function valid(d,token){
 }
 async function viewport(source,width,height){
  const frame=document.createElement('iframe'),card=document.createElement('article');
- const title=make('h2',(width<=390?'Phone':'Desktop')+' · '+width+' × '+height);
+ const title=make('h2',(width<=480?'Phone':'Desktop')+' · '+width+' × '+height);
  card.append(title,make('p','Checking sample screens…'));byId('reports').append(card);
  const token=crypto.randomUUID();
  const result=new Promise(resolve=>{
@@ -288,11 +288,11 @@ async function viewport(source,width,height){
  return !errors;
 }
 // Two additional fixtures run the same offline renderer as My data. No sign-in, provider or real records.
-async function checkPrivate(source,withRecords){
- const {equal,readPlanner,proposedPlanner,describeChanges,syncPlanner,recoverDraft,draftText}=await import('./alpha-sync.js?build=11.3');
- const {sandboxPage,extractSnapshot}=await import('./alpha-sandbox.js?build=11.3');
+async function checkPrivate(source,withRecords,editor=null){
+ const {equal,readPlanner,proposedPlanner,describeChanges,syncPlanner,recoverDraft,draftText}=await import('./alpha-sync.js?build=11.4');
+ const {sandboxPage,extractSnapshot}=await import('./alpha-sandbox.js?build=11.4');
  const html=await extractSnapshot(source),frame=document.createElement('iframe'),card=document.createElement('article');
- const title=make('h2','Edit, refresh & chat · '+(withRecords?'Test records':'Empty account'));
+ const title=make('h2',(editor?'6.0.0 · Sync, update, chat · ':'Alpha · Edit, refresh & chat · ')+(withRecords?'Test records':'Empty account'));
  card.append(title,make('p','Checking sandbox…'));byId('reports').append(card);
  const sample={menu:{},groceries:[],prep:[],progress:[]};
  if(withRecords){
@@ -310,6 +310,12 @@ async function checkPrivate(source,withRecords){
   window.addEventListener('unhandledrejection',()=>send('fixture-error-async'));
   window.addEventListener('message',e=>{
    if(e.source!==window.parent)return;
+   if(e.data==='fixture-open-sync'){
+    const sync=document.getElementById('release-sync');
+    if(!sync||sync.getBoundingClientRect().width<40||sync.getBoundingClientRect().height<40)return send('fixture-error-Missing sync target');
+    if(document.querySelector('.hub-header').scrollWidth>window.innerWidth+1)return send('fixture-error-Header overflow');
+    sync.click();return;
+   }
    if(e.data==='fixture-verify'){
     if(state.goals?.steps!==8800)return send('fixture-error-Missing fresh data');
     showTab('home');
@@ -336,8 +342,8 @@ async function checkPrivate(source,withRecords){
    }catch(e){send('fixture-error-'+String(e.message).slice(0,110)+' at '+String(e.stack?.split('\n')?.[1]).slice(0,85))}
   });
  };
- const contents=sandboxPage(html,location.origin).replace('<head>',()=>'<head><script>('+test.toString()+')()<\/script>');
- frame.setAttribute('sandbox','allow-scripts allow-forms');frame.width='390';frame.height='844';frame.title='Temporary preview checks';
+ const contents=(editor||sandboxPage(html,location.origin)).replace('<head>',()=>'<head><script>('+test.toString()+')()<\/script>');
+ frame.setAttribute('sandbox','allow-scripts allow-forms');frame.width=editor?(withRecords?'375':'430'):'390';frame.height=editor?(withRecords?'667':'932'):'844';frame.title='Temporary preview checks';
  const result=await new Promise(resolve=>{
   let port,done=false;const timer=setTimeout(()=>finish('Timed out'),24000);
   function finish(status){if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',receive);port?.close();frame.remove();resolve(status)}
@@ -359,6 +365,12 @@ async function checkPrivate(source,withRecords){
      frame.contentWindow.postMessage('fixture-verify','*');
      return;
     }
+    if(editor&&msg.type==='intelligence'){
+     if(msg.section!=='home'||msg.destination!=='home')return finish('Incorrect chat destination');
+     frame.contentWindow.postMessage('fixture-open-sync','*');return;
+    }
+    if(editor&&msg.type==='sync'){port.postMessage({type:'guard',id:3});return}
+    if(editor&&msg.type==='can-leave')return finish(msg.ok&&msg.id===3?'Passed':'Editor unable to leave');
     if(msg.type==='intelligence')return finish(msg.section==='home'&&msg.destination==='home'?'Passed':'Incorrect chat destination');
     if(msg.type!=='edit'||!initial)return finish('Unexpected edit envelope');
     try{
@@ -385,14 +397,18 @@ async function run(){
  const button=byId('again');if(button.disabled)return;button.disabled=true;byId('reports').replaceChildren();
  byId('result').textContent='Loading the public sample…';
  try{
-  const request=await fetch('./alpha.html?build=11.3',{cache:'no-store',credentials:'omit',redirect:'error'});
+  const request=await fetch('./alpha.html?build=11.4',{cache:'no-store',credentials:'omit',redirect:'error'});
   if(!request.ok)throw Error('Sample unavailable');
   const text=await request.text(),match=text.match(/const snapshot=("(?:\\.|[^"\\])*");\s*\/\/ LIVE_ENTRY_START/);
   if(!match)throw Error('Could not locate sample');
   const source=JSON.parse(match[1]);
   if(!source.includes("connect-src 'none'")||!source.includes('const demoMemory=')||!source.includes('function seedDemo(')||!source.includes('<head>')||!source.includes('</body>')||source.includes('firebase-app.js'))throw Error('Expected offline sample');
   byId('result').textContent='Running isolated sample checks…';
-  const result=await Promise.all([viewport(source,360,740),viewport(source,390,844),viewport(source,1280,900),checkPrivate(text,false),checkPrivate(text,true)]);
+  const packaged=await fetch('./planner-6.0.0.json',{cache:'no-store',credentials:'omit',redirect:'error'});
+  const {editor}=await packaged.json();
+  if(typeof editor!=='string'||!editor.includes("connect-src 'none'")||editor.includes('function seedDemo(')||!editor.includes('id="release-sync"'))throw Error();
+  const result=await Promise.all([viewport(source,375,667),viewport(source,390,844),viewport(source,402,874),viewport(source,430,932),
+   checkPrivate(text,false),checkPrivate(text,true),checkPrivate(text,false,editor),checkPrivate(text,true,editor)]);
   byId('result').textContent=result.every(Boolean)?'Navigation checks completed. Review any layout or control warnings below.':'One or more checks failed. See the details below.';
  }catch{byId('result').textContent='Could not load the offline Alpha sample. Check its URL, wrapper and sandbox policy.'}
  finally{button.disabled=false}

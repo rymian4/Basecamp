@@ -1,6 +1,7 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const prod=fs.readFileSync('index.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8');
+// The original 5.x planner still needs to interoperate with the current chat client.
+const prod=fs.readFileSync('classic.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8');
 const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i);assert.ok(i>=0&&j>i,a);return s.slice(i+a.length,j);};
 const code=part(prod,'// PRIVATE_INTELLIGENCE_START','// PRIVATE_INTELLIGENCE_END');
 const entry=part(chat,'// ENTRY_CONTEXT_START','// ENTRY_CONTEXT_END');
@@ -39,15 +40,15 @@ for(const [panel,progress,habit,custom,groceries,section,destination] of cases){
  assert.equal(u.origin,'https://example.test');assert.equal(u.pathname,'/Basecamp/intelligence-actions.html');
  assert.deepEqual([...u.searchParams],[['from',section],['source','planner'],['return',destination]]);
  assert.equal(entrySection(u.search),section);const ret=plannerEntryReturn(u.search,section);
- const v=new URL(ret.href,u.href);assert.equal(v.pathname,'/Basecamp/index.html');assert.deepEqual([...v.searchParams],[['bc-open',destination],['bc-intelligence','1'],['build','5.3.18.22']]);
+ const v=new URL(ret.href,u.href);assert.equal(v.pathname,'/Basecamp/index.html');assert.deepEqual([...v.searchParams],[['bc-open',destination],['bc-intelligence','1'],['build','6.0.0']]);
 }
 assert.equal(privateIntelligenceUrl({section:'https://outside.test',destination:'train'}),'./intelligence-actions.html?from=home&source=planner&return=home');
 assert.equal(privateIntelligenceUrl({section:'fitness',destination:'train&password=abc'}),'./intelligence-actions.html?from=home&source=planner&return=home');
 assert.equal(plannerEntryReturn('?from=fitness','fitness'),null);
 assert.equal(plannerEntryReturn('?source=planner&source=alpha&return=train','fitness'),null);
-assert.equal(plannerEntryReturn('?source=planner&return=../evil','fitness').href,'./index.html?bc-open=train&bc-intelligence=1&build=5.3.18.22');
-assert.equal(plannerEntryReturn('?source=planner&return=groceries&return=habits','life').href,'./index.html?bc-open=life&bc-intelligence=1&build=5.3.18.22');
-// Execute the exact production UI preference/launcher implementation with a mocked local browser.
+assert.equal(plannerEntryReturn('?source=planner&return=../evil','fitness').href,'./index.html?bc-open=train&bc-intelligence=1&build=6.0.0');
+assert.equal(plannerEntryReturn('?source=planner&return=groceries&return=habits','life').href,'./index.html?bc-open=life&bc-intelligence=1&build=6.0.0');
+// Execute the exact classic UI preference/launcher implementation with a mocked local browser.
 function harness(search,storage=new Map(),deny=false){
  const calls=[],history=[],link={hidden:true,removeAttribute(k){delete this[k]}},toggle={hidden:false,setAttribute(k,v){this[k]=v}},active={id:'home'},doc={documentElement:{dataset:{}},getElementById:id=>({'private-intelligence-launch':link,'private-intelligence-toggle':toggle}[id]),querySelector:()=>active};
  const win={location:{search,href:'https://example.test/Basecamp/index.html'+search},history:{replaceState(_a,_b,url){history.push(url);win.location.href=url;win.location.search=new URL(url).search;}}};

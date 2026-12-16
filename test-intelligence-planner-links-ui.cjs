@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const prod=fs.readFileSync('index.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8');
+// The original 5.x planner still needs to interoperate with the current chat client.
+const prod=fs.readFileSync('classic.html','utf8'),chat=fs.readFileSync('intelligence-actions.html','utf8');
 const between=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start);assert.ok(start>=0&&end>start,a);return s.slice(start+a.length,end);};
 const code=between(prod,'// INTELLIGENCE_LAUNCH_START','// INTELLIGENCE_LAUNCH_END');
 assert.ok(prod.includes('App build 5.3.18.22'));
@@ -20,10 +21,10 @@ assert.deepEqual(Object.keys(helpers.PLANNER_DESTINATIONS).sort(),Object.keys(ro
 for(const [key,expected] of Object.entries(routes)){
  const url=new URL(helpers.plannerUrl(key),'https://example.test/Basecamp/intelligence-actions.html');
  assert.equal(url.origin,'https://example.test');assert.equal(url.pathname,'/Basecamp/index.html');
- assert.deepEqual([...url.searchParams.entries()],[['bc-open',key],['build','5.3.18.22']]);
+ assert.deepEqual([...url.searchParams.entries()],[['bc-open',key],['build','6.0.0']]);
  calls.length=0;open(url.search);assert.deepEqual(calls,[expected],key);
 }
-for(const invalid of ['', '?build=5.3.18.22','?bc-open=__proto__','?bc-open=constructor','?bc-open=../secrets','?bc-open=https://outside.test','?bc-open=habits&bc-open=train','?bc-open=%3Cscript%3E']){
+for(const invalid of ['', '?build=5.3.18.22','?build=6.0.0','?bc-open=__proto__','?bc-open=constructor','?bc-open=../secrets','?bc-open=https://outside.test','?bc-open=habits&bc-open=train','?bc-open=%3Cscript%3E']){
  calls.length=0;open(invalid);assert.deepEqual(calls,[['showTab','home']],invalid);
 }
 for(const type of helpers.WORKOUT_ACTIONS)assert.equal(helpers.plannerDestinationForAction(type),'train',type);
@@ -33,6 +34,6 @@ const actionKeys=Object.keys(new Function('return ('+actionNames+')')());
 for(const type of actionKeys)assert.ok(helpers.plannerUrl(helpers.plannerDestinationForAction(type)),type);
 for(const type of ['constructor','anything','__proto__',null]){assert.equal(helpers.plannerDestinationForAction(type),null);assert.equal(helpers.plannerUrl(type),null);}
 assert.deepEqual(helpers.SCOPES_TO_PLANNER,{fitness:'train',nutrition:'nutrition',activity:'health',life:'life',goals:'goals'});
-// Parse production inline scripts (the module uses static imports and is unchanged).
+// Parse classic inline scripts (the module uses static imports and is unchanged).
 for(const m of prod.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g))if(!/type=["']module|src=/.test(m[1]))new vm.Script(m[2]);
-console.log('PASS: actual production navigation contract, all action/scope destinations, safe relative URLs, invalid link fallback, normal Home boot, production script syntax.');
+console.log('PASS: classic navigation contract with current planner links, all action/scope destinations, safe relative URLs, invalid link fallback, normal Home boot, classic script syntax.');

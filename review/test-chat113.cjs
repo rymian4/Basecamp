@@ -12,8 +12,8 @@ const fixture=library.slice(library.indexOf('class El{'),library.indexOf(' let r
 const order=['fitness','nutrition','activity','life','goals'];
 const makeFixture=new Function('assert','html','order',fixture+'\nreturn {els,doc,mock,requests,localStore,nav,fail:code=>{actionFailure=code}};');
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-const origin='https://example.test',folder=origin+'/Basecamp/',page=folder+'alpha-connected.html?build=11.3';
-const query='?from=nutrition&source=planner&return=groceries&embed=1&build=11.3&alpha=1';
+const origin='https://example.test',folder=origin+'/Basecamp/',page=folder+'alpha-connected.html?build=11.4';
+const query='?from=nutrition&source=planner&return=groceries&embed=1&build=11.4&alpha=1';
 const saved={type:'basecamp:intelligence-saved'},ready={type:'basecamp:intelligence-ready'};
 async function harness({parent=page,search=query,account='alice',expected='alice',unavailable=false,noBridge=false}={}){
  const {els,doc,mock,requests,localStore,nav,fail}=makeFixture(assert,html,order);
@@ -56,7 +56,7 @@ test('only the connected sibling and exact planner route can open the shared ses
   {parent:null},{parent:folder+'index.html'},{parent:folder+'sub/alpha-connected.html'},
   {parent:'https://other.example/Basecamp/alpha-connected.html'},{noBridge:true},
   {search:query+'&from=life'},{search:query+'&also=notes'},{search:query.replace('alpha=1','alpha=0')},
-  {search:query.replace('&alpha=1','')},{search:query.replace('11.3','11.1')},
+  {search:query.replace('&alpha=1','')},{search:query.replace('11.4','11.1')},
   {search:query.replace('groceries','train')},{search:query.replace('nutrition','constructor')}
  ]){
   const h=await harness(bad);
@@ -68,7 +68,7 @@ test('only the connected sibling and exact planner route can open the shared ses
  assert.deepEqual(regular.apps,['basecamp-intelligence-alpha']);
  assert.deepEqual(regular.legacy,['getAuth','setPersistence','redirectResult']);
  assert.deepEqual(regular.sessions,[]);assert.deepEqual(regular.posted,[]);
- const live=await harness({parent:folder+'index.html',search:query.replace('&alpha=1','').replace('11.3','11.1')});
+ const live=await harness({parent:folder+'index.html',search:query.replace('&alpha=1','').replace('11.4','11.1')});
  assert.deepEqual(live.apps,regular.apps);assert.deepEqual(live.posted,[ready]);
  await live.client.ask('Add eggs to my grocery list');await live.click('action-confirm');assert.deepEqual(live.posted,[ready]);
 });
@@ -129,5 +129,19 @@ test('unverified or stale confirmations do not report a successful change',async
   h.steps.push(reply=>{if(testCase==='stale')h.owner.uid='other';else reply.data.mode='interrupted'});
   await h.click('action-confirm');
   assert.deepEqual(h.posted,[ready]);
+ }
+});
+test('published sheet reuses default auth at root and index only, never starts an independent session',async()=>{
+ const search=query.replace('build=11.4&alpha=1','build=6.0.0&release=1');
+ for(const parent of [folder,folder+'index.html?build=6.0.0']){
+  const live=await harness({parent,search});
+  assert.deepEqual(live.apps,[undefined]);assert.deepEqual(live.legacy,['getAuth']);
+  assert.deepEqual(live.posted,[ready]);assert.deepEqual(live.requests,[]);
+  await live.client.ask('Add eggs to my grocery list');await live.click('action-confirm');
+  assert.deepEqual(live.posted,[ready,saved]);
+ }
+ for(const parent of [folder+'alpha-connected.html',folder+'classic.html','https://other.example/Basecamp/index.html',null]){
+  const h=await harness({parent,search});
+  assert.deepEqual(h.apps,[]);assert.deepEqual(h.requests,[]);
  }
 });

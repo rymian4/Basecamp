@@ -47,8 +47,15 @@ const select=async (names,enabled=true)=>{const p=api.edit('A');const master=cur
  blocked=true;assert.equal(api.read('A'),null);p=api.edit('A');current.select('save');assert.equal(current.find['.bca-error'].hidden,false);current.select('cancel');await p;
  assert.equal(await api.request('A',['activity']),'cancel');
  api.bind(null);assert.ok(anchor.hidden);
- for(const fn of ['index.html','intelligence-actions.html']){
-  const html=fs.readFileSync(fn,'utf8');assert.equal(html.match(/id="bc-access-open"/g)?.length,1);assert.ok(html.includes('window.BasecampAccess?.bind'));assert.ok(html.includes('./intelligence-access.js'));
+ for(const fn of ['index.html','classic.html','alpha-connected.html','intelligence-actions.html']){
+  const html=fs.readFileSync(fn,'utf8');
+  assert.equal(html.match(/id="bc-access-open"/g)?.length,1,fn);
+  const access=html.match(/<script\b[^>]*\bsrc="\.\/((?:releases\/\d+\.\d+\.\d+\/)?intelligence-access\.js)(?:\?[^"]*)?"/);
+  assert.ok(access,fn);
+  assert.equal(fs.readFileSync(access[1],'utf8'),source,fn);
+  const controller=html.match(/<script\b[^>]*\bsrc="(?:\.\/)?((?:releases\/\d+\.\d+\.\d+\/)?alpha-connected\.js)(?:\?[^"]*)?"/);
+  const entryCode=controller?fs.readFileSync(controller[1],'utf8'):html;
+  assert.ok(entryCode.includes('window.BasecampAccess?.bind'),fn);
  }
  console.log('PASS: access dialog defaults, category permissions, one-time grants, revocation, account isolation, storage failures and stale changes.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

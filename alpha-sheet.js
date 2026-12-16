@@ -3,10 +3,14 @@
 const routes=Object.freeze({home:['home','goals'],fitness:['train'],nutrition:['nutrition','groceries'],health:['health','goals'],life:['life','tasks','habits','groceries']});
 const destinations=new Set(Object.values(routes).flat());
 const shape=(data,length)=>data&&typeof data==='object'&&!Array.isArray(data)&&Object.keys(data).length===length;
-export function chatRoute(data){
+export function chatRoute(data,production=false){
  if(!shape(data,3)||data.type!=='intelligence'||typeof data.section!=='string'||
     !Object.hasOwn(routes,data.section)||!routes[data.section].includes(data.destination))return null;
- const params=new URLSearchParams({from:data.section,source:'planner',return:data.destination,embed:'1',build:'11.3',alpha:'1'});
+ const params=new URLSearchParams({from:data.section,source:'planner',return:data.destination,embed:'1',build:'11.4',alpha:'1'});
+ if(production){
+  params.delete('alpha');params.set('build','6.0.0');params.set('release','1');
+  return './intelligence-6.0.0.html?'+params;
+ }
  return './intelligence-actions.html?'+params;
 }
 export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn}){
@@ -19,11 +23,24 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn}
  // The child can only check a candidate account for its own mounted window.
  win.basecampAlphaAccountMatches=(source,uid)=>!!(source&&source===frame?.contentWindow&&typeof uid==='string'&&uid&&valid()&&uid===owner?.uid);
  function resize(){
-  if(!sheet.open)return;
   const v=win.visualViewport;
-  const offset=v?Math.max(0,win.innerHeight-v.height-v.offsetTop):0;
-  const ratio=offset>72?1:win.innerWidth<=700?.94:.88;
-  sheet.style.setProperty('--height',Math.floor((v?.height||win.innerHeight)*ratio)+'px');
+  // Only the top-level viewport sees the iPhone keyboard. A zoom gesture
+  // should magnify the UI without changing the editor or sheet height.
+  if(v&&Math.abs((v.scale||1)-1)>.02)return;
+  const height=v?.height||win.innerHeight,top=Math.max(0,v?.offsetTop||0);
+  const offset=Math.max(0,win.innerHeight-height-top);
+  const keyboard=win.innerHeight-height>105;
+  const page=doc.body;
+  page?.toggleAttribute?.('data-soft-keyboard',keyboard);
+  if(keyboard){
+   page?.style?.setProperty('--visible-height',Math.floor(height)+'px');
+   page?.style?.setProperty('--visible-top',Math.floor(top)+'px');
+  }
+  if(!sheet.open)return;
+  const ratio=keyboard||offset>72?1:win.innerWidth<=700?.94:.88;
+  const pixels=Math.floor(height*ratio);
+  page?.style?.setProperty('--chat-space',Math.floor(top+height-pixels)+'px');
+  sheet.style.setProperty('--height',pixels+'px');
   sheet.style.setProperty('--bottom',Math.floor(offset)+'px');
  }
  function annotate(r){
@@ -56,7 +73,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn}
   },15000);
  }
  function open(r,data){
-  const next=chatRoute(data);
+  const next=chatRoute(data,doc.body?.dataset?.release==='6.0.0');
   if(!next||sheet.open||!current(r)||r.broken||r.saving||!r.ready)return;
   if(owner&&owner!==r)reset();
   owner=r;section=data.section;route=next;
@@ -98,6 +115,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn}
   navigating=false;
  });
  win.addEventListener('resize',resize);
+ win.addEventListener('pageshow',resize);
  win.visualViewport?.addEventListener('resize',resize);
  win.visualViewport?.addEventListener('scroll',resize);
  return {open,reset,message,annotate};
