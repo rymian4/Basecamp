@@ -8,6 +8,7 @@ const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cj
 const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
+const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -81,5 +82,30 @@ exports.basecampIntelligenceAwareness=onCall(options,async request=>{
   const context=verifyReview(await loadReviewedContext(request.auth.uid,approved.scope,approved.date),approved.digest);
   await reserveGlobalQuota();
   return await requestPersonal(context,approved.question,{apiKey:apiKey.value()});
+ }catch(error){throw safeError(error);}
+});
+
+async function loadContextGroup(uid,scopes,date){
+ const db=getFirestore();
+ const ref=db.collection('users').doc(uid).collection('planner').doc('main');
+ const [snapshot]=await db.getAll(ref,{fieldMask:fieldsForScopes(scopes)});
+ if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
+ return buildReviewedContexts(snapshot.data()?.data||{},scopes,date);
+}
+exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async request=>{
+ try{
+  const selection=authorizedReview(request.auth,request.data,authorizeEmail());
+  await reserveReviewQuota();
+  const contexts=await loadContextGroup(request.auth.uid,selection.scopes,selection.date);
+  return {contexts,date:selection.date,mode:'context-review-only'};
+ }catch(error){throw safeError(error);}
+});
+exports.basecampIntelligenceContextual=onCall(options,async request=>{
+ try{
+  const approved=authorizedContextChat(request.auth,request.data,authorizeEmail());
+  await reserveReviewQuota();
+  const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date),approved.digests);
+  await reserveGlobalQuota();
+  return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value()});
  }catch(error){throw safeError(error);}
 });
