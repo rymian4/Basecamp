@@ -1670,7 +1670,7 @@ async function sendApproved(question,scopes,date,initialGrant=null){
  try{
  const result=await contextCall({scopes,date,digests,consent:'context-chat-v1',messages,...preferenceEnvelope(mappedMemoryScopes(scopes))});if(generation!==ticket)return;
  if(result.data?.mode!=='live-contextual'||typeof result.data.text!=='string'||!result.data.text.trim())throw Error('Invalid response');
- wait.remove();addLiveReply(result.data.text,'context',scopes.map(scope=>Object.hasOwn(SCOPES_TO_PLANNER,scope)?SCOPES_TO_PLANNER[scope]:null));history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,mappedMemoryScopes(scopes));status('Live AI · Contextual response','live');
+ wait.remove();addLiveReply(result.data.text,'context',scopes.map(scope=>Object.hasOwn(SCOPES_TO_PLANNER,scope)?SCOPES_TO_PLANNER[scope]:null));history=[...messages,{role:'assistant',text:result.data.text.slice(0,4000)}].slice(-8);lastScopes=scopes;lastDate=date;activeLane='context';threadHasAppHistory=true;verified=true;maybeSuggestMemory(question,mappedMemoryScopes(scopes));status('Live AI · Contextual response','live');explainUnpreparedReview(result.data.text);
  }catch(e){
  if(generation!==ticket)return;wait.remove();
  if(String(e?.code||'').endsWith('failed-precondition')&&/changed after review/i.test(String(e?.message||''))){

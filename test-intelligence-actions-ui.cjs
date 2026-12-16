@@ -260,7 +260,7 @@ class El{
   if(n===actionConfirm){if(actionFailure){const code=actionFailure;actionFailure='';throw {code,message:code.endsWith('failed-precondition')?'The target changed after review. Ask again before confirming.':'Unavailable'};}return {data:{mode:'action-committed',replayed:false}};}
   if(n===previewName)return {data:{mode:'context-review-only',date:payload.date,contexts:payload.scopes.map(scope=>({scope,digest:String(order.indexOf(scope)+1).repeat(64),context:{category:scope,date:payload.date,rows:[{label:'Sample',value:'5120 <img src=x>'}],limitations:['Partial day.']}}))}};
   if(stale){stale=false;throw {code:'functions/failed-precondition',message:'Your Basecamp records changed after review. Review the updated data before sending.'};}
-  return {data:{mode:'live-contextual',text:'**Sample reply** <img src=x>'}};
+  return {data:{mode:'live-contextual',text:chatAnswer??'**Sample reply** <img src=x>'}};
  }};
  const deviceStorage=new Map(),storageWrites=[];let storageFailure=false;
  const localStore={getItem:k=>deviceStorage.get(k)??null,setItem:(k,v)=>{if(storageFailure)throw Error('Quota');storageWrites.push(['set',k]);deviceStorage.set(k,v);},removeItem:k=>{if(storageFailure)throw Error('Quota');storageWrites.push(['remove',k]);deviceStorage.delete(k);}};
@@ -696,6 +696,10 @@ class El{
  await click('clear');await ask('Log my lunch');actionFailure='functions/unavailable';await click('action-confirm');assert.equal(els['planner-links'].hidden,true);await click('action-cancel');
  await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=6.0.1');assert.ok(!els['planner-single'].href.includes('Lunch'));
  await click('thread-new');assert.equal(els['planner-links'].hidden,true);await click('thread-toggle');await selectThread('Log my lunch');assert.equal(els['planner-links'].hidden,true); // restored receipts are historical
+ // A model response is not a native review or a save receipt.
+ await click('clear');chatAnswer='Please review the card below to save the change.';const phantomBefore=ac().length;
+ await ask('Explain meal preparation');await click('chat-enable');assert.equal(els['action-panel'].hidden,true);assert.ok(els.feedback.textContent.includes('No action review was created'));assert.equal(ac().length,phantomBefore);
+ await click('clear');await ask('What meals are planned today?');await click('approve');assert.equal(els['action-panel'].hidden,true);assert.ok(els.feedback.textContent.includes('No action review was created'));assert.equal(ac().length,phantomBefore);chatAnswer=null;
  // Quick save is opt-in, account-scoped, and still sends the validated preview and confirm pair.
  await click('clear');assert.equal(els['quick-save'].textContent,'Quick save: Off');await click('quick-save');
  assert.equal(els['quick-save'].textContent,'Quick save: On');
