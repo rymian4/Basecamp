@@ -56,8 +56,8 @@ function extractText(response) {
   if (!text) throw new ProviderError('empty-response', 'Intelligence returned no answer. Please try again.');
   return text;
 }
-async function requestSample(promptId, { apiKey = process.env.OPENAI_API_KEY, model = DEFAULT_MODEL, fetchImpl = globalThis.fetch, timeoutMs = 15000 } = {}) {
-  const body = buildRequest(promptId, model);
+async function requestResponse(body, { apiKey = process.env.OPENAI_API_KEY, fetchImpl = globalThis.fetch, timeoutMs = 15000, mode = 'live-sample' } = {}) {
+  const model = body.model;
   if (typeof apiKey !== 'string' || !apiKey.trim()) {
     throw new ProviderError('not-configured', 'Intelligence is not configured yet.');
   }
@@ -75,7 +75,7 @@ async function requestSample(promptId, { apiKey = process.env.OPENAI_API_KEY, mo
       if (response.status === 401 || response.status === 403) throw new ProviderError('provider-auth', 'Intelligence needs its provider configuration checked.');
       throw new ProviderError('provider-unavailable', 'Intelligence is temporarily unavailable.');
     }
-    return { text: extractText(await response.json()), mode: 'live-sample', model };
+    return { text: extractText(await response.json()), mode, model };
   } catch (error) {
     if (error instanceof ProviderError) throw error;
     // Do not expose provider bodies, credentials, request content or raw exception messages.
@@ -85,4 +85,7 @@ async function requestSample(promptId, { apiKey = process.env.OPENAI_API_KEY, mo
     throw new ProviderError('provider-unavailable', 'Intelligence is temporarily unavailable.');
   }
 }
-module.exports = { DEFAULT_MODEL, PROMPTS, ProviderError, buildRequest, extractText, requestSample };
+async function requestSample(promptId, options = {}) {
+  return requestResponse(buildRequest(promptId, options.model), options);
+}
+module.exports = { DEFAULT_MODEL, SAMPLE, PROMPTS, ProviderError, buildRequest, extractText, requestSample, requestResponse };

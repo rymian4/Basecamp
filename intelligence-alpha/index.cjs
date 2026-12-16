@@ -5,6 +5,8 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { requestSample, ProviderError } = require('./openai-provider.cjs');
 const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cjs');
+const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
+const { makeHandler } = require('./request-handler.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -24,22 +26,7 @@ function safeError(error) {
   return new HttpsError('unavailable', 'Intelligence is temporarily unavailable.');
 }
 
-function makeSampleHandler({ authorizeEmail, reserve, callProvider }) {
-  return async request => {
-    try {
-      const promptId = authorizedPrompt(request.auth, request.data, authorizeEmail());
-      // Reserve a persistent usage slot before attempting any billable request.
-      await reserve();
-      return await callProvider(promptId);
-    } catch (error) {
-      throw safeError(error);
-    }
-  };
-}
-
-const handler = makeSampleHandler({
-  authorizeEmail: () => testerEmail.value(),
-  reserve: async () => {
+async function reserveGlobalQuota() {
     const db = getFirestore();
     const ref = db.collection('basecampIntelligenceAlphaUsage').doc('global');
     await db.runTransaction(async transaction => {
@@ -47,10 +34,8 @@ const handler = makeSampleHandler({
       const next = reserveQuota(existing.exists ? existing.data() : null);
       transaction.set(ref, next);
     });
-  },
-  callProvider: promptId => requestSample(promptId, { apiKey: apiKey.value() })
-});
-exports.basecampIntelligenceSample = onCall({
+}
+const options = {
   region: 'us-central1',
   secrets: [apiKey],
   cors: ['https://rymian4.github.io'],
@@ -59,4 +44,13 @@ exports.basecampIntelligenceSample = onCall({
   concurrency: 1,
   timeoutSeconds: 30,
   memory: '256MiB'
-}, handler);
+};
+const authorizeEmail = () => testerEmail.value();
+exports.basecampIntelligenceSample = onCall(options, makeHandler({
+  validate: authorizedPrompt, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
+  callProvider: promptId => requestSample(promptId, { apiKey: apiKey.value() })
+}));
+exports.basecampIntelligenceConversation = onCall(options, makeHandler({
+  validate: authorizedConversation, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
+  callProvider: messages => requestConversation(messages, { apiKey: apiKey.value() })
+}));

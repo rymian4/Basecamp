@@ -5,7 +5,7 @@ class GuardError extends Error {
   constructor(code, message) { super(message); this.name = 'GuardError'; this.code = code; }
 }
 function guard(code, message) { throw new GuardError(code, message); }
-function authorizedPrompt(auth, data, testerEmail) {
+function authorizedTester(auth, testerEmail) {
   if (!auth?.uid) guard('unauthenticated', 'Sign in with your Google account to test Intelligence.');
   const expected = typeof testerEmail === 'string' ? testerEmail.trim().toLowerCase() : '';
   if (!expected || !expected.includes('@')) guard('failed-precondition', 'Alpha access is not configured yet.');
@@ -14,6 +14,9 @@ function authorizedPrompt(auth, data, testerEmail) {
   if (!actual || actual !== expected || token.email_verified !== true || token.firebase?.sign_in_provider !== 'google.com') {
     guard('permission-denied', 'This account is not authorized for the live Alpha test.');
   }
+}
+function authorizedPrompt(auth, data, testerEmail) {
+  authorizedTester(auth, testerEmail);
   if (!data || typeof data !== 'object' || Array.isArray(data) ||
       Object.keys(data).length !== 1 || !Object.hasOwn(data, 'promptId') ||
       typeof data.promptId !== 'string' || !Object.hasOwn(PROMPTS, data.promptId)) {
@@ -40,4 +43,4 @@ function reserveQuota(previous, now = Date.now()) {
   }
   return next;
 }
-module.exports = { LIMITS, GuardError, authorizedPrompt, reserveQuota };
+module.exports = { LIMITS, GuardError, authorizedTester, authorizedPrompt, reserveQuota };
