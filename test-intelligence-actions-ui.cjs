@@ -254,8 +254,9 @@ class El{
  }};
  const deviceStorage=new Map(),storageWrites=[];let storageFailure=false;
  const localStore={getItem:k=>deviceStorage.get(k)??null,setItem:(k,v)=>{if(storageFailure)throw Error('Quota');storageWrites.push(['set',k]);deviceStorage.set(k,v);},removeItem:k=>{if(storageFailure)throw Error('Quota');storageWrites.push(['remove',k]);deviceStorage.delete(k);}};
- const names=['localStorage','document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
- const args=[localStore,doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
+ const copied=[];let clipboardFails=false;const nav={clipboard:{writeText:async text=>{if(clipboardFails)throw Error('Denied');copied.push(text);}}};
+ const names=['navigator','localStorage','document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
+ const args=[nav,localStore,doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
  await new (Object.getPrototypeOf(async function(){}).constructor)(...names,code)(...args);
  const click=async id=>{await els[id].handlers.click();};
  const ask=async q=>{els.question.value=q;els.question.handlers.input();els.composer.handlers.submit({preventDefault(){}});await new Promise(r=>setImmediate(r));};
@@ -582,5 +583,32 @@ class El{
  assert.equal(els['action-panel'].hidden,false);assert.equal(els['memory-suggestion'].hidden,true);await click('action-cancel');
  assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-text'].textContent,'I prefer jump rope');await click('suggestion-remember');
  await ask('I prefer jump rope. I like easy bike workouts.');if(!els['chat-consent'].hidden)await click('chat-enable');assert.equal(els['memory-suggestion'].hidden,false);assert.equal(els['suggestion-text'].textContent,'I like easy bike workouts');await click('suggestion-dismiss');await click('sign-out');
- console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits and stale-tab safety.');
+ // Latest-reply tools: local copy/reuse, read-only same-lane refinement, no auto actions.
+ await click('sign-in');assert.equal(els['reply-tools'].hidden,true);
+ await ask('Explain progressive overload');assert.equal(els['reply-tools'].hidden,true);await click('chat-enable');
+ assert.equal(els['reply-tools'].hidden,false);assert.equal(els['reply-refine'].hidden,false);assert.equal(els['reply-options'].hidden,true);
+ const beforeTools=requests.length,beforeCopyWrites=storageWrites.length;
+ await click('reply-copy');assert.ok(copied.at(-1).trim());assert.equal(requests.length,beforeTools);assert.equal(storageWrites.length,beforeCopyWrites);assert.ok(els['reply-note'].textContent.includes('Copied'));
+ clipboardFails=true;await click('reply-copy');assert.ok(els['reply-note'].textContent.includes('Could not copy'));clipboardFails=false;
+ await click('reply-reuse');assert.equal(els.question.value,'Explain progressive overload');assert.equal(requests.length,beforeTools);assert.equal(els['reply-refine'].disabled,true);
+ els.question.value='My unsent draft';els.question.handlers.input();await click('reply-reuse');await click('reply-refine');assert.equal(els.question.value,'My unsent draft');assert.equal(els['reply-options'].hidden,true);
+ els.question.value='';els.question.handlers.input();await click('reply-refine');assert.equal(els['reply-options'].hidden,false);await click('reply-shorter');
+ assert.equal(requests.length,beforeTools+1);assert.equal(requests.at(-1).name,chatName);assert.ok(requests.at(-1).payload.messages.at(-1).text.includes('shorter'));assert.equal(requests.at(-1).payload.messages.length,3);assert.equal(els['reply-options'].hidden,true);
+ await click('reply-detail');assert.equal(requests.length,beforeTools+1); // Closed menu cannot dispatch a stale click.
+ // A restored conversation is copyable but cannot automatically resend old permissions.
+ await click('thread-new');assert.equal(els['reply-tools'].hidden,true);await click('thread-toggle');await selectThread('Explain progressive overload');
+ assert.equal(els['reply-tools'].hidden,false);assert.equal(els['reply-refine'].hidden,true);await click('reply-copy');assert.equal(requests.length,beforeTools+1);
+ await click('reply-refine');await click('reply-shorter');assert.equal(requests.length,beforeTools+1);
+ await click('clear');await ask('How am I doing today?');await click('approve');await ask('How many steps today?');
+ const priorScope=models().at(-1).payload,replyContextBefore=requests.length;
+ await click('reply-refine');await click('reply-detail');assert.equal(requests.length,replyContextBefore+1);assert.equal(requests.at(-1).name,modelName);assert.deepEqual(requests.at(-1).payload.scopes,priorScope.scopes);assert.deepEqual(requests.at(-1).payload.digests,priorScope.digests);assert.equal(requests.at(-1).payload.date,priorScope.date);assert.equal(requests.at(-1).payload.messages.at(-1).role,'user');
+ // Changed records must trigger the existing fresh context review, not a general-chat fallback.
+ stale=true;await click('reply-refine');await click('reply-alternative');assert.equal(els['review-flow'].hidden,false);assert.equal(els['reply-tools'].hidden,true);assert.equal(requests.at(-1).name,previewName);await click('cancel-review');
+ await click('clear');await ask('Generate a dinner for tomorrow');await click('mealplan-go');await click('action-confirm');assert.equal(els['reply-tools'].hidden,false);assert.equal(els['reply-refine'].hidden,true);
+ await ask('Why is that better?');await click('continue-enable');assert.equal(els['reply-refine'].hidden,false);
+ const recentReceipt=continuations().at(-1).payload.receipt,continuationBefore=requests.length;
+ await click('reply-refine');await click('reply-alternative');assert.equal(requests.length,continuationBefore+1);assert.equal(requests.at(-1).name,continueName);assert.equal(requests.at(-1).payload.receipt,recentReceipt);assert.ok(requests.at(-1).payload.messages.at(-1).text.includes('alternatives'));assert.equal(els['action-panel'].hidden,true);
+ await click('memory-toggle');assert.equal(els['reply-tools'].hidden,true);await click('memory-cancel');assert.equal(els['reply-tools'].hidden,false);
+ await click('sign-out');assert.equal(els['reply-tools'].hidden,true);assert.equal(els['reply-note'].textContent,'');
+ console.log('PASS: action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls.');
 })().catch(e=>{console.error(e);process.exit(1)});
