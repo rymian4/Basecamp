@@ -7,6 +7,7 @@ const { requestSample, ProviderError } = require('./openai-provider.cjs');
 const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cjs');
 const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
 const {authorizeGeneralChat,requestGeneralChat}=require('./general-chat-provider.cjs');
+const {authorizeHandoff,requestHandoff}=require('./handoff-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
@@ -62,6 +63,10 @@ const authorizeEmail = () => testerEmail.value();
 exports.basecampIntelligenceSample = onCall(options, makeHandler({
   validate: authorizedPrompt, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
   callProvider: promptId => requestSample(promptId, { apiKey: apiKey.value() })
+}));
+exports.basecampIntelligenceHandoff = onCall({...options,timeoutSeconds:45},makeHandler({
+ validate:authorizeHandoff,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:payload=>requestHandoff(payload,{apiKey:apiKey.value()})
 }));
 exports.basecampIntelligenceChat = onCall({...options,timeoutSeconds:60},makeHandler({
  validate:authorizeGeneralChat,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,

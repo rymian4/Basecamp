@@ -5,6 +5,9 @@ const code=html.split('<script type="module">')[1].split('</script>')[0].replace
 const router=code.split('// ROUTER_START')[1].split('// ROUTER_END')[0];
 const plan=new Function(router+';return planContext;')();
 const chatRoute=new Function(router+';return conversationRoute;')();
+const handoffGate=new Function(router+';return explicitHandoff;')();
+for(const q of ["Okay, let's make that change","Let's do it",'Yes, do that','Go with the second option','Add that to my groceries'])assert.equal(handoffGate(q),true,q);
+for(const q of ['Sounds good','Yes','Should I swap that?','I like that'])assert.equal(handoffGate(q),false,q);
 const today='2026-12-15',opts={today};
 assert.equal(chatRoute('Should I swap barbell bench for dumbbells?',opts).kind,'general');
 assert.equal(chatRoute('Explain progressive overload',opts).kind,'general');
@@ -146,9 +149,17 @@ class El{
  const starters=['How am I doing today?','What is my workout today?'].map(s=>{const b=new El('','button');b.textContent=s;return b;});
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
  let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
- const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
- const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===mealPlanName?125000:[planName,chatName,modelName].includes(n)?65000:35000);return async payload=>{
+ const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',chatName='basecampIntelligenceChat',handoffName='basecampIntelligenceHandoff',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan',planContextName='basecampIntelligenceWorkoutPlanContext',mealPlanName='basecampIntelligenceMealPlan',mealContextName='basecampIntelligenceMealPlanContext';
+ const mock=(f,n,options)=>{assert.ok([previewName,modelName,chatName,handoffName,actionPreview,actionConfirm,estimateName,intentName,planName,planContextName,mealPlanName,mealContextName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===mealPlanName?125000:n===handoffName?50000:[planName,chatName,modelName].includes(n)?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(n===handoffName){
+   assert.deepEqual(Object.keys(payload).sort(),['anchorDate','consent','lane','messages','today']);assert.equal(payload.consent,'conversation-handoff-v1');assert.ok(payload.messages.length>=3);
+   const final=payload.messages.at(-1).text;
+   if(final==='Go with that option')return {data:{mode:'conversation-handoff',result:{kind:'clarify',reason:'replacement'}}};
+   if(final==="Let's plan that")return {data:{mode:'conversation-handoff',result:{kind:'workout_plan_request',date:payload.today,mode:'create',request:'Generate a 45-minute push workout with dumbbells'}}};
+   if(final==='Use that recipe')return {data:{mode:'conversation-handoff',result:{kind:'conversation'}}};
+   return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Dumbbell bench press',date:payload.today,today:payload.today}}}};
+  }
   if(n===chatName){assert.deepEqual(Object.keys(payload).sort(),['consent','messages']);assert.equal(payload.consent,'general-chat-v1');return {data:{mode:'live-general-chat',text:'**General advice** <img src=x>\n- A useful comparison'}};}
 
   if(n===mealContextName){
@@ -395,6 +406,20 @@ class El{
  await ask('Create a packing list for a trip');assert.equal(general().length,beforeChat+5);assert.equal(els['intent-panel'].hidden,true);
  await click('clear');await ask('Tell me a joke');assert.equal(els['chat-consent'].hidden,false);assert.equal(general().length,beforeChat+5);await click('chat-cancel');
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
+ // Conversational handoffs resolve the active lane only, with no commit before review.
+ await click('clear');const handoffs=()=>requests.filter(r=>r.name===handoffName),h0=handoffs().length,ap0=ap().length,ac0=ac().length;
+ await ask('Should I swap Bench press for Dumbbell bench press?');await click('chat-enable');
+ await ask('Sounds good');assert.equal(handoffs().length,h0);assert.equal(ap().length,ap0);
+ await ask("Okay, let's make that change");assert.equal(handoffs().length,h0+1);assert.equal(handoffs().at(-1).payload.lane,'general');assert.equal(handoffs().at(-1).payload.anchorDate,null);
+ assert.equal(ap().at(-1).payload.command.type,'swap_exercise');assert.equal(ap().at(-1).payload.command.exercise,'Bench press');assert.ok(els['action-details'].textContent.includes('Replace Bench press'));assert.equal(ac().length,ac0);
+ await click('action-cancel');await ask('Go with that option');assert.equal(handoffs().length,h0+2);assert.equal(els['action-panel'].hidden,true);assert.ok(els.log.textContent.includes('Which replacement'));assert.equal(ac().length,ac0);
+ await ask('What would a 45-minute push workout with dumbbells look like?');
+ await ask("Let's plan that");assert.equal(handoffs().length,h0+3);assert.equal(els['plan-panel'].hidden,false);assert.equal(els['plan-question'].textContent,'Generate a 45-minute push workout with dumbbells');assert.equal(ac().length,ac0);await click('plan-cancel');
+ await ask('What recipe would be good for lunch?');const chatBeforeHandoff=general().length;await ask('Use that recipe');assert.equal(handoffs().length,h0+4);assert.equal(general().length,chatBeforeHandoff+1);
+ await ask('What is my workout today?');await click('approve');
+ await ask('Should I swap Bench press for Dumbbell bench press in my workout?');
+ const priorGeneralCount=general().length;await ask("Let's make that change");assert.equal(handoffs().length,h0+5);assert.equal(handoffs().at(-1).payload.lane,'context');assert.ok(handoffs().at(-1).payload.anchorDate);assert.ok(!JSON.stringify(handoffs().at(-1).payload.messages).includes('45-minute push workout'));assert.equal(general().length,priorGeneralCount);assert.equal(ac().length,ac0);await click('action-confirm');assert.equal(ac().length,ac0+1);
+ await click('clear');await ask('Tell me a joke');await click('chat-enable');await ask("Let's do it");assert.equal(handoffs().length,h0+5);assert.equal(els['action-panel'].hidden,true);
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);
  console.log('PASS: previous actions; described foods, meal type selection, direct log, optional estimate/manual macros, library opt-in, unlog-it follow-up, explicit confirmation, stale/retry/sign-out.');

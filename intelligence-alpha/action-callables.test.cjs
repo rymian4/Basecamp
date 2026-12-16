@@ -311,3 +311,13 @@ test('general chat callable authorizes before any read and reserves only the sha
  assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global']);
  assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
 });
+
+test('conversation handoff callable rejects unconsented or non-action messages and reads only the shared quota',async()=>{
+ const h=makeHarness(),call=h.exports.basecampIntelligenceHandoff,payload={consent:'conversation-handoff-v1',today:h.day,lane:'general',anchorDate:null,messages:[{role:'user',text:'Should I switch Bench press to dumbbell bench press?'},{role:'assistant',text:'Dumbbells are a reasonable option.'},{role:'user',text:"Let's make that change"}]};
+ await assert.rejects(call({auth:null,data:payload}),{code:'unauthenticated'});
+ await assert.rejects(call({auth,data:{...payload,messages:[...payload.messages.slice(0,2),{role:'user',text:'Sounds good'}]}}),{code:'invalid-argument'});
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ await assert.rejects(call({auth,data:payload}),{code:'unavailable'});
+ assert.deepEqual(h.reads.map(r=>r.path),['basecampIntelligenceAlphaUsage/global']);
+ assert.ok(h.writes.every(w=>w.path==='basecampIntelligenceAlphaUsage/global'));
+});
