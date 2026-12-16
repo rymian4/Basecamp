@@ -18,7 +18,17 @@ export function installUpdates({win,doc,build,canUpdate}){
  const check=el('check'),install=el('install'),status=el('status'),badge=el('dot');
  if(!current||!check||!install||!status||!badge)return;
  let available=null,busy=false,lastCheck=-Infinity,interrupted=false;
- const message=text=>{if(status.textContent!==text)status.textContent=text};
+ const feedback=el('feedback');
+ const message=(text,announce=false)=>{
+  if(status.textContent!==text)status.textContent=text;
+  if(feedback&&announce){feedback.textContent=text;feedback.hidden=!text;}
+ };
+ const setAvailable=()=>{
+  badge.hidden=install.hidden=!available;
+  badge.textContent=available?'Update app ↑':'Update app';
+  badge.title=available?'Install Basecamp '+available:'';
+  if(!available&&feedback){feedback.hidden=true;feedback.textContent='';}
+ };
  const url=()=>{
   const next=new URL('./index.html',win.location.href);
   next.searchParams.set('hub_refresh',String(win.Date.now()));
@@ -40,42 +50,42 @@ export function installUpdates({win,doc,build,canUpdate}){
   const now=win.Date.now();
   if(action==='poll'&&now>=lastCheck&&now-lastCheck<60000)return;
   busy=true;interrupted=false;lastCheck=now;
-  check.disabled=install.disabled=true;
-  if(action==='check'||action==='install')message('Checking for updates…');
+  check.disabled=install.disabled=badge.disabled=true;
+  if(action==='check'||action==='install')message('Checking for updates…',action==='install');
   try{
    // Recheck on tap in case the release was rolled back, replaced or went offline.
    const target=available,latest=await readBuild();
    if(!latest)throw Error();
    available=newer(latest,current)?latest:null;
-   badge.hidden=install.hidden=!available;
+   setAvailable();
    if(!available){
     message(newer(current,latest)?'This version is newer than the published app.':'Basecamp is up to date.');
     return;
    }
-   message('Version '+available+' is available.');
+   message('Version '+available+' is available.',action==='install');
    if(action!=='install'||latest!==target||interrupted||doc.hidden)return;
    let ready;
    try{ready=await canUpdate()}catch{}
    if(interrupted||doc.hidden)return;
    if(ready!==true){
-    message(typeof ready==='string'&&ready.trim()?ready:'Finish syncing before updating.');
+    message(typeof ready==='string'&&ready.trim()?ready:'Finish syncing before updating.',true);
     return;
    }
    const next=url();
    next.searchParams.set('build',latest);
    win.location.replace(next.href);
   }catch{
-   message('Couldn’t check for updates. Check your connection and try again.');
-  }finally{busy=false;check.disabled=install.disabled=false}
+   message('Couldn’t check for updates. Check your connection and try again.',action==='install');
+  }finally{busy=false;check.disabled=install.disabled=badge.disabled=false}
  }
  check.onclick=()=>run('check');
- install.onclick=()=>run('install');
+ install.onclick=badge.onclick=()=>run('install');
  const cancel=()=>{interrupted=true};
  install.closest?.('dialog')?.addEventListener('close',cancel);
  doc.addEventListener('visibilitychange',()=>doc.hidden?cancel():run());
  win.addEventListener('pagehide',cancel);
  win.addEventListener('pageshow',e=>run(e?.persisted?'resume':'poll'));
  win.addEventListener('online',()=>run('resume'));
- win.setInterval(()=>run(),300000);
+ win.setInterval(()=>run(),60000);
  run();
 }

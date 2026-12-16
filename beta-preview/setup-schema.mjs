@@ -30,13 +30,27 @@ export function safeNote(value){
  if(t.length>180||/[\u0000-\u001f\u007f]|https?:\/\/|\b[^\s@]+@[^\s@]+\.[^\s@]+\b|\b(?:\d[ -]?){13,19}\b/i.test(t)||/\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b|\bAIza[A-Za-z0-9_-]{30,}\b|\b\d{3}-\d{2}-\d{4}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(t)||regex.test(t))throw Error('Use a short routine preference without medical details, private credentials or restrictive food targets.');
  return t;
 }
-export function emptyProfile(){return Object.fromEntries([...SINGLE.map(k=>[k,'']),...MULTI.map(k=>[k,[]]),...TEXT_FIELDS.map(k=>[k,''])]);}
+export const GENDERS=[['','Prefer not to say / not set'],['woman','Woman'],['man','Man'],['nonbinary','Nonbinary'],['another','Another identity']];
+export function normalizePrivateProfile(raw={}){
+ if(!plain(raw))throw Error('Invalid private profile.');
+ const value=(key,min,max,integer=false)=>{
+  const n=raw[key];
+  if(n==null||n==='')return null;
+  if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max||integer&&!Number.isInteger(n))throw Error(key==='ageYears'?'Enter an adult age from 18 to 120, or leave it blank.':key==='heightCm'?'Enter a valid height, or leave it blank.':'Enter a valid weight, or leave it blank.');
+  return Math.round(n*100)/100;
+ };
+ const gender=raw.gender??'';
+ if(!GENDERS.some(([key])=>key===gender))throw Error('Choose a gender option or leave it blank.');
+ return {ageYears:value('ageYears',18,120,true),heightCm:value('heightCm',80,250),weightKg:value('weightKg',20,400),gender};
+}
+export function emptyProfile(){return {...Object.fromEntries([...SINGLE.map(k=>[k,'']),...MULTI.map(k=>[k,[]]),...TEXT_FIELDS.map(k=>[k,''])]),personal:normalizePrivateProfile()};}
 export function normalizeProfile(raw){
  if(!plain(raw))throw Error('Invalid setup profile.');
  const p=emptyProfile();
  for(const k of SINGLE){const v=raw[k]??'';if(!choices(k).includes(v))throw Error('Invalid '+k);p[k]=v;}
  for(const k of MULTI){const v=raw[k]??[];if(!Array.isArray(v)||v.length>choices(k).length||v.some(x=>!choices(k).includes(x))||new Set(v).size!==v.length)throw Error('Invalid '+k);p[k]=choices(k).filter(x=>v.includes(x));}
  for(const k of TEXT_FIELDS)p[k]=safeNote(raw[k]??'');
+ p.personal=normalizePrivateProfile(raw.personal??{});
  return p;
 }
 const MODULE_FIELDS={fitness:['location','style','equipment','duration','sessions','fitnessNote'],nutrition:['meals','approach','planning','nutritionNote'],life:['life','starters','routineNote'],health:['wellness']};
@@ -66,8 +80,11 @@ export function preferenceItems(raw){
 function optionalMap(value,name){if(value===undefined)return {};if(!plain(value))throw Error('The existing '+name+' is not compatible. No changes made.');return value;}
 export function planSetupChanges(data,raw,today){
  if(!plain(data)||typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today))throw Error('Invalid planner or date.');
- const p=scopedProfile(raw),previous=optionalMap(data.preferences,'preferences'),profile={version:1,choices:p};
+ const p=scopedProfile(raw),previous=optionalMap(data.preferences,'preferences'),{personal,...choices}=p,profile={version:1,choices};
  const preferences={...previous,basecampSetup:profile};
+ // Keep identity and body details separate from the setup-to-AI memory reduction.
+ // An empty profile explicitly clears only these details, not any logged measurements.
+ if(own(raw,'personal')&&(own(previous,'basecampPrivateProfile')||Object.values(personal).some(v=>v!==null&&v!=='')))preferences.basecampPrivateProfile={version:1,...personal};
  if(p.units){const prior=optionalMap(previous.measurements,'measurement preferences');preferences.measurements={...prior,systems:{mass:p.units,length:p.units,volume:p.units,temperature:p.units}};}
  const updates={preferences};
  if(p.sessions){const goals=optionalMap(data.goals,'goals');updates.goals={...goals,weeklyWorkouts:Number(p.sessions)};}

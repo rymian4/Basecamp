@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,FieldPath,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from './setup-schema.mjs?build=6.0.2';
+import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile} from './setup-schema.mjs?build=6.0.4';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
 const definitions=[
@@ -35,12 +35,40 @@ function addField(root,[key,label,kind,help]){
  }
  if(help)wrap.append(el('small',help));root.append(wrap);
 }
+function privateFields(root){
+ const box=el('details','','private-profile');box.append(el('summary','About you · Optional'));
+ box.append(el('p','A private account profile for future personalization. Skip any question. These details sync to your own planner; they are not added to Intelligence memory or your measurement history.'));
+ const metric=profile.units==='metric',p=profile.personal;
+ const number=(label,id,value,min,max,step,change,container=box)=>{
+  const wrap=el('div','','field'),l=el('label',label),i=el('input');l.htmlFor=id;i.id=id;i.type='number';i.inputMode=step==='1'?'numeric':'decimal';i.min=String(min);i.max=String(max);i.step=step;i.placeholder='Optional';
+  i.value=value==null?'':String(value);i.oninput=()=>{change(i.value===''?null:i.valueAsNumber);status();};wrap.append(l,i);container.append(wrap);return i;
+ };
+ number('Age (years)','personal-age',p.ageYears,18,120,'1',v=>p.ageYears=v);
+ if(metric)number('Height (cm)','personal-height',p.heightCm,80,250,'any',v=>p.heightCm=v);
+ else{
+  const inches=p.heightCm==null?null:Math.round(p.heightCm/2.54*10)/10;
+  const group=el('div','','grid two private-height'),title=el('p','Height','field-label');box.append(title,group);
+  let ft,inch;
+  const change=()=>{const a=ft.value===''?null:ft.valueAsNumber,b=inch.value===''?null:inch.valueAsNumber;p.heightCm=a===null&&b===null?null:((a??0)*12+(b??0))*2.54;};
+  ft=number('Feet','personal-height-ft',inches===null?null:Math.floor(inches/12),0,8,'1',change,group);
+  inch=number('Inches','personal-height-in',inches===null?null:Math.round((inches%12)*10)/10,0,11.9,'any',change,group);
+ }
+ number(metric?'Current weight (kg)':'Current weight (lb)','personal-weight',p.weightKg===null?null:Math.round((metric?p.weightKg:p.weightKg/0.45359237)*10)/10,metric?20:44,metric?400:882,'any',v=>p.weightKg=v===null?null:metric?v:v*0.45359237);
+ const gender=el('div','','field'),label=el('label','Gender'),select=el('select');label.htmlFor=select.id='personal-gender';for(const [value,title] of GENDERS){const o=el('option',title);o.value=value;select.append(o);}select.value=p.gender;select.onchange=()=>{p.gender=select.value;status();};gender.append(label,select);box.append(gender);
+ const note=el('small','You can change or clear these details anytime in Personalize Basecamp. No date of birth is needed.');
+ box.append(note);
+ const clear=el('button','Clear personal details','secondary');clear.type='button';clear.onclick=()=>{profile.personal=normalizePrivateProfile();const open=box.open;const parent=box.parentNode;box.remove();if(parent){privateFields(parent);parent.lastElementChild.open=open;}status('Personal details will be cleared when you save.');};box.append(clear);
+ root.append(box);
+ const units=root.querySelector('#field-units');if(units){units.oninput=()=>{const open=box.open;updateField('units',units.value);box.remove();privateFields(root);root.lastElementChild.open=open;};}
+}
 function list(root,items){const n=el('ul','','reviewlist');for(const t of items)n.append(el('li',t));root.append(n);}
 function readDevice(){try{memoryBefore=localStorage.getItem(memoryKey(uid));memoryAvailable=true;}catch{memoryAvailable=false;memoryBefore=null;}}
 function check(root,id,label){const l=el('label','','consent'),i=el('input');i.type='checkbox';i.id=id;l.append(i,el('span',label));root.append(l);return i;}
 function summary(root){
  const p=scopedProfile(profile),plan=planSetupChanges(baseline,p,localDay());root.append(el('h2','Your app setup'));
  const changes=['Save your selected preferences to your private planner.'];
+ if(Object.values(p.personal).some(v=>v!==null&&v!==''))changes.push('Save your optional private profile (not sent to Intelligence).');
+ else if(baseline.preferences?.basecampPrivateProfile)changes.push('Clear your optional private profile.');
  if(p.focus.length)changes.push('Prioritize selected navigation tabs.');
  if(p.units)changes.push('Set measurement units to '+(p.units==='us'?'US Customary':'Metric')+'.');
  if(p.sessions)changes.push('Set the weekly workout goal to '+p.sessions+'.');
@@ -63,13 +91,14 @@ function render(){
  $('track').replaceChildren(...sequence.map((x,i)=>el('span','',i<=step?'current':'')));
  $('fields').replaceChildren();$('back').disabled=busy||step===0;$('next').disabled=busy;$('next').textContent=step===steps().length-1?'Save my setup':'Continue';
  if(step===steps().length-1){try{summary($('fields'));}catch(e){$('fields').append(el('p',e.message,'error'));$('next').disabled=true;}}
- else for(const field of s.fields)addField($('fields'),field);
+ else {for(const field of s.fields)addField($('fields'),field);if(s.id==='basics')privateFields($('fields'));}
  $('skip').hidden=busy;show('wizard');
 }
 function validate(){profile=normalizeProfile(profile);preferenceItems(profile);}
 function equal(a,b){return JSON.stringify(a??null)===JSON.stringify(b??null);}
 function preventStale(next,p){
- if(!equal(next.preferences?.basecampSetup,baseline.preferences?.basecampSetup)
+ if(!equal(next.preferences?.basecampPrivateProfile,baseline.preferences?.basecampPrivateProfile)
+ ||!equal(next.preferences?.basecampSetup,baseline.preferences?.basecampSetup)
  ||p.units&&!equal(next.preferences?.measurements,baseline.preferences?.measurements)
  ||p.sessions&&!equal(next.goals?.weeklyWorkouts,baseline.goals?.weeklyWorkouts)
  ||p.focus.length&&!equal(next.alphaStorage?.['basecamp-v6-nav-order'],baseline.alphaStorage?.['basecamp-v6-nav-order']))throw Error('Your setup or settings changed on another device. Reload before saving.');
@@ -106,6 +135,6 @@ onAuthStateChanged(auth,async u=>{
  const ticket=++epoch;user=u;uid=u?.uid||'';busy=false;baseline=null;profile=emptyProfile();step=0;replaceMemory=false;show('loading');$('returnWelcome').hidden=true;
  if(!u){$('loadingText').textContent='Sign in with your invited Google account from the welcome page first.';$('returnWelcome').hidden=false;return;}
  $('loadingText').textContent='Loading your own planner…';const id=u.uid;
- try{const snap=await getDocFromServer(plannerRef(id));if(!current(id,ticket))return;baseline=dataValue(snap);const saved=baseline.preferences?.basecampSetup;if(saved?.version===1)profile=normalizeProfile(saved.choices);$('account').textContent='Signed in as '+(u.email||'your Google account');status();render();}
+ try{const snap=await getDocFromServer(plannerRef(id));if(!current(id,ticket))return;baseline=dataValue(snap);const saved=baseline.preferences?.basecampSetup;if(saved?.version===1)profile=normalizeProfile(saved.choices);const privateSaved=baseline.preferences?.basecampPrivateProfile;if(privateSaved?.version===1)profile.personal=normalizePrivateProfile(privateSaved);$('account').textContent='Signed in as '+(u.email||'your Google account');status();render();}
  catch(e){if(current(id,ticket)){$('loadingText').textContent='Your private planner could not be opened. Verify the account invitation from welcome.';$('returnWelcome').hidden=false;}}
 },()=>{$('loadingText').textContent='Could not verify your account.';$('returnWelcome').hidden=false;});

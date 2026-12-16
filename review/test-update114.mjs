@@ -10,7 +10,7 @@ function target(props={}){
 async function fixture({build='6.0.2',latest='6.0.10',hidden=false}={}){
  let now=0;
  const requests=[],navigation=[],timers=new Set(),dialog=target();
- const elements={check:{},dot:{hidden:true},status:{},install:{hidden:true,closest:()=>dialog}};
+ const elements={check:{},dot:{hidden:true},feedback:{hidden:true},status:{},install:{hidden:true,closest:()=>dialog}};
  const doc=target({hidden,getElementById:id=>elements[id.slice('update-'.length)]});
  const api={guard:async()=>true,calls:0,latest};
  const timer=(fn,ms,repeat)=>{const key={fn,ms,at:now+ms,repeat};timers.add(key);return key};
@@ -77,13 +77,13 @@ test('legacy, equal, unrecognized and prerelease labels are never installable',a
 
 test('visibility, connectivity, page restoration and foreground polling use bounded checks',async()=>{
  const h=await fixture({hidden:true});
- await h.advance(300000);assert.equal(h.requests.length,0);
+ await h.advance(60000);assert.equal(h.requests.length,0);
  h.doc.hidden=false;await h.doc.emit('visibilitychange');await h.win.emit('pageshow');
  assert.equal(h.requests.length,1);
- await h.advance(300000);assert.equal(h.requests.length,2);
+ await h.advance(60000);assert.equal(h.requests.length,2);
  await h.win.emit('online');await h.win.emit('pageshow',{persisted:true});
  assert.equal(h.requests.length,4);
- h.doc.hidden=true;h.doc.emit('visibilitychange');await h.advance(300000);
+ h.doc.hidden=true;h.doc.emit('visibilitychange');await h.advance(60000);
  assert.equal(h.requests.length,4);assert.deepEqual(h.navigation,[]);
 });
 
@@ -125,4 +125,12 @@ test('unsynced changes, guard errors and switching away during an install never 
   await tick();await h.install.onclick();interrupt();resolve(true);await installing;
  }
  assert.equal(h.calls,5);assert.deepEqual(h.navigation,[]);
+});
+
+test('visible header button installs directly without opening sync details, and gives visible guard feedback',async()=>{
+ const h=await fixture();
+ assert.equal(h.dot.hidden,false);assert.equal(h.dot.textContent,'Update app ↑');assert.match(h.dot.title,/6\.0\.10/);
+ h.guard=async()=>'Finish syncing your planner before leaving.';await h.dot.onclick();
+ assert.deepEqual(h.navigation,[]);assert.equal(h.feedback.hidden,false);assert.match(h.feedback.textContent,/Finish syncing/);
+ h.guard=async()=>true;await h.dot.onclick();assert.equal(h.navigation.length,1);
 });

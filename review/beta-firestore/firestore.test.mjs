@@ -76,6 +76,22 @@ test('real Firestore rules: owner compatibility, independent invited accounts an
    assert.ok(!((await getDoc(ref(one,ONE))).data().data.preferences?.basecampSetup));
    await assertFails(updateDoc(ref(one,TWO),{'data.preferences.basecampSetup':{},updatedAt:serverTimestamp()}));
   });
+  await t.test('private personal profiles stay within their own account and can be cleared',async()=>{
+   const own=ref(two,TWO),person={ageYears:31,heightCm:175.26,weightKg:77.11,gender:'man'};
+   await assertSucceeds(runTransaction(two,async tx=>{
+    const snap=await tx.get(own),plan=planSetupChanges(snap.data().data,{focus:['nutrition'],personal:person},'2026-12-16');
+    tx.update(own,{'data.preferences':plan.updates.preferences,updatedAt:serverTimestamp()});
+   }));
+   const d=(await getDoc(own)).data().data;
+   assert.deepEqual(d.preferences.basecampPrivateProfile,{version:1,...person});
+   assert.ok(!d.preferences.basecampSetup.choices.personal);
+   assert.ok(!(await getDoc(ref(one,ONE))).data().data.preferences?.basecampPrivateProfile);
+   await assertFails(getDoc(ref(one,TWO)));
+   await assertFails(updateDoc(ref(one,TWO),{'data.preferences.basecampPrivateProfile':{},updatedAt:serverTimestamp()}));
+   const cleared=planSetupChanges(d,{focus:['nutrition'],personal:{}},'2026-12-16');
+   await assertSucceeds(updateDoc(own,{'data.preferences':cleared.updates.preferences,updatedAt:serverTimestamp()}));
+   assert.equal((await getDoc(own)).data().data.preferences.basecampPrivateProfile.weightKg,null);
+  });
   await t.test('unknown and signed-out users denied, even if a planner exists',async()=>{
    for(const actor of [unknown,guest]){
     await assertFails(getDoc(ref(actor,UNKNOWN)));

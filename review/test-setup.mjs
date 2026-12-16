@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue} from '../setup-schema.mjs';
+import {emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,normalizePrivateProfile} from '../setup-schema.mjs';
 test('blank profile does not change existing goals, habits or navigation',()=>{
  const initial={preferences:{theme:'dark'},goals:{weeklyWorkouts:4},todoItems:{a:{title:'My habit'}},alphaStorage:{'basecamp-v6-nav-order':'["home","health"]'}};
  const result=planSetupChanges(initial,emptyProfile(),'2026-12-16');
@@ -49,4 +49,26 @@ test('focus determines each independent module step, with all modules available 
  assert.deepEqual(setupStepIds({focus:['life','fitness']}),['basics','fitness','life','review']);
  assert.deepEqual(setupStepIds({focus:[]}),['basics','fitness','nutrition','life','health','review']);
  assert.equal(scopedProfile({focus:['health'],routineNote:'Morning plan',wellness:['energy']}).routineNote,'');
+});
+
+test('private personal profile is opt-in, not in setup AI memory, and can be updated or cleared',()=>{
+ const personal={ageYears:32,heightCm:175.26,weightKg:78.02,gender:'man'};
+ const initial={preferences:{theme:'dark'},bodyMeasurements:{foo:{weight:80}}};
+ const result=planSetupChanges(initial,{focus:['nutrition'],personal},'2026-12-16');
+ assert.deepEqual(result.updates.preferences.basecampPrivateProfile,{version:1,...personal});
+ assert.ok(!Object.hasOwn(result.profile.choices,'personal'));
+ assert.ok(!Object.hasOwn(result.updates,'bodyMeasurements'));
+ assert.deepEqual(result.items,preferenceItems({focus:['nutrition']}));
+ const saved={...initial,...result.updates};
+ assert.deepEqual(planSetupChanges(saved,{focus:['life']},'2026-12-16').updates.preferences.basecampPrivateProfile,{version:1,...personal});
+ const cleared=planSetupChanges(saved,{focus:['life'],personal:{}},'2026-12-16');
+ assert.deepEqual(cleared.updates.preferences.basecampPrivateProfile,{version:1,ageYears:null,heightCm:null,weightKg:null,gender:''});
+ assert.equal(cleared.updates.preferences.theme,'dark');assert.ok(!Object.hasOwn(cleared.updates,'bodyMeasurements'));
+ assert.equal(initial.preferences.basecampPrivateProfile,undefined);
+});
+test('private profile validates numeric input and is independent of selected modules',()=>{
+ for(const personal of [{ageYears:17},{ageYears:121},{ageYears:33.5},{heightCm:Infinity},{heightCm:-1},{weightKg:0},{weightKg:'75'},{gender:'unexpected'}])assert.throws(()=>normalizePrivateProfile(personal));
+ const p=scopedProfile({focus:['life'],personal:{ageYears:32,heightCm:175.26,weightKg:78.02,gender:'man'}});
+ assert.equal(p.personal.ageYears,32);assert.deepEqual(setupStepIds(p),['basics','life','review']);
+ assert.equal(preferenceItems({personal:p.personal}).length,0);
 });
