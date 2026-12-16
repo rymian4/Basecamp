@@ -1,5 +1,7 @@
 # Alpha 10.7.2 — Nutrition Intelligence
 
+See DESCRIBED-MEALS.md for the 10.7.2.1 conversational food logging and optional estimated nutrition expansion; prior exact planned/library commands remain supported.
+
 The owner-only Alpha uses the same authenticated preview/confirm callables and closed local command router. Five new actions support native dated meal records.
 
 - "Log my lunch" / "I ate my lunch": log the unique matching planned meal as eaten. Confirm card shows exact meal, date, and recorded nutrition (missing values remain missing). Log only when the user has actually eaten the planned meal.

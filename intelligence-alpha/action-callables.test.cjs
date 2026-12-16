@@ -127,3 +127,23 @@ test('nutrition swap and plan operations reject stale library and atomically wri
  const after=h.docs.get(h.plannerPath).data;assert.equal(after.mealEntries[day+'|extra-'+r3.reviewId].mealType,'Breakfast');assert.deepEqual(after.mealLibrary,p.mealLibrary);
  assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','mealEntries',key],['data','mealEntries',day+'|extra-'+r3.reviewId]]);
 });
+test('described food replaces planned slot only after review, optionally saves copy and unlogs by exact name',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data,day=h.day,key=day+'|3';
+ p.mealEntries={[key]:{name:'Old dinner',mealType:'Dinner',status:'planned',calories:500}};p.mealLibrary={};
+ const command={type:'log_described_meal',name:"Wendy's sandwich and medium fries",mealType:'Dinner',date:day,today:day,nutrition:{source:'estimated',calories:900,protein:30},saveToLibrary:true,keepPlanned:false};
+ const r=await h.preview({command});assert.equal(h.docs.get(h.plannerPath).data.mealEntries[key].name,'Old dinner');assert.ok(r.summary.rows.some(row=>row.label==='Replace planned'));
+ const payload={command,reviewId:r.reviewId,confirm:true};h.db.failCommit=true;const before=structuredClone(h.docs.get(h.plannerPath));await assert.rejects(h.confirm(payload));assert.deepEqual(h.docs.get(h.plannerPath),before);
+ await h.confirm(payload);assert.equal((await h.confirm(payload)).replayed,true);const after=h.docs.get(h.plannerPath).data;assert.equal(after.mealEntries[key].status,'eaten');assert.equal(after.mealEntries[key].name,command.name);assert.equal(after.mealLibrary[r.reviewId].status,undefined);
+ const undo={type:'unlog_meal',target:command.name,date:day,today:day},ur=await h.preview({command:undo});await h.confirm({command:undo,reviewId:ur.reviewId,confirm:true});
+ assert.equal(h.docs.get(h.plannerPath).data.mealEntries[key].status,'planned');assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','mealEntries',key],['data','mealLibrary',r.reviewId],['data','mealEntries',key,'status']]);
+});
+test('optional estimate callable validates consent before reserving shared model quota and never reads planner',async()=>{
+ const h=makeHarness(),fn=h.exports.basecampIntelligenceMealEstimate;
+ await assert.rejects(fn({auth,data:{description:'Chicken sandwich'}}),{code:'failed-precondition'});
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ // The harness intentionally denies access to provider secrets. A valid call must
+ // reserve only the existing model quota before the simulated secret failure.
+ await assert.rejects(fn({auth,data:{description:'Chicken sandwich',consent:'meal-estimate-v1'}}),{code:'unavailable'});
+ assert.equal(h.reads.some(x=>x.path===h.plannerPath),false);assert.equal(h.writes.some(x=>x.path===h.plannerPath),false);
+ assert.ok(h.writes.some(x=>x.path==='basecampIntelligenceAlphaUsage/global'));
+});

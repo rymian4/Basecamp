@@ -11,6 +11,7 @@ const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verif
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
 
 const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfirm: authorizeActionConfirm, fieldsFor: actionFieldsFor, sessionKey, createReview, checkReview, confirmPlan } = require('./action-provider.cjs');
+const {authorizeEstimate,requestMealEstimate}=require('./meal-estimate-provider.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -112,6 +113,13 @@ exports.basecampIntelligenceContextual=onCall(options,async request=>{
  }catch(error){throw safeError(error);}
 });
 
+
+// Separate opt-in food-only provider request. Estimate output is numeric data,
+// never a write; it shares the existing global model quota.
+exports.basecampIntelligenceMealEstimate=onCall(options,makeHandler({
+ validate:authorizeEstimate,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:description=>requestMealEstimate(description,{apiKey:apiKey.value()})
+}));
 
 // Owner-only Alpha. Preview stores only hashes and an expiring review identifier,
 // not a copy of personal records. Confirm updates only the reviewed native planner fields and the

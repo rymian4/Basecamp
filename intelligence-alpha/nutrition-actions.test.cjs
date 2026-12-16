@@ -67,3 +67,29 @@ test('changes to exact target, source or matching set invalidate reviewed mutati
  const rem=cmd('remove_planned_meal','Afternoon snack'),rr=review(rem),changed=structuredClone(template);changed.mealEntries[snack].status='eaten';assert.throws(()=>confirm(rem,changed,rr),{code:'failed-precondition'});
  const sr=review(schedule),inserted=structuredClone(template);inserted.mealEntries[today+'|0']={name:'New breakfast',status:'planned'};assert.throws(()=>confirm(schedule,inserted,sr),{code:'failed-precondition'});
 });
+const described={type:'log_described_meal',name:"Wendy's spicy chicken sandwich and medium fries",mealType:'Dinner',date:today,today,nutrition:null,saveToLibrary:false,keepPlanned:false};
+test('described meal defaults to unknown nutrition, keeps combined food, replaces exactly one planned meal with explicit proof',()=>{
+ const r=review(described);assert.equal(r.summary.title,described.name);assert.match(r.summary.detail,/replace planned meal and log as eaten/);assert.deepEqual(r.summary.rows[0],{label:'Replace planned',value:'Rice bowl'});assert.ok(r.summary.rows.some(row=>row.value==='Not recorded'));
+ assert.deepEqual(confirm(described,template,r).writes,[{path:['data','mealEntries',dinner],value:{name:described.name,notes:'',mealType:'Dinner',status:'eaten'}}]);
+ const keep={...described,keepPlanned:true},kr=review(keep);assert.ok(kr.summary.rows.some(row=>row.label==='Existing plan'));assert.equal(confirm(keep,template,kr).writes[0].path.at(-1),today+'|extra-'+id);
+ const changed=structuredClone(template);changed.mealEntries[dinner].status='eaten';assert.throws(()=>confirm(described,changed,r),{code:'failed-precondition'});
+ const duplicate=structuredClone(template);duplicate.mealEntries[dinner]={name:described.name,status:'eaten',mealType:'Dinner'};assert.throws(()=>review(described,duplicate),{code:'already-exists'});
+});
+test('described exact planned match logs without duplication, preserves saved nutrition, supports explicit unlog',()=>{
+ const command={...described,name:'a Chicken wrap',mealType:'Lunch'},r=review(command);
+ assert.match(r.summary.detail,/log existing planned meal/);assert.deepEqual(confirm(command,template,r).writes,[{path:['data','mealEntries',lunch,'status'],value:'eaten'}]);
+ const after=structuredClone(template);after.mealEntries[lunch].status='eaten';const undo=cmd('unlog_meal','Chicken wrap');assert.deepEqual(confirm(undo,after,review(undo,after)).writes,[{path:['data','mealEntries',lunch,'status'],value:'planned'}]);
+});
+test('described meal exact library match copies known nutrition and recipe; manual/estimated values override without stale macros',()=>{
+ const command={...described,name:'Chicken and rice',mealType:'Dinner'},r=review(command),value=confirm(command,template,r).writes[0].value;
+ assert.equal(value.calories,620);assert.equal(value.protein,45);assert.equal(value.mealType,'Dinner');assert.equal(value.status,'eaten');assert.deepEqual(value.recipe,template.mealLibrary.saved.recipe);
+ const override={...command,nutrition:{source:'estimated',calories:650,protein:40}},o=review(override),changed=confirm(override,template,o).writes[0].value;
+ assert.equal(changed.calories,650);assert.equal(changed.protein,40);assert.equal(changed.carbs,undefined);assert.equal(changed.fat,undefined);assert.equal(changed.macroSource,'estimated');assert.ok(o.summary.rows.some(row=>row.value.includes('not a verified restaurant label')));
+});
+test('described meal can add a reusable library copy only with explicit opt-in, and exact schemas reject malformed nutrition',()=>{
+ const command={...described,mealType:'Breakfast',saveToLibrary:true,nutrition:{source:'user-provided',calories:500,protein:25}},r=review(command),writes=confirm(command,template,r).writes;
+ assert.deepEqual(writes.map(w=>w.path),[['data','mealEntries',today+'|extra-'+id],['data','mealLibrary',id]]);
+ assert.equal(writes[0].value.status,'eaten');assert.equal(writes[1].value.status,undefined);assert.equal(writes[1].value.macroSource,'user-provided');
+ assert.equal(writes[1].value.name,described.name);
+ for(const bad of [{...described,nutrition:{source:'label',calories:200}},{...described,nutrition:{source:'estimated',calories:-1}},{...described,nutrition:{source:'estimated',freeText:'bad'}},{...described,nutrition:{source:'estimated'}},{...described,date:'2026-12-16'},{...described,mealType:''},{...described,saveToLibrary:'yes'}])assert.throws(()=>validateCommand(bad,now),{code:'invalid-argument'});
+});
