@@ -179,5 +179,6 @@ function confirmPlan(record,reviewId,command,planner,now=Date.now()){
  const writes=plan.writes?plan.writes.map(w=>w.operation==='delete'?{path:w.path,remove:true}:{path:w.path,value:w.operation==='stamp'?stamp:w.value}):[{path:plan.path,value:command.type==='add_grocery'?[...planner.groceries,plan.item]:command.type==='add_task'?plan.item:stamp}];
  return {writes,record:{...record,status:'committed'},replayed:false};
 }
+function validateWorkoutPlanningSelection(payload,now=Date.now()){return workout.validatePlanningSelection(payload,now,{validateDate,dateValue});}
 function validateWorkoutDraft(draft,today,now=Date.now()){return workout.validateExerciseDraft(draft,today,now,{validateDate,dateValue,cleanLabel});}
-module.exports={validateWorkoutDraft,ACTION_LIMITS,REVIEW_TTL_MS,validateCommand,authorizePreview,authorizeConfirm,fieldsFor,sessionKey,buildPlan,createReview,checkReview,confirmPlan};
+module.exports={validateWorkoutPlanningSelection,validateWorkoutDraft,ACTION_LIMITS,REVIEW_TTL_MS,validateCommand,authorizePreview,authorizeConfirm,fieldsFor,sessionKey,buildPlan,createReview,checkReview,confirmPlan};

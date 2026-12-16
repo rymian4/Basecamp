@@ -72,6 +72,10 @@ assert.deepEqual(actionRoute('Add exercise Lateral raises to main workout',today
 assert.deepEqual(actionRoute('Add 3 sets of Lateral raises for 12 reps to main workout',today).exerciseDraft,{exercise:'Lateral raises',section:'Lift',completionMode:'sets',sets:3,target:'12 reps',rest:null,trackingType:null,date:today});
 assert.deepEqual(actionRoute('Change exercise Bench press to 4 sets of 10 reps',today).command,{type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'10 reps'},date:today,today});
 assert.equal(actionRoute('Change exercise Bench press rest to 60 seconds',today).command.changes.rest,'60 seconds');
+assert.deepEqual(actionRoute("Generate tomorrow's 45-minute push workout",today),{planRequest:{date:'2026-12-16',mode:'create'}});
+assert.deepEqual(actionRoute("Replace today's workout with a 30-minute full body workout",today),{planRequest:{date:today,mode:'replace'}});
+assert.ok(actionRoute('Plan a workout yesterday',today).error);
+assert.equal(actionRoute('What is my workout today?',today),null);
 const wendys=actionRoute("I had a Wendy's spicy chicken sandwich and medium fries",today);
 assert.equal(wendys.described.name,"Wendy's spicy chicken sandwich and medium fries");assert.equal(wendys.described.mealType,'');
 assert.equal(actionRoute('I ate a burrito for lunch yesterday',today).command.date,'2026-12-14');
@@ -104,10 +108,15 @@ class El{
  const choices=order.map(s=>Object.assign(new El(s,'input'),{value:s,checked:false}));
  const starters=['How am I doing today?','What is my workout today?'].map(s=>{const b=new El('','button');b.textContent=s;return b;});
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
- let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false;
- const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent';
- const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName,intentName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,35000);return async payload=>{
+ let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false;
+ const previewName='basecampIntelligenceContextGroup',modelName='basecampIntelligenceContextual',actionPreview='basecampIntelligenceActionPreview',actionConfirm='basecampIntelligenceActionConfirm',estimateName='basecampIntelligenceMealEstimate',intentName='basecampIntelligenceInterpretIntent',planName='basecampIntelligenceWorkoutPlan';
+ const mock=(f,n,options)=>{assert.ok([previewName,modelName,actionPreview,actionConfirm,estimateName,intentName,planName].includes(n),'Wrong callable name: '+n);assert.equal(options.timeout,n===planName?65000:35000);return async payload=>{
   requests.push({name:n,payload:structuredClone(payload)});
+  if(n===planName){
+   assert.deepEqual(Object.keys(payload).sort(),['consent','date','message','mode','today']);assert.equal(payload.consent,'workout-plan-v1');
+   const exercises=[{name:'Easy treadmill walk',block:'Warmup',sets:1,reps:'5 min',rest:'—',trackingType:'duration',completionMode:'single',superset:''},{name:'Bench press',block:'Lift',sets:3,reps:'10 reps',rest:'60 sec',trackingType:'weight_reps',completionMode:'sets',superset:'Superset A'},{name:'Cable row',block:'Lift',sets:3,reps:'10 reps',rest:'60 sec',trackingType:'weight_reps',completionMode:'sets',superset:'Superset A'}];
+   return {data:{mode:'workout-draft',result:{kind:'plan',command:{type:'plan_workout',date:payload.date,today:payload.today,mode:payload.mode,title:'Generated workout',exercises}}}};
+  }
   if(n===intentName){
    assert.deepEqual(Object.keys(payload).sort(),['consent','message','today']);assert.equal(payload.consent,'intent-route-v1');
    if(payload.message==='Put incline walking in my workout')return {data:{mode:'intent-route',result:{kind:'exercise_draft',draft:{exercise:'Incline walking',section:null,completionMode:null,sets:null,target:null,rest:null,trackingType:null,date:payload.today}}}};
@@ -129,6 +138,11 @@ class El{
    if(['log_workout_set','unlog_workout_set','complete_exercise','unlog_exercise'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · Set '+(c.setNumber??1);summary.rows=[{label:'Set',value:String(c.setNumber??1)},{label:'Actuals',value:c.actuals?.weight?.value?c.actuals.weight.value+' '+c.actuals.weight.unit+' · '+c.actuals.reps+' reps':'No new actuals'}];}
    if(['skip_exercise','restore_exercise','swap_exercise','finish_workout','reopen_workout'].includes(c.type)){summary.title=c.replacement||c.exercise||'Upper body';summary.list='Train';summary.detail=c.date+' · '+c.type;summary.rows=[{label:'Change',value:c.type==='swap_exercise'?'Replace '+c.exercise:c.type==='finish_workout'?'Unchecked sets stay unchecked':'Existing values kept'}];}
    if(['add_exercise','edit_exercise_prescription'].includes(c.type)){summary.title=c.exercise;summary.list='Train';summary.detail=c.date+' · '+c.type;summary.rows=[{label:'Prescription',value:c.type==='add_exercise'?c.sets+' sets · '+c.target:(c.changes.sets||3)+' sets · '+(c.changes.target||'original target')}];}
+   if(c.type==='plan_workout'){
+    if(planPreviewExists&&c.mode==='create'){planPreviewExists=false;throw {code:'functions/already-exists',message:'A workout is already saved on that date. Choose Replace unstarted workout to review a replacement.'};}
+    summary.title=c.title;summary.list='Train';summary.detail=c.date+' · '+(c.mode==='replace'?'Replace workout':'New workout');summary.replacement=c.mode==='replace';summary.rows=[{label:'Change',value:summary.replacement?'Replace unstarted workout: Original workout':'Create new workout'}];
+    summary.exercises=c.exercises.map(e=>({title:e.name,section:e.block==='Warmup'?'Warm-up & mobility':'Main workout',group:e.superset,detail:e.sets+' sets · '+e.reps+' · '+e.rest}));
+   }
    if(c.type==='log_described_meal'){summary.title=c.name;summary.list='Nutrition';summary.detail=c.date+' · '+c.mealType+' · add and log as eaten';summary.rows=[{label:'Recorded nutrition',value:c.nutrition?.source==='estimated'?'850 kcal · AI estimate':c.nutrition?.source==='user-provided'?'User-provided values':'Not recorded'}];}
    return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary,expiresAt:1234567890}};
   }
@@ -234,6 +248,11 @@ class El{
  await ask('Add exercise Crunches');assert.equal(els['exercise-panel'].hidden,false);assert.equal(els['exercise-review'].disabled,true);await click('exercise-cancel');assert.equal(els['exercise-panel'].hidden,true);
  await ask('Add exercise Mobility');els['exercise-section'].value='Warmup';els['exercise-mode'].value='single';els['exercise-mode'].handlers.change();assert.equal(els['exercise-sets-label'].hidden,true);els['exercise-tracking'].value='completion';els['exercise-tracking'].handlers.change();assert.equal(els['exercise-target'].value,'Complete');await click('exercise-review');assert.equal(ap().at(-1).payload.command.sets,1);await click('action-cancel');
  const aiDraftBefore=ap().length;await ask('Put incline walking in my workout');assert.equal(intents().length,4);assert.equal(els['exercise-panel'].hidden,false);assert.equal(els['exercise-name'].value,'Incline walking');assert.equal(els['exercise-section'].value,'');assert.equal(ap().length,aiDraftBefore);await click('exercise-cancel');
+ const plans=()=>requests.filter(r=>r.name===planName),plannedBefore=ac().length,planReviewBefore=ap().length;
+ await ask("Generate tomorrow's 45-minute push workout");assert.equal(els['plan-panel'].hidden,false);assert.equal(els['plan-mode'].value,'create');assert.equal(plans().length,0);assert.equal(ap().length,planReviewBefore);
+ await click('plan-go');assert.equal(plans().length,1);assert.equal(els['plan-panel'].hidden,true);assert.equal(els['action-panel'].hidden,false);assert.equal(ac().length,plannedBefore);assert.ok(els['action-plan-exercises'].textContent.includes('Superset A'));assert.ok(els['action-plan-exercises'].textContent.includes('Cable row'));assert.equal(els['action-confirm'].textContent,'Save workout');
+ await click('plan-edit');assert.equal(els['plan-panel'].hidden,false);assert.equal(els['plan-go'].textContent,'Review workout');els['plan-title'].value='My upper body';els['plan-title'].handlers.input();await click('plan-go');assert.equal(plans().length,1);assert.equal(ap().at(-1).payload.command.title,'My upper body');await click('action-confirm');assert.equal(ac().at(-1).payload.command.type,'plan_workout');assert.ok(els.log.textContent.includes('Planned workout: My upper body'));
+ planPreviewExists=true;await ask('Plan a full body workout today');await click('plan-go');assert.equal(plans().length,2);assert.equal(els['plan-panel'].hidden,false);assert.ok(els.feedback.textContent.includes('already saved'));els['plan-mode'].value='replace';els['plan-mode'].handlers.change();await click('plan-go');assert.equal(plans().length,2);assert.equal(els['action-confirm'].textContent,'Confirm replacement');assert.ok(els['action-details'].textContent.includes('Original workout'));assert.equal(ac().length,plannedBefore+1);await click('action-confirm');assert.ok(els.log.textContent.includes('Replaced workout: Generated workout'));
  await click('clear');await ask('Delete my workouts');assert.equal(els['intent-panel'].hidden,false);assert.equal(intents().length,4);await click('intent-cancel');
  await ask('Log my lunch');assert.equal(els['action-details'].children.length,1);
  await click('sign-out');assert.equal(els['action-panel'].hidden,true);assert.equal(els['action-targets'].children.length,0);assert.equal(els['action-targets'].hidden,true);assert.equal(els['action-details'].children.length,0);assert.equal(els['action-details'].hidden,true);assert.equal(els['action-title'].textContent,'');assert.equal(els.question.disabled,true);assert.equal(els['approved-rows'].children.length,0);assert.equal(els.log.children.length,0);

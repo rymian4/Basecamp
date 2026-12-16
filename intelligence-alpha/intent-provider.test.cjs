@@ -60,3 +60,8 @@ test('new exercise intent is a partial, non-executable user-editable draft; no d
  assert.deepEqual(parse({kind:'action',command:{type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'10 reps'},date:today}}).command,{type:'edit_exercise_prescription',exercise:'Bench press',changes:{sets:4,target:'10 reps'},date:today,today});
  assert.throws(()=>parse({kind:'action',command:{type:'edit_exercise_prescription',exercise:'Bench press',changes:{weight:100},date:today}}),{code:'invalid-intent'});
 });
+test('full workout intent returns planning request only, not a generated or executed plan',()=>{
+ assert.deepEqual(parse({kind:'workout_plan_request',date:'2026-12-16',mode:'replace'}),{kind:'workout_plan_request',date:'2026-12-16',mode:'replace'});
+ assert.throws(()=>parse({kind:'workout_plan_request',date:'2026-12-14',mode:'replace'}),{code:'invalid-intent'});
+ assert.throws(()=>parse({kind:'action',command:{type:'plan_workout',date:today,mode:'replace',title:'Unexpected',exercises:[]}}),{code:'invalid-intent'});
+});

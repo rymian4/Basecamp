@@ -144,3 +144,51 @@ test('safe reduction drops only unlogged prescribed sets; stale review rejects c
  log.sets.bench[2]={done:false,weight:125};assert.throws(()=>commit(r,c,p),/target changed/);
  const add=newExercise(),r2=review(add,p);log.exercises.reverse();assert.throws(()=>commit(r2,add,p),/target changed/);
 });
+
+const planExercise=(name,block='Lift',superset='',options={})=>({name,block,sets:3,reps:'10 reps',rest:'60 sec',trackingType:'weight_reps',completionMode:'sets',superset,...options});
+const sessionExercises=()=>[planExercise('Bench press','Lift','Superset C'),planExercise('Easy walk','Warmup','',{sets:1,reps:'5 min',rest:'—',trackingType:'duration',completionMode:'single'}),planExercise('Cable row','Lift','Superset C'),planExercise('Crunches','Core','',{trackingType:'reps'})];
+const newPlan=(extra={})=>validateCommand({type:'plan_workout',date,today:date,mode:'create',title:'Upper body',exercises:sessionExercises(),...extra},now);
+test('full workout planning normalizes sections and groups, creates an unlogged native session for one date only',()=>{
+ const p={workoutLogs:{'2026-12-14':{title:'Keep'}},workoutRemovedDates:{},trainingRestDays:{}},c=newPlan(),r=review(c,p),out=commit(r,c,p);
+ assert.deepEqual(fieldsFor(c),['data.workoutLogs','data.workoutRemovedDates','data.trainingRestDays']);
+ assert.deepEqual(c.exercises.map(e=>e.name),['Easy walk','Bench press','Cable row','Crunches']);assert.equal(c.exercises[1].superset,'Superset A');assert.equal(c.exercises[2].superset,'Superset A');
+ assert.deepEqual(validateCommand(c,now),c);
+ assert.equal(r.summary.replacement,false);assert.equal(r.summary.exercises.length,4);
+ assert.deepEqual(out.writes[0].path,['data','workoutLogs',date]);assert.equal(out.writes.length,1);
+ const next=out.writes[0].value;assert.equal(next.day,'Tuesday');assert.equal(next.importSource,'intelligence');assert.deepEqual(next.sets,{});assert.equal(next.notes,'');assert.equal(next.exercises[0].id,id+'-1');assert.equal(next.exercises[2].id,id+'-3');
+ assert.equal(next.exercises[2].superset,'Superset A');assert.equal(p.workoutLogs['2026-12-14'].title,'Keep');
+});
+test('replace existing unstarted workout requires explicit mode, preserves notes and training association, clears no unrelated data',()=>{
+ const p=workout(),log=p.workoutLogs[date];log.sets={};log.trainingPlan={runId:'run',day:3};
+ assert.throws(()=>review(newPlan(),p),/already saved/);
+ const c=newPlan({mode:'replace'}),r=review(c,p),out=commit(r,c,p);
+ assert.equal(r.summary.replacement,true);assert.ok(r.summary.rows.find(x=>x.label==='Change').value.includes(log.title));
+ assert.equal(out.writes[0].value.notes,'Keep this note');assert.deepEqual(out.writes[0].value.trainingPlan,log.trainingPlan);assert.deepEqual(out.writes[0].value.sets,{});
+ assert.throws(()=>review(c,{workoutLogs:{}}),/No workout is saved/);
+});
+test('full replacement protects recorded checked or unchecked actuals, skipped/finished sessions, scheduled rest, removed dates and rest/activity records',()=>{
+ const c=newPlan({mode:'replace'});
+ assert.throws(()=>review(c,workout()),/recorded sets/);
+ for(const mutation of [
+  l=>{l.sets={bench:[{done:false,weight:120}]};},l=>{l.sets={};l.exercises[0].skipped=true;},l=>{l.sets={};l.status='finished';},l=>{l.sets={};l.finishedAt=new Date(now).toISOString();},l=>{l.sets={};l.dayType='rest';}
+ ]){const p=workout();mutation(p.workoutLogs[date]);assert.throws(()=>review(c,p));}
+ assert.throws(()=>review(newPlan(),{workoutLogs:{},trainingRestDays:{[date]:{runId:'r'}}}),/scheduled rest/);
+ assert.throws(()=>review(newPlan(),{workoutLogs:{},workoutRemovedDates:{[date]:true}}),/paused workout/);
+});
+test('full plan validation rejects hidden mutation fields, duplicate names, singleton group, unsupported tracking, excessive sets and dates',()=>{
+ for(const extra of [
+  {date:'2026-12-14'},{date:'2026-12-23'},{mode:'upsert'},{title:''},{exercises:[]},
+  {exercises:[planExercise('x','Lift','Superset A')]},{exercises:[planExercise('x'),planExercise('X')]},
+  {exercises:[planExercise('x','Lift','',{done:true})]},{exercises:[planExercise('x','Lift','',{trackingType:'automatic'})]},
+  {exercises:[planExercise('x','Lift','',{completionMode:'single'})]},{exercises:[planExercise('x','Lift','',{sets:21})]},
+  {exercises:Array.from({length:5},(_,i)=>planExercise('x'+i,'Lift','',{sets:20}))},{exercises:[planExercise('x','Lift','',{superset:'Not a group'})]}
+ ])assert.throws(()=>newPlan(extra));
+ assert.doesNotThrow(()=>newPlan({date:'2026-12-22'}));
+});
+test('stale workout generation review cannot overwrite intervening logs or a newly paused/rest date',()=>{
+ const p={workoutLogs:{},workoutRemovedDates:{},trainingRestDays:{}},c=newPlan(),r=review(c,p);
+ p.workoutLogs[date]=workout().workoutLogs[date];assert.throws(()=>commit(r,c,p),/target changed/);
+ delete p.workoutLogs[date];p.trainingRestDays[date]={runId:'r'};assert.throws(()=>commit(r,c,p),/target changed/);
+ const old=workout();old.workoutLogs[date].sets={};const replace=newPlan({mode:'replace'}),rr=review(replace,old);
+ old.workoutLogs[date].notes='changed';assert.throws(()=>commit(rr,replace,old),/target changed/);
+});

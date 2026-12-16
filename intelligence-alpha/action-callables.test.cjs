@@ -194,3 +194,21 @@ test('confirmed add and prescription edit update native workout array only; reco
  log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.exercises[0].sets,4);assert.equal(log.exercises[0].reps,'8 reps');assert.deepEqual(log.sets,before.workoutLogs[h.day].sets);
  assert.ok(h.writes.filter(w=>w.path===h.plannerPath).every(w=>JSON.stringify(w.field)===JSON.stringify(['data','workoutLogs',h.day,'exercises'])));
 });
+
+test('workout generator requires consent, reserves global quota and never accesses planner',async()=>{
+ const h=makeHarness(),data={message:'Plan 30-minute push workout',date:h.day,today:h.day,mode:'create',consent:'workout-plan-v1'};
+ await assert.rejects(h.exports.basecampIntelligenceWorkoutPlan({auth,data:{...data,consent:'no'}}),{code:'failed-precondition'});
+ assert.equal(h.reads.length,0);assert.equal(h.writes.length,0);
+ await assert.rejects(h.exports.basecampIntelligenceWorkoutPlan({auth,data}),{code:'unavailable'});
+ assert.deepEqual(h.reads.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
+ assert.deepEqual(h.writes.map(x=>x.path),['basecampIntelligenceAlphaUsage/global']);
+});
+test('full workout create/replace writes only the selected native workout date, unlogged',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;const c={type:'plan_workout',date:h.day,today:h.day,mode:'create',title:'Workout',exercises:[{name:'Bench press',block:'Lift',sets:3,reps:'10',rest:'60s',trackingType:'weight_reps',completionMode:'sets',superset:''}]};
+ const before=structuredClone(p),r=await h.preview({command:c});assert.deepEqual(h.docs.get(h.plannerPath).data,before);
+ assert.deepEqual(h.reads.find(x=>x.mask).mask,['data.workoutLogs','data.workoutRemovedDates','data.trainingRestDays']);
+ await h.confirm({command:c,reviewId:r.reviewId,confirm:true});assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath),[{path:h.plannerPath,kind:'update',field:['data','workoutLogs',h.day]}]);
+ let log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.title,'Workout');assert.deepEqual(log.sets,{});assert.equal(log.exercises[0].id,r.reviewId+'-1');
+ log.notes='Keep';const replace={...c,title:'Replacement',mode:'replace'},r2=await h.preview({command:replace});await h.confirm({command:replace,reviewId:r2.reviewId,confirm:true});
+ log=h.docs.get(h.plannerPath).data.workoutLogs[h.day];assert.equal(log.title,'Replacement');assert.equal(log.notes,'Keep');assert.deepEqual(log.sets,{});assert.equal(h.docs.get(h.plannerPath).data.workoutLogs.preserve,true);
+});
