@@ -39,14 +39,14 @@ for(const [panel,progress,habit,custom,groceries,section,destination] of cases){
  assert.equal(u.origin,'https://example.test');assert.equal(u.pathname,'/Basecamp/intelligence-actions.html');
  assert.deepEqual([...u.searchParams],[['from',section],['source','planner'],['return',destination]]);
  assert.equal(entrySection(u.search),section);const ret=plannerEntryReturn(u.search,section);
- const v=new URL(ret.href,u.href);assert.equal(v.pathname,'/Basecamp/index.html');assert.deepEqual([...v.searchParams],[['bc-open',destination],['bc-intelligence','1'],['build','5.3.18.20']]);
+ const v=new URL(ret.href,u.href);assert.equal(v.pathname,'/Basecamp/index.html');assert.deepEqual([...v.searchParams],[['bc-open',destination],['bc-intelligence','1'],['build','5.3.18.21']]);
 }
 assert.equal(privateIntelligenceUrl({section:'https://outside.test',destination:'train'}),'./intelligence-actions.html?from=home&source=planner&return=home');
 assert.equal(privateIntelligenceUrl({section:'fitness',destination:'train&password=abc'}),'./intelligence-actions.html?from=home&source=planner&return=home');
 assert.equal(plannerEntryReturn('?from=fitness','fitness'),null);
 assert.equal(plannerEntryReturn('?source=planner&source=alpha&return=train','fitness'),null);
-assert.equal(plannerEntryReturn('?source=planner&return=../evil','fitness').href,'./index.html?bc-open=train&bc-intelligence=1&build=5.3.18.20');
-assert.equal(plannerEntryReturn('?source=planner&return=groceries&return=habits','life').href,'./index.html?bc-open=life&bc-intelligence=1&build=5.3.18.20');
+assert.equal(plannerEntryReturn('?source=planner&return=../evil','fitness').href,'./index.html?bc-open=train&bc-intelligence=1&build=5.3.18.21');
+assert.equal(plannerEntryReturn('?source=planner&return=groceries&return=habits','life').href,'./index.html?bc-open=life&bc-intelligence=1&build=5.3.18.21');
 // Execute the exact production UI preference/launcher implementation with a mocked local browser.
 function harness(search,storage=new Map(),deny=false){
  const calls=[],history=[],link={hidden:true,removeAttribute(k){delete this[k]}},toggle={hidden:false,setAttribute(k,v){this[k]=v}},active={id:'home'},doc={documentElement:{dataset:{}},getElementById:id=>({'private-intelligence-launch':link,'private-intelligence-toggle':toggle}[id]),querySelector:()=>active};
@@ -59,9 +59,9 @@ const normal=harness('?bc-open=train');
 assert.equal(normal.link.hidden,true);assert.equal(normal.toggle.hidden,false);assert.equal(normal.toggle.textContent,'Enable Intelligence preview');assert.equal(normal.toggle['aria-pressed'],'false');assert.deepEqual(normal.calls,[]);assert.deepEqual(normal.history,[]);
 normal.toggle.onclick();assert.equal(normal.link.hidden,false);assert.equal(normal.toggle.textContent,'Hide Intelligence preview');assert.equal(normal.toggle['aria-pressed'],'true');assert.deepEqual(normal.calls,[['set',PRIVATE_INTELLIGENCE_KEY,'1']]);
 const phoneReload=harness('',normal.storage);assert.equal(phoneReload.link.hidden,false);phoneReload.toggle.onclick();assert.equal(phoneReload.link.hidden,true);assert.equal(phoneReload.toggle.textContent,'Enable Intelligence preview');assert.equal(phoneReload.toggle['aria-pressed'],'false');assert.equal(harness('',normal.storage).link.hidden,true);
-const enabled=harness('?bc-open=train&bc-intelligence=1&build=5.3.18.20');
+const enabled=harness('?bc-open=train&bc-intelligence=1&build=5.3.18.21');
 assert.equal(enabled.link.hidden,false);assert.equal(enabled.toggle.hidden,false);assert.equal(enabled.doc.documentElement.dataset.privateIntelligence,'on');
-assert.deepEqual(enabled.calls,[['set',PRIVATE_INTELLIGENCE_KEY,'1']]);assert.equal(new URL(enabled.history[0]).search,'?bc-open=train&build=5.3.18.20');
+assert.deepEqual(enabled.calls,[['set',PRIVATE_INTELLIGENCE_KEY,'1']]);assert.equal(new URL(enabled.history[0]).search,'?bc-open=train&build=5.3.18.21');
 enabled.refreshPrivateIntelligenceLink('workouts');assert.equal(enabled.link.href,'./intelligence-actions.html?from=fitness&source=planner&return=train');
 enabled.refreshPrivateIntelligenceLink('progress');assert.equal(enabled.link.href,'./intelligence-actions.html?from=health&source=planner&return=health');
 const reloaded=harness('',enabled.storage);assert.equal(reloaded.link.hidden,false);assert.deepEqual(reloaded.calls,[]);
