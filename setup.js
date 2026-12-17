@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,FieldPath,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile,recommendStarterLayout,starterLayoutDefault,STARTER_CARD_LABELS,STARTER_ACTION_LABELS,STARTER_NAV_LABELS,STARTER_LAYOUT_KEYS} from './setup-schema.mjs?build=6.0.29';
+import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile,recommendStarterLayout,starterLayoutDefault,STARTER_CARD_LABELS,STARTER_ACTION_LABELS,STARTER_NAV_LABELS,STARTER_LAYOUT_KEYS} from './setup-schema.mjs?build=6.0.30';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
 const definitions=[
