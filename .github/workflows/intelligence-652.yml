@@ -1,0 +1,25 @@
+name: Basecamp 6.0.52 Final stability and release announcements
+on:
+  push:
+    branches: [beta-intelligence-6.0.52-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release652.cjs review/test-email-auth652.cjs review/test-beta-onboarding.cjs review/test-guide652.cjs review/test-starter652.cjs review/test-briefing652.cjs review/test-notice-preferences652.cjs review/test-notice-actions652.cjs review/test-home-ai652.cjs review/test-workout-import652.cjs review/test-train-preview652.cjs review/test-notice-snooze652.cjs review/test-adaptive-briefing652.cjs review/test-evening-briefing652.cjs review/test-personal-insights652.cjs review/test-beta-experience652.cjs review/test-demo652.cjs review/test-day-pulse652.cjs review/test-notification-center652.cjs review/test-contextual-launch652.cjs review/test-automation-enablement652.cjs review/test-theme-pull652.cjs review/test-proactive652.cjs review/test-automation-home652.cjs review/test-long-review652.cjs review/test-home-actions652.cjs review/test-release-notes652.cjs
+      - run: node review/demo-browser652.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-652
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-652/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions652.cjs
+      - run: node --test backend-652/intelligence-alpha/*.test.cjs
