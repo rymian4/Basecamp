@@ -1,7 +1,7 @@
-name: Basecamp 6.0.18 Intelligence continuity
+name: Basecamp 6.1.8 Widget gallery and direct Home editing
 on:
   push:
-    branches: [beta-intelligence-6.0.18-ui]
+    branches: [beta-intelligence-6.1.8-ui]
 permissions:
   contents: read
 jobs:
@@ -13,10 +13,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test review/test-release618.cjs review/test-email-auth618.cjs review/test-beta-onboarding.cjs
+      - run: node --test review/test-release618.cjs review/test-email-auth618.cjs review/test-beta-onboarding.cjs review/test-guide618.cjs review/test-starter618.cjs review/test-briefing618.cjs review/test-notice-preferences618.cjs review/test-notice-actions618.cjs review/test-home-ai618.cjs review/test-workout-import618.cjs review/test-train-preview618.cjs review/test-notice-snooze618.cjs review/test-adaptive-briefing618.cjs review/test-evening-briefing618.cjs review/test-personal-insights618.cjs review/test-beta-experience618.cjs review/test-demo618.cjs review/test-day-pulse618.cjs review/test-notification-center618.cjs review/test-contextual-launch618.cjs review/test-automation-enablement618.cjs review/test-theme-pull618.cjs review/test-proactive618.cjs review/test-automation-home618.cjs review/test-long-review618.cjs review/test-home-actions618.cjs review/test-release-notes618.cjs review/test-home-grid618.cjs
+      - run: node review/demo-browser618.cjs
       - uses: actions/checkout@v4
         with:
-          ref: '020681cac31b6f5f8758aaefcd1e108e0fea0a31'
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
           path: backend-618
           persist-credentials: false
       - run: mkdir -p intelligence-alpha && cp -a backend-618/intelligence-alpha/. intelligence-alpha/
