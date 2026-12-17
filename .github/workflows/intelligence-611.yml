@@ -1,0 +1,25 @@
+name: Basecamp 6.1.1 Live Home rearrangement
+on:
+  push:
+    branches: [beta-intelligence-6.1.1-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release611.cjs review/test-email-auth611.cjs review/test-beta-onboarding.cjs review/test-guide611.cjs review/test-starter611.cjs review/test-briefing611.cjs review/test-notice-preferences611.cjs review/test-notice-actions611.cjs review/test-home-ai611.cjs review/test-workout-import611.cjs review/test-train-preview611.cjs review/test-notice-snooze611.cjs review/test-adaptive-briefing611.cjs review/test-evening-briefing611.cjs review/test-personal-insights611.cjs review/test-beta-experience611.cjs review/test-demo611.cjs review/test-day-pulse611.cjs review/test-notification-center611.cjs review/test-contextual-launch611.cjs review/test-automation-enablement611.cjs review/test-theme-pull611.cjs review/test-proactive611.cjs review/test-automation-home611.cjs review/test-long-review611.cjs review/test-home-actions611.cjs review/test-release-notes611.cjs review/test-home-grid611.cjs
+      - run: node review/demo-browser611.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-611
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-611/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions611.cjs
+      - run: node --test backend-611/intelligence-alpha/*.test.cjs

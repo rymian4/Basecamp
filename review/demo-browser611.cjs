@@ -1,0 +1,231 @@
+'use strict';
+// Run the actual release pages at a temporary local origin, changing only the
+// fixed preview-port target to that origin. No remote auth or AI dependencies.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),{spawn}=require('node:child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'basecamp-demo-test-'));
+let chrome,server,ws;const pending=new Map(),sleep=ms=>new Promise(r=>setTimeout(r,ms));let seq=0,frameSession=null;
+async function until(fn,label,tries=150){for(let i=0;i<tries;i++){try{const value=await fn();if(value)return value}catch{}await sleep(100)}throw Error('Timed out: '+label)}
+function call(method,params={},sessionId=null){return new Promise((resolve,reject)=>{const id=++seq,t=setTimeout(()=>{pending.delete(id);reject(Error(method+' timed out'))},10000);pending.set(id,{resolve:v=>{clearTimeout(t);resolve(v)},reject:e=>{clearTimeout(t);reject(e)}});ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}))})}
+async function ev(expression,contextId){const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,...(typeof contextId==='number'?{contextId}:{})},contextId==='child'?frameSession:null);if(result.exceptionDetails)throw Error(result.exceptionDetails.text+' '+result.exceptionDetails.exception?.description);return result.result.value}
+async function main(){
+ const root=process.cwd(),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
+ server=http.createServer((req,res)=>{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const file=path.resolve(root,'.'+pathname);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end()}
+  let data=fs.readFileSync(file);
+  if(pathname.endsWith('/demo-app.js')){
+   const txt=data.toString(),needle='const html=await releaseEditor(await response.text());';
+   // Fixture is injected only into this temporary demo's test HTML, not the release.
+   const reviewFixture='<script>document.addEventListener("bc-test-review-history",()=>{state.mealEntries={...(state.mealEntries||{})};for(const n of [1,8,28]){const d=new Date(localDate()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-n);state.mealEntries[d.toISOString().slice(0,10)+"|Lunch"]={name:"Fixture logged meal",status:"eaten"}}renderHomeDashboard()});</script>';
+
+   assert.ok(txt.includes(needle));data=txt.replace(needle,needle+'const localHtml=html.replace(\'"https://rymian4.github.io",[channel.port2]\',JSON.stringify(location.origin)+\',[channel.port2]\');').replace('frame.srcdoc=html;','frame.srcdoc=localHtml.replace("</body>",'+JSON.stringify(reviewFixture+'</body>')+');').replace("if(msg.type==='sync'){", "if(msg.type==='can-leave'){window.guardProbeResult=msg;return;}if(msg.type==='sync'){").replace('function syncNotices(){','window.guardProbe=()=>{window.guardProbeResult=null;post({type:"guard",id:1})};function syncNotices(){');
+  }
+  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(data);
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir='+dir,'--window-size=420,850','about:blank'],{stdio:['ignore','ignore','pipe']});
+ let stderr='';chrome.stderr.on('data',chunk=>{stderr=(stderr+chunk.toString()).slice(-3000)});chrome.on('error',e=>console.error(e.message));
+ let port;try{port=await until(()=>fs.existsSync(path.join(dir,'DevToolsActivePort'))&&fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0],'Chrome startup',450)}catch(error){throw Error(error.message+' / '+stderr)}
+ const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json(),tab=tabs.find(t=>t.type==='page');ws=new WebSocket(tab.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
+ ws.addEventListener('message',({data})=>{const msg=JSON.parse(data),entry=pending.get(msg.id);if(!entry)return;pending.delete(msg.id);msg.error?entry.reject(Error(msg.error.message)):entry.resolve(msg.result)});
+ await call('Page.enable');await call('Runtime.enable');await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await call('Page.navigate',{url:origin+'/demo.html'});
+ await until(()=>ev('!!document.getElementById("login")?.onclick'),'demo welcome');
+ await ev('document.getElementById("login").click();document.getElementById("ack").click();document.getElementById("activate").click()');
+ assert.equal(await ev('document.getElementById("finish").hidden'),false);
+ await ev('sessionStorage.setItem("real-account-sentinel","must stay");document.getElementById("open").click()');
+ await until(()=>ev('!document.getElementById("wizard")?.hidden&&!!document.getElementById("next")?.onclick'),'actual setup wizard');
+ assert.equal(await ev('document.querySelectorAll(".setup-theme-choice").length'),6);
+ await ev('document.querySelector("[data-theme-choice=clay]").click()');
+ assert.equal(await ev('document.querySelector("meta[name=theme-color]").content'),'#623a36');
+ assert.equal(await ev('document.querySelector("[data-theme-choice=clay]").getAttribute("aria-pressed")'),'true');
+ await ev('[...document.querySelectorAll("#fields label.choice")].find(n=>n.textContent.includes("Nutrition")).querySelector("input").click();document.getElementById("next").click()');
+ assert.equal(await ev('document.getElementById("heading").textContent'),'Nutrition');
+ await ev('document.getElementById("next").click()');assert.equal(await ev('document.getElementById("heading").textContent'),'Review & finish');
+ await ev('document.getElementById("next").click()');await until(()=>ev('!document.getElementById("saved")?.hidden'),'local setup save');
+ assert.equal(await ev('JSON.parse(sessionStorage.getItem("basecamp.sandbox.demo.v1:planner")).preferences.basecampSetup.choices.focus.join(",")'),'nutrition');
+ assert.deepEqual(await ev('Array.from(document.querySelectorAll("#setup-start a"),a=>a.getAttribute("href"))'),['./demo-app.html?bc-open=nutrition']);
+ assert.equal(await ev('JSON.parse(sessionStorage.getItem("basecamp.sandbox.demo.v1:planner")).preferences.theme'),'clay');
+ await ev('document.querySelector("#saved a.primary").click()');
+ try{await until(()=>ev('document.getElementById("preview")&&!document.getElementById("preview").hidden'),'private planner loaded')}catch(error){throw Error(error.message+' / '+await ev('document.getElementById("demo-status")?.textContent'))}
+ assert.equal(await ev('sessionStorage.getItem("real-account-sentinel")'),'must stay');
+ assert.equal(await ev('document.querySelector("#preview iframe").getAttribute("sandbox")'),'allow-scripts allow-modals allow-forms');
+ const tree=await call('Page.getFrameTree'),child=tree.frameTree.childFrames?.[0]?.frame;
+ let executionContextId;
+ if(child){({executionContextId}=await call('Page.createIsolatedWorld',{frameId:child.id,worldName:'demo-smoke'}))}
+ else{
+  // An opaque sandbox can receive a separate renderer/DevTools target.
+  const target=await until(async()=>{const r=await call('Target.getTargets');return r.targetInfos.find(x=>x.type==='iframe'&&x.url==='about:srcdoc')||r.targetInfos.find(x=>x.type==='iframe')},'sandboxed iframe target');
+  frameSession=(await call('Target.attachToTarget',{targetId:target.targetId,flatten:true})).sessionId;
+  await call('Runtime.enable',{},frameSession);executionContextId='child';
+ }
+ await until(()=>ev('!!document.getElementById("bc-guide-dialog")?.open',executionContextId),'guided walkthrough opens');
+ assert.match(await ev('document.getElementById("bc-guide-dialog").textContent',executionContextId),/Your dashboard/);
+ await ev('document.getElementById("bc-guide-dialog").close()',executionContextId);
+ assert.equal(await ev('document.documentElement.dataset.theme',executionContextId),'clay');
+ assert.equal(await ev('document.querySelector("meta[name=theme-color]").content'),'#623a36');
+ // Use the real Settings appearance picker, ensure the outer shell updates with the inner app.
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("theme-picker").open=true;document.querySelector("[data-theme-choice=forest]").click();document.getElementById("v6-settings-done").click()',executionContextId);
+ await until(()=>ev('document.querySelector("meta[name=theme-color]").content==="#183f34"'),'themed parent shell');
+ assert.equal(await ev('getComputedStyle(document.getElementById("bc-top-edge")).backgroundColor'),'rgb(24, 63, 52)');
+ assert.equal(await ev('getComputedStyle(document.querySelector("#bc-mobile-scroll>.hub-header")).backgroundColor',executionContextId),'rgb(24, 63, 52)');
+ // Sync details must not strand the native Settings dialog behind the host.
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("release-sync").click()',executionContextId);
+ await until(()=>ev('document.getElementById("activity-dialog").open'),'settings opens sync details');
+ assert.equal(await ev('document.getElementById("v6-settings-dialog").open',executionContextId),false);
+ await ev('window.guardProbe()');
+ await until(()=>ev('window.guardProbeResult!==null'),'sync details received real editor update guard');
+ assert.equal(await ev('window.guardProbeResult.ok'),true);
+ await ev('document.getElementById("demo-done").click()');
+ await ev('window.guardProbe()');
+ await until(()=>ev('window.guardProbeResult!==null'),'home update guard');
+ assert.equal(await ev('window.guardProbeResult.ok'),true);
+ // The iPhone now uses native scrolling for header and main together.
+ // Chromium cannot reproduce the iOS rubber-band, but can prove a single
+ // shared scroll boundary, sticky header, unchanged nav and the theme canvas.
+ const geometry=await ev(`(()=>{const v=document.getElementById('bc-mobile-scroll'),h=v.querySelector('.hub-header'),m=v.querySelector('main.wrap'),n=document.getElementById('app-bottom-nav');
+ v.scrollTop=0;const start={h:h.getBoundingClientRect().top,m:m.getBoundingClientRect().top,n:n.getBoundingClientRect().top};
+ const original=m.style.minHeight;m.style.minHeight='calc(100% + 300px)';v.scrollTop=120;
+ const result={shared:h.parentElement===v&&m.parentElement===v,separate:n.parentElement===document.body,scroll:v.scrollTop,header:h.getBoundingClientRect().top-start.h,main:m.getBoundingClientRect().top-start.m,nav:n.getBoundingClientRect().top-start.n,color:getComputedStyle(v).backgroundColor,overscroll:getComputedStyle(v).overscrollBehaviorY};
+ v.scrollTop=0;m.style.minHeight=original;result.shortScrollable=v.scrollHeight>v.clientHeight;return result})()`,executionContextId);
+ assert.equal(geometry.shared,true);assert.equal(geometry.separate,true);assert.equal(geometry.scroll,120);
+ assert.ok(Math.abs(geometry.header)<1);assert.ok(Math.abs(geometry.main+120)<1);assert.ok(Math.abs(geometry.nav)<1);
+ assert.equal(geometry.color,'rgb(24, 63, 52)');assert.equal(geometry.overscroll,'contain');assert.equal(geometry.shortScrollable,true);
+ assert.equal(await ev('document.getElementById("bc-first-use").querySelector("button.primary")?.textContent',executionContextId),'Add a meal');
+ await ev('document.getElementById("bc-first-use").querySelector("button.primary").click()',executionContextId);
+ await until(()=>ev('!!document.querySelector("dialog[open]")',executionContextId),'native meal editor opens');
+ await ev('document.getElementById("a72-manual-choice").click()',executionContextId);
+ await until(()=>ev('document.getElementById("meal-editor").open',executionContextId),'manual meal editor');
+ await ev('window.guardProbe()');
+ await until(()=>ev('window.guardProbeResult!==null'),'actual edit guard');
+ assert.equal(await ev('window.guardProbeResult.ok'),false);
+
+ await ev('const type=document.getElementById("meal-editor-type");type.selectedIndex=[...type.options].findIndex(x=>x.textContent.toLowerCase()==="lunch");type.dispatchEvent(new Event("change",{bubbles:true}));document.getElementById("meal-editor-value").value="Demo lunch";document.getElementById("a71-save-meal").click()',executionContextId);
+ await until(()=>ev('sessionStorage.getItem("basecamp.sandbox.demo.v1:planner").includes("Demo lunch")'),'native edit saved to isolated session');
+ assert.equal(await ev('sessionStorage.getItem("real-account-sentinel")'),'must stay');
+ // The Intelligence label and notification bell are distinct visible controls.
+ assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
+ assert.equal(await ev('document.querySelector("#alpha-intelligence span").textContent',executionContextId),'Intelligence');
+ await ev('document.getElementById("alpha-intelligence").click()',executionContextId);
+ await until(()=>ev('document.getElementById("demo-ai-dialog").open'),'Intelligence opens independently');
+ assert.equal(await ev('document.getElementById("bc-inbox-dialog").open',executionContextId),false);
+ await ev('document.getElementById("demo-ai-done").click()');
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("bc-automations-settings").click()',executionContextId);
+ await until(()=>ev('document.getElementById("demo-automations-dialog").open'),'direct Personal automations opens');
+ assert.match(await ev('document.getElementById("demo-automations-dialog").textContent'),/Workout drafts.*Meal plan drafts/s);
+ await ev('document.getElementById("demo-automations-done").click()');
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("bc-guide-settings").click()',executionContextId);
+ await ev('(()=>{const picker=document.querySelector("#bc-guide-dialog select");picker.value="automations";picker.dispatchEvent(new Event("change"))})()',executionContextId);
+ assert.match(await ev('document.getElementById("bc-guide-dialog").textContent',executionContextId),/Let Basecamp plan ahead/);
+ await ev('document.querySelector("#bc-guide-dialog .bc-guide-items button").click()',executionContextId);
+ await until(()=>ev('document.getElementById("demo-automations-dialog").open'),'guide links to Personal automations');
+ await ev('document.getElementById("demo-automations-done").click()');
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("bc-guide-settings").click()',executionContextId);
+ await ev('(()=>{const picker=document.querySelector("#bc-guide-dialog select");picker.value="settings";picker.dispatchEvent(new Event("change"))})()',executionContextId);
+ assert.match(await ev('document.getElementById("bc-guide-dialog").textContent',executionContextId),/Profile & interests/);
+ await ev('document.getElementById("bc-guide-dialog").close()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-release-notes-dialog").open'),false);
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("bc-release-notes").click()',executionContextId);
+ await until(()=>ev('document.getElementById("bc-release-notes-dialog").open'),'release history opens from Settings');
+ assert.match(await ev('document.getElementById("bc-release-notes-dialog").textContent'),/Your Home, your way/);
+ await ev('document.querySelector("#bc-release-notes-dialog .bc-rn-tour").click()');
+ await until(()=>ev('!document.getElementById("bc-release-notes-dialog").open'),'release history closes');
+ await until(()=>ev('document.getElementById("bc-home-grid-dialog")?.open',executionContextId),'new Home walkthrough opens');
+ assert.match(await ev('document.getElementById("bc-grid-tour-text").textContent',executionContextId),/Add a widget/);
+ const startGrid=await ev('Array.from(document.querySelectorAll("#bc-grid-preview [data-tile-id]"),e=>e.dataset.tileId)',executionContextId);
+ assert.ok(startGrid.length>0);
+ // Exercise live pointer rearrangement, ghost/placeholder and rollback before saving.
+ const dragProbe=await ev('(()=>{const p=document.getElementById("bc-grid-preview"),tiles=[...p.querySelectorAll(":scope > [data-tile-id]")];if(tiles.length<2)return null;const g=tiles[0].querySelector(".bc-grid-grip"),a=g.getBoundingClientRect(),b=tiles[1].getBoundingClientRect(),fire=(node,type,x,y)=>node.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:77,isPrimary:true,button:0,clientX:x,clientY:y}));const ids=()=>[...p.querySelectorAll(":scope > [data-tile-id]")].map(n=>n.dataset.tileId);const before=ids();fire(g,"pointerdown",a.left+a.width/2,a.top+a.height/2);fire(p,"pointermove",b.left+b.width*.75,b.top+b.height/2);const moving=ids(),ghost=!!document.querySelector(".bc-grid-ghost"),placeholder=tiles[0].classList.contains("bc-grid-placeholder"),sameNode=tiles[0].isConnected;fire(p,"pointercancel",b.left+b.width*.75,b.top+b.height/2);const rollback=ids();return {before,moving,ghost,placeholder,sameNode,rollback,clean:!document.querySelector(".bc-grid-ghost")}})()',executionContextId);
+ assert.ok(dragProbe);assert.notDeepEqual(dragProbe.moving,dragProbe.before);assert.deepEqual(dragProbe.rollback,dragProbe.before);
+ assert.ok(dragProbe.ghost&&dragProbe.placeholder&&dragProbe.sameNode&&dragProbe.clean);
+ // Wait for the rollback animation before another gesture.
+ await sleep(250);
+ const dragResult=await ev('(()=>{const p=document.getElementById("bc-grid-preview"),tiles=[...p.querySelectorAll(":scope > [data-tile-id]")];const g=tiles[0].querySelector(".bc-grid-grip"),a=g.getBoundingClientRect(),b=tiles[1].getBoundingClientRect(),fire=(node,type,x,y)=>node.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:78,isPrimary:true,button:0,clientX:x,clientY:y}));const first=tiles[0].dataset.tileId;fire(g,"pointerdown",a.left+a.width/2,a.top+a.height/2);fire(p,"pointermove",b.left+b.width*.75,b.top+b.height/2);const live=p.firstElementChild.dataset.tileId!==first;fire(p,"pointerup",b.left+b.width*.75,b.top+b.height/2);return live&&p.firstElementChild.dataset.tileId!==first&&!document.querySelector(".bc-grid-ghost")})()',executionContextId);
+ assert.equal(dragResult,true);
+
+ const add=await ev('Array.from(document.querySelectorAll("#bc-grid-gallery [data-add-tile]"),e=>e.dataset.addTile).find(k=>k.startsWith("c:")&&!["c:briefing","c:pinned"].includes(k))',executionContextId);
+ assert.ok(add);
+ const sel=(attr,suffix='')=>'document.querySelector('+JSON.stringify('['+attr+'="'+add+'"]'+suffix)+')';
+ await ev(sel('data-add-tile')+'.click()',executionContextId);
+ assert.match(await ev('document.getElementById("bc-grid-tour-text").textContent',executionContextId),/try a size/);
+ await ev('document.querySelector("#bc-grid-sizes [data-size=wide]").click();document.getElementById("bc-grid-prev").click()',executionContextId);
+ assert.match(await ev('document.getElementById("bc-grid-tour-text").textContent',executionContextId),/Save/);
+ await ev('document.getElementById("bc-grid-save").click()',executionContextId);
+ await until(()=>ev('(()=>{const p=JSON.parse(sessionStorage.getItem("basecamp.sandbox.demo.v1:planner"));const l=JSON.parse(p.alphaStorage["basecamp-home-layout-v1"]);return l.grid?.some(t=>t.id==='+JSON.stringify(add)+'&&t.size==="wide")})()'),'grid preferences saved independently in demo');
+ assert.equal(await ev(sel('data-bc-tile')+'.dataset.bcSize',executionContextId),'wide');
+ await ev(sel('data-bc-tile',' .bc-grid-compact')+'.click()',executionContextId);
+ assert.equal(await ev(sel('data-bc-tile')+'.dataset.bcSize',executionContextId),'full');
+ await ev('document.querySelector(".bc-grid-close-detail").click();document.querySelector(".v6-home-customize").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-home-grid-dialog").open',executionContextId),true);
+ await ev(sel('data-tile-id')+'.click();document.getElementById("bc-grid-remove").click();document.getElementById("bc-grid-cancel").click()',executionContextId);
+ assert.equal(await ev('!!'+sel('data-bc-tile'),executionContextId),true);
+ // Fill the preview with widgets, then hold a single pointer at the pane edge:
+ // scrolling must continue without additional pointermove events. Cancel all of
+ // these draft edits afterwards so they never enter the demo's saved record.
+ await ev('document.querySelector(".v6-home-customize").click();(()=>{for(const id of [...document.querySelectorAll("#bc-grid-gallery [data-add-tile]")].map(b=>b.dataset.addTile).filter(id=>id.startsWith("c:"))){document.querySelector("[data-add-tile="+JSON.stringify(id)+"]")?.click();document.querySelector("#bc-grid-sizes [data-size=full]")?.click()}document.getElementById("bc-grid-editor-body").scrollTop=0})()',executionContextId);
+ await sleep(100);
+ const scrollProbe=await ev('(()=>{const p=document.getElementById("bc-grid-preview"),pane=document.getElementById("bc-grid-editor-body"),g=p.querySelector(".bc-grid-grip"),a=g.getBoundingClientRect(),bounds=pane.getBoundingClientRect(),fire=(node,type,x,y)=>node.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:79,isPrimary:true,button:0,clientX:x,clientY:y}));fire(g,"pointerdown",a.left+a.width/2,a.top+a.height/2);fire(p,"pointermove",bounds.left+bounds.width/2,bounds.bottom-5);return {top:pane.scrollTop,overflow:p.scrollHeight>pane.clientHeight}})()',executionContextId);
+ assert.equal(scrollProbe.overflow,true);
+ await until(()=>ev('document.getElementById("bc-grid-editor-body").scrollTop>'+Number(scrollProbe.top+12),executionContextId),'continuous drag edge scrolling');
+ await ev('document.getElementById("bc-grid-preview").dispatchEvent(new PointerEvent("pointercancel",{bubbles:true,pointerId:79}));document.getElementById("bc-grid-cancel").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-home-grid-dialog").open',executionContextId),false);
+
+
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("bc-daily-intelligence-settings").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-inbox-title").textContent',executionContextId),'Daily Intelligence');
+ assert.equal(await ev('document.getElementById("bc-daily-ai-prefs").hidden',executionContextId),false);
+ assert.equal(await ev('document.getElementById("bc-notice-reminder-prefs").hidden',executionContextId),true);
+ await ev('document.getElementById("bc-inbox-done").click();document.getElementById("bc-notification-bell").click();document.getElementById("bc-inbox-pref-toggle").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-inbox-title").textContent',executionContextId),'Notifications');
+ assert.equal(await ev('document.getElementById("bc-daily-ai-prefs").hidden',executionContextId),true);
+ assert.equal(await ev('document.getElementById("bc-notice-reminder-prefs").hidden',executionContextId),false);
+ // The top bar is outside the scrolling pane; even long preferences cannot slide behind it.
+ const sheetGeometry=await ev('(()=>{const d=document.getElementById("bc-inbox-dialog"),head=d.querySelector(".bc-inbox-head"),p=document.getElementById("bc-inbox-prefs"),before=head.getBoundingClientRect().top;p.scrollTop=p.scrollHeight;return {headerStable:Math.abs(head.getBoundingClientRect().top-before)<1,dialogOverflow:getComputedStyle(d).overflowY,bodyOverflow:getComputedStyle(p).overflowY,headerAbove:head.getBoundingClientRect().bottom<=p.getBoundingClientRect().top+1}})()',executionContextId);
+ assert.deepEqual(sheetGeometry,{headerStable:true,dialogOverflow:'hidden',bodyOverflow:'auto',headerAbove:true});
+ await ev('document.getElementById("bc-inbox-done").click()',executionContextId);
+ // Use CSS-pixel emulation with DPR 1: the out-of-process sandbox may otherwise
+ // receive a second DPR transform when CDP changes device dimensions.
+ await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
+ try{await until(()=>ev('innerWidth>=312&&innerWidth<=320',executionContextId),'320px sandbox viewport')}catch(e){console.error('viewport',await ev('innerWidth',executionContextId),await ev('({width:innerWidth,frame:document.querySelector("#preview iframe").getBoundingClientRect().width})'));throw e;}
+ assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
+ try{await until(()=>ev('(()=>{const a=document.querySelector(".hub-brand").getBoundingClientRect(),b=document.getElementById("alpha-intelligence").getBoundingClientRect(),c=document.getElementById("app-settings-toggle").getBoundingClientRect();return a.right<=b.left+1&&c.right<=innerWidth+1})()',executionContextId),'narrow header controls fit')}catch(err){console.error(await ev('(()=>({innerWidth,scrollX,viewport:document.getElementById("bc-mobile-scroll").scrollLeft,rects:[".hub-header",".hub-brand",".hub-header-actions","#alpha-intelligence","#bc-notification-bell","#app-settings-toggle"].map(q=>({q,left:document.querySelector(q).getBoundingClientRect().left,right:document.querySelector(q).getBoundingClientRect().right,width:document.querySelector(q).getBoundingClientRect().width}))}))()',executionContextId));throw err;}
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await until(()=>ev('innerWidth>=380',executionContextId),'regular phone sandbox viewport');
+ // The notification center is in the persistent header, not the Home layout.
+ await ev('document.querySelector(\'#app-bottom-nav [data-app-tab="meals"]\').click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-notification-bell").getBoundingClientRect().width',executionContextId),44);
+ await ev('document.getElementById("bc-notification-bell").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-inbox-dialog").open',executionContextId),true);
+ await ev('document.getElementById("bc-inbox-done").click()',executionContextId);
+ await ev('document.querySelector(\'#app-bottom-nav [data-app-tab="lists"]\').click();document.querySelector(\'#v6-life-subtabs [data-v6-view="tasks"]\').click();document.getElementById("todo-new-button").click()',executionContextId);
+ await until(()=>ev('document.getElementById("todo-editor").open',executionContextId),'native task editor');
+ await ev('document.getElementById("todo-title").value="Demo notification task";document.getElementById("todo-form").requestSubmit()',executionContextId);
+ await until(()=>ev('sessionStorage.getItem("basecamp.sandbox.demo.v1:planner").includes("Demo notification task")'),'native task persisted');
+ assert.equal(await ev('document.getElementById("bc-notification-count").textContent',executionContextId),'1');
+ await ev('document.getElementById("bc-notification-bell").click()',executionContextId);
+ assert.match(await ev('document.getElementById("bc-inbox-list").textContent',executionContextId),/Demo notification task/);
+ await ev('document.querySelector(\'[aria-label="Reschedule: Demo notification task"]\').click()',executionContextId);
+ assert.equal(await ev('document.getElementById("todo-editor").open',executionContextId),true);
+ assert.equal(await ev('document.getElementById("todo-title").value',executionContextId),'Demo notification task');
+ await ev('document.getElementById("todo-editor").close();document.getElementById("bc-notification-bell").click()',executionContextId);
+ await ev('document.querySelector(\'[aria-label="Complete: Demo notification task"]\').click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-notification-count").hidden',executionContextId),true);
+ assert.equal(await ev('document.getElementById("bc-inbox-list").textContent.includes("Demo notification task")',executionContextId),false);
+ // Review built from a synthetic dated history, on the real sandboxed Home card.
+ await ev('document.getElementById("bc-inbox-done").click();document.querySelector(\'#app-bottom-nav [data-app-tab="home"]\').click();document.dispatchEvent(new Event("bc-test-review-history"))',executionContextId);
+ await until(()=>ev('!!document.querySelector(".bc-long-review")',executionContextId),'four-week review exists');
+ await ev('(()=>{const b=document.querySelector(\'[data-home-collapse="briefing"]\');if(b?.getAttribute("aria-expanded")==="false")b.click()})()',executionContextId);
+ assert.equal(await ev('document.querySelector(".bc-long-review").open',executionContextId),false);
+ await ev('document.querySelector(".bc-long-review>summary").click()',executionContextId);
+ assert.equal(await ev('document.querySelector(".bc-long-review").open',executionContextId),true);
+ assert.deepEqual(await ev('Array.from(document.querySelectorAll(".bc-review-bar span"),v=>v.textContent)',executionContextId),['1','0','1','1']);
+ await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
+ await until(()=>ev('innerWidth<=320',executionContextId),'narrow review viewport');
+ assert.equal(await ev('(()=>{const r=document.querySelector(".bc-review-body").getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})()',executionContextId),true);
+ await ev('document.querySelector(".bc-review-row button").click()',executionContextId);
+ await until(()=>ev('document.querySelector(\'#app-bottom-nav [data-app-tab="meals"]\').getAttribute("aria-current")==="page"',executionContextId),'review drill-down opens meal log');
+ console.log('PASS: Settings update guard, Home update guard, genuine editor remains protected, shared native scroll surface, real welcome, focus-based setup, local save, sandboxed planner, guided walkthrough and first meal save, persistent notification bell, native task completion and four-week review drill-down on mobile viewport.');
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();chrome?.kill();server?.close();setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true})}catch{}},1000)});

@@ -1,15 +1,28 @@
-# Basecamp 6.1: Personal command center
+# Basecamp 6.1 — Home as a personal command center
 
-## Home
-- Evolve the existing Home customization into a responsive grid of actions and widgets, inspired by the flexibility of a phone home screen, with Basecamp's own visual language.
-- Offer 1x1 shortcuts (navigate, add meal, add to-do, check habits, etc.), compact 2x2 data widgets (workout, nutrition, habits, activity, goals), wide widgets for larger summaries, and full-width cards (Intelligence, daily agenda).
-- Drag to reorder/position; use a widget picker to add, remove, or resize supported tiles. Offer keyboard-accessible alternatives. Save preferences by user and preserve existing Home layout during migration.
-- Start iPhone-first with a practical grid and comfortable tap targets; adapt to larger screens later. Use real data and native actions rather than decorative metrics.
-- Keep a useful default layout and offer reset, without forcing customization during onboarding.
+The 6.1 series is iPhone-first and focused on Home. Build numbers are proposed milestones, not mandatory releases; consolidate where appropriate.
 
-## Selective release announcements
-- Ship release metadata only for noteworthy changes, not for every frequent maintenance build.
-- Show returning users a short, dismissible What's new sheet once per announced release after successful update; preserve account isolation and do not interrupt active workouts, editors, or onboarding.
-- Group fixes by user-facing theme, highlight a few major changes, and provide a clear dismiss option.
-- For significant features (starting with the Home command center), offer an optional in-context walkthrough with real controls: enter edit mode, add a tile, resize, reorder, save. Make it replayable from Help/Settings.
-- Keep previous announcements accessible in Settings, with release/build date and summary; preserve user acknowledgement across ordinary updates and devices where practical.
+| Build | Focus |
+|---|---|
+| 6.1.0 | Existing Home grid foundation: shortcut and widget picker, resizing, synced layouts, guided release announcement |
+| 6.1.1 | Live drag-and-drop and animated reflow, predictable mixed-size placement, edge scrolling and safe cancellation |
+| 6.1.2 | Unified shortcut/widget sizes, flexible mixed placement, including 1×1, 2×1, 2×2, 4×1, 4×2 and flexible full-width cards as appropriate |
+| 6.1.3 | Purpose-built Daily overview, weekly progress and Intelligence widgets; meaningful metrics and actionable priority items |
+| 6.1.4 | Fitness and Nutrition widgets |
+| 6.1.5 | Life and Health & Wellness widgets |
+| 6.1.6 | Per-widget content and appearance preferences; preserve existing customization |
+| 6.1.7 | Widget gallery and direct Home editing experience, onboarding and optional walkthrough refinements |
+| 6.1.8 | Mobile layout, accessibility, persistence, real-device validation and stabilization |
+
+## Design requirements
+
+- One four-column grid; shortcuts belong to the same layout as data widgets. Allow users to mix sizes on a row and place their controls where they are most useful.
+- Give each widget size a purposeful design, not an oversized summary sentence. Use real recorded values, meaningful progress and appropriate empty states; no fabricated goals or records.
+- Let users act directly on relevant tasks, habits, meals and workouts when the native action supports it; preserve existing detail views.
+- Preserve visibility, order, pins and content preferences across releases. Edits stay in a draft until Save, with Cancel and reset. Provide keyboard and touch-friendly movement.
+- Maintain Basecamp's own colors, typography, module cues and accessibility; phone home screens are a conceptual inspiration rather than an exact UI reproduction.
+- Keep a useful personalized default and support larger screens later.
+
+## Selective announcements
+
+Only noteworthy releases announce automatically. Routine 6.1.x maintenance should not interrupt users. Make significant functionality discoverable through a short “What's new” summary and optional in-context walkthrough; retain release history and walkthrough access in Settings. Preserve account isolation and avoid interrupting active workouts, editing or onboarding.
