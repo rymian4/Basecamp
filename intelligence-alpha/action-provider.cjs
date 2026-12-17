@@ -39,6 +39,13 @@ function cleanLabel(x){
  return x.trim().replace(/\s+/g,' ');
 }
 function validateCommand(command,now=Date.now()){
+ if(plain(command)&&command.type==='meal_workflow'){
+  if(!exact(command,['type','plan','exclude','task'])||!plain(command.plan)||!['plan_meals','plan_weekly_meals'].includes(command.plan.type)||command.plan.type==='plan_weekly_meals'&&command.plan.mode!=='fill'||command.task!==null&&(!plain(command.task)||command.task.type!=='add_task'))fail('invalid-argument','Choose a fill-only meal plan, ingredient list and optional dated to-do.');
+  const plan=validateCommand(command.plan,now),task=command.task===null?null:validateCommand(command.task,now);
+  const groceries=grocery.validateCommand({type:'plan_groceries',start:plan.date,end:plan.end||plan.date,today:plan.today,exclude:command.exclude},now,{validateDate,dateValue,cleanLabel});
+  if(task&&task.date<plan.today)fail('invalid-argument','Choose a current or future to-do date.');
+  return {type:'meal_workflow',plan,exclude:groceries.exclude,task};
+ }
  if(plain(command)&&command.type==='batch_actions'){
   if(!exact(command,['type','commands'])||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>MAX_BATCH||Array.from(command.commands).some(c=>!plain(c)||!BATCH_TYPES.includes(c.type)))fail('invalid-argument','Combine two to five supported independent changes. No change was made.');
   const commands=command.commands.map(c=>validateCommand(c,now));
@@ -81,6 +88,7 @@ function recordMap(planner,key){
  return v;
 }
 function fieldsFor(command){
+ if(command.type==='meal_workflow')return [...new Set([...fieldsFor(command.plan),'data.groceries',...(command.task?fieldsFor(command.task):[])])];
  if(command.type==='batch_actions')return [...new Set(command.commands.flatMap(fieldsFor))];
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.fieldsFor();
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.fieldsFor(command);
@@ -149,6 +157,7 @@ function customPlan(planner,command,reviewId){
 }
 function buildPlan(planner,command,reviewId){
  if(!plain(planner)||!UUID.test(reviewId))fail('failed-precondition','The saved planner format is not supported. No change was made.');
+ if(command.type==='meal_workflow')return buildMealWorkflow(planner,command,reviewId);
  if(command.type==='batch_actions')return buildBatchPlan(planner,command,reviewId);
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.buildPlan(planner,command,reviewId,{hash,recordMap,cleanLabel});
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.buildPlan(planner,command,reviewId,{hash,recordMap});
@@ -180,6 +189,21 @@ function buildPlan(planner,command,reviewId){
 // Derive stable, distinct record IDs from the review ID; never let the model
 // choose document IDs. The same IDs are used at preview and confirmation.
 function childId(reviewId,index){const x=hash([reviewId,index]);return `${x.slice(0,8)}-${x.slice(8,12)}-4${x.slice(13,16)}-8${x.slice(17,20)}-${x.slice(20,32)}`;}
+// A dependent workflow previews the exact new recipes before deriving ingredients.
+// Existing meal entries and grocery quantities are never overwritten.
+function buildMealWorkflow(planner,command,id){
+ const meals=buildPlan(planner,command.plan,childId(id,0)),entries={};
+ for(const write of meals.writes){
+  if(write.operation!=='value'||write.path.length!==3||write.path[0]!=='data'||write.path[1]!=='mealEntries')fail('failed-precondition','Unsupported meal workflow write.');
+  entries[write.path[2]]=write.value;
+ }
+ const groceryCommand={type:'plan_groceries',start:command.plan.date,end:command.plan.end||command.plan.date,today:command.plan.today,exclude:command.exclude};
+ const shopping=grocery.buildPlan({mealEntries:entries,groceries:planner.groceries},groceryCommand,childId(id,1),{hash,recordMap,cleanLabel});
+ const task=command.task?buildPlan(planner,command.task,childId(id,2)):null;
+ const writes=[...meals.writes,...shopping.writes,...(task?[{path:task.path,operation:'value',value:task.item}]:[])];
+ const {groceryRows,coverage,missingMeals}=shopping.summary;
+ return {summary:{...meals.summary,type:'meal_workflow',title:'Meal plan and groceries',list:'Basecamp',detail:meals.writes.length+' new meal(s), '+groceryRows.filter(r=>r.kind==='add').length+' grocery item(s)'+(task?' and a dated to-do':'')+'. Save together or cancel together.',rows:[...meals.summary.rows,{label:'Groceries',value:'Ingredients for newly planned meals only. Existing grocery items stay unchanged.'},...(task?[{label:'To-do',value:task.summary.title+' — '+command.task.date+' (no notification)'}]:[])],groceryRows,coverage,missingMeals,task:task?{title:task.summary.title,date:command.task.date}:null},writes,parts:{meals,shopping,task}};
+}
 const normalizeKey=s=>s.toLocaleLowerCase('en-US');
 function addKey(c){
  if(c.type==='add_grocery')return JSON.stringify([c.type,normalizeKey(c.name)]);
