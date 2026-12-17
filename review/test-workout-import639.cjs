@@ -7,7 +7,7 @@ const api=new Function(lib+'\n'+code+';return {releaseWorkoutPreviewEditor,relea
 const out=api.releaseWorkoutPreviewEditor(api.releaseWorkoutImportEditor(api.releaseBriefingEditor(api.releaseNutritionGroceriesEditor(api.releaseListHeadersEditor(api.releaseSettingsEditor(api.mobileScrollEditor(api.releaseGuidedEditor(h)),'6.0.39'))))));
 const native=out.match(/<script id="private-source" type="text\/plain">([\s\S]*?)<\/script>/)[1];
 test('manual import is composed in real Train options and the no-workout screen, inside the private editor',()=>{
- assert.match(source,/return releaseWorkoutPreviewEditor\(releaseWorkoutImportEditor\(releaseBriefingEditor/);
+ assert.match(source,/return releaseAuditEditor\(releaseWorkoutPreviewEditor\(releaseWorkoutImportEditor\(releaseBriefingEditor/);
  assert.match(out,/<details[^>]*id="workout-more-options"[\s\S]*?onclick="bcOpenWorkoutImport\(\)">Paste workout JSON<\/button>/);
  assert.match(native,/No workout planned for this date\.[\s\S]*?onclick="bcOpenWorkoutImport\(\)">Paste workout JSON/);
  assert.equal((out.match(/id="bc-workout-import"/g)||[]).length,1);
