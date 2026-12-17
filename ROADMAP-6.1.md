@@ -13,7 +13,8 @@ The 6.1 series is iPhone-first and focused on Home. Build numbers are proposed m
 | 6.1.6 | Life and Health & Wellness widgets |
 | 6.1.7 | Per-widget content and appearance preferences; preserve existing customization |
 | 6.1.8 | Widget gallery and direct Home editing experience, onboarding and optional walkthrough refinements |
-| 6.1.9 | Mobile layout, accessibility, persistence, real-device validation and stabilization |
+| 6.1.9 | Bottom-sheet widget details, named task and habit check-offs, stable Home scroll |
+| 6.1.10 | Final Home quality pass: responsive layouts, long names and empty states, consistent previews, accessibility and persistence |
 
 ## Design requirements
 
@@ -27,3 +28,5 @@ The 6.1 series is iPhone-first and focused on Home. Build numbers are proposed m
 ## Selective announcements
 
 Only noteworthy releases announce automatically. Routine 6.1.x maintenance should not interrupt users. Make significant functionality discoverable through a short “What's new” summary and optional in-context walkthrough; retain release history and walkthrough access in Settings. Preserve account isolation and avoid interrupting active workouts, editing or onboarding.
+
+After 6.1.10, pause the production feature series for a separate Integrations Alpha. Real-device iPhone validation is ongoing. See ROADMAP-6.X.md.
