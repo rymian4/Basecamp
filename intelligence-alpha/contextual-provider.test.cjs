@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {CONSENT,canonicalScopes,authorizedReview,authorizedContextChat,fieldsForScopes,reduceContext,buildReviewedContexts,verifyContextGroup,buildContextualRequest,requestContextual}=require('./contextual-provider.cjs');
+const {CONSENT,HISTORY_VERSION,canonicalScopes,authorizedReview,authorizedContextChat,fieldsForScopes,reduceContext,buildReviewedContexts,verifyContextGroup,buildContextualRequest,requestContextual}=require('./contextual-provider.cjs');
 const date=new Date().toISOString().slice(0,10);
 const auth={uid:'fixture',token:{email:'tester@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
 const planner={healthSnapshot:{series:{steps:[{date,value:5120}],exerciseMinutes:[{date,value:45}]}},goals:{steps:8000},mealEntries:{[date+'|0']:{name:'Oats',status:'eaten'}},privateNotes:'DO NOT SEND'};
@@ -35,5 +35,25 @@ test('provider receives reduced selected records and recent conversation only',a
  const input=JSON.parse(body.input);assert.deepEqual(input.conversation,messages);assert.equal(input.reviewedContexts.length,1);
  assert.ok(!body.input.includes('Oats'));assert.ok(!body.input.includes('DO NOT SEND'));assert.equal(body.tools,undefined);assert.equal(body.store,false);
  const result=await requestContextual(contexts,messages,{apiKey:'fake-test',fetchImpl:async(_url,opt)=>{assert.deepEqual(JSON.parse(opt.body),body);return{ok:true,json:async()=>({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:'2,880 steps remain.'}]}]})}}});
- assert.equal(result.mode,'live-contextual');
+ assert.equal(result.mode,'live-contextual');assert.equal(result.historyVersion,HISTORY_VERSION);
+});
+
+test('expanded history accepts seven complete prior exchanges without weakening consent or validation',()=>{
+ const a=buildReviewedContexts(planner,['activity'],date)[0];
+ const long=Array.from({length:15},(_,i)=>({role:i%2?'assistant':'user',text:i===1?'x'.repeat(6500):'turn '+i}));
+ const data={scopes:['activity'],date,digests:{activity:a.digest},consent:CONSENT,messages:long};
+ assert.deepEqual(authorizedContextChat(auth,data,auth.token.email).messages,long);
+ const body=buildContextualRequest([{scope:'activity',context:a.context}],long);
+ assert.deepEqual(JSON.parse(body.input).conversation,long);
+ assert.equal(body.store,false);assert.equal(body.tools,undefined);assert.equal(body.max_output_tokens,1800);
+ assert.match(body.instructions,/different date or category/);assert.match(body.instructions,/missing or partial inputs/);
+ for(const bad of [
+  [...long,{role:'assistant',text:'x'},{role:'user',text:'next'}],
+  long.map((m,i)=>i===1?{...m,text:'x'.repeat(7001)}:m),
+  long.map((m,i)=>i%2?{...m,text:'x'.repeat(6000)}:m),
+  long.map((m,i)=>i===1?{...m,text:'abc\u0000'}:m),
+  long.map((m,i)=>i===1?{...m,text:'private@example.invalid'}:m),
+ ]) assert.throws(()=>authorizedContextChat(auth,{...data,messages:bad},auth.token.email),{code:'invalid-argument'});
+ assert.throws(()=>authorizedContextChat(auth,{...data,uid:'other'},auth.token.email));
+ assert.throws(()=>authorizedContextChat(auth,{...data,consent:'wrong'},auth.token.email));
 });

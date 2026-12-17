@@ -2,10 +2,10 @@
 const {addPreferences,categoriesForScopes}=require('./preferences-provider.cjs');
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
 const {SCOPES,validateSelection,buildContext,digest,verifyReview}=require('./awareness-provider.cjs');
-const {validateMessages}=require('./conversation-provider.cjs');
 const {DEFAULT_MODEL,requestResponse}=require('./openai-provider.cjs');
-const {GUIDANCE}=require('./general-chat-provider.cjs');
+const {GUIDANCE,validateChatMessages}=require('./general-chat-provider.cjs');
 const CONSENT='context-chat-v1';
+const HISTORY_VERSION='expanded-v1';
 const SCOPE_ORDER=Object.keys(SCOPES), MAX_ROWS=16, MAX_CONTEXT_CHARS=5000;
 function fail(code,message){throw new GuardError(code,message);}
 function exact(value,keys){return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.hasOwn(value,k));}
@@ -24,7 +24,7 @@ function authorizedContextChat(auth,data,email){
  if(!exact(data,['scopes','date','digests','consent','messages'])||data.consent!==CONSENT)fail('failed-precondition','Approve the reviewed records first.');
  const scopes=canonicalScopes(data.scopes,data.date);
  if(!exact(data.digests,scopes)||scopes.some(s=>typeof data.digests[s]!=='string'||!/^[a-f0-9]{64}$/.test(data.digests[s])))fail('failed-precondition','Review the selected categories again.');
- return {scopes,date:data.date,digests:Object.fromEntries(scopes.map(s=>[s,data.digests[s]])),messages:validateMessages(data.messages)};
+ return {scopes,date:data.date,digests:Object.fromEntries(scopes.map(s=>[s,data.digests[s]])),messages:validateChatMessages(data.messages)};
 }
 function fieldsForScopes(scopes){return [...new Set(scopes.flatMap(s=>SCOPES[s].fields))];}
 // Keep the per-category reduction independent of group size so approved categories
@@ -44,16 +44,18 @@ function verifyContextGroup(reviewed,digests){
  return reviewed.map(({scope,context})=>({scope,context:verifyReview(context,digests[scope])}));
 }
 function buildContextualRequest(contexts,messages,model=DEFAULT_MODEL){
- const conversation=validateMessages(messages);
+ const conversation=validateChatMessages(messages);
  return {model,instructions:[
   GUIDANCE,
   'This is a read-only conversation with exactly the reviewed Basecamp data supplied by the server. Answer questions about those records and give useful recommendations, comparisons, alternatives and general explanations in the same conversation.',
   'Clearly distinguish what the reviewed records actually establish from general knowledge, estimates, suggestions or assumptions. Use the current reviewed records as authoritative if earlier chat disagrees. Do not infer hidden data, missing readings, unchecked modules, unreviewed dates, other accounts or what someone ate from a plan.',
+  'For follow-ups, resolve pronouns and references using the recent conversation, but use the selected category and explicit date on each reviewed context as the source of record truth. If an earlier answer describes a different date or category, do not treat it as current evidence. A row marked planned, pending, skipped, omitted, missing or unverified is not a completed activity. For comparisons or progress, use the actual recorded units, show the relevant calculation and mention any missing or partial inputs; do not extrapolate into an unreviewed period. Prioritize the recommendation or next step the user can act on and avoid restating every row.',
   'If the reviewed context is incomplete, say what is missing, then still help with the general part of the question where appropriate. Do not refuse general advice solely because a record is unavailable. Never present an estimated nutrition value or general suggestion as recorded evidence. Do not claim to execute any action.'
- ].join(' '),input:JSON.stringify({reviewedContexts:contexts,conversation}),reasoning:{effort:'none'},max_output_tokens:1400,store:false};
+ ].join(' '),input:JSON.stringify({reviewedContexts:contexts,conversation}),reasoning:{effort:'none'},max_output_tokens:1800,store:false};
 }
 async function requestContextual(contexts,messages,options={}){
- return requestResponse(addPreferences(buildContextualRequest(contexts,messages,options.model),options.preferences, categoriesForScopes(contexts.map(c=>c.scope))),{timeoutMs:45000,...options,mode:'live-contextual'});
+ const result=await requestResponse(addPreferences(buildContextualRequest(contexts,messages,options.model),options.preferences, categoriesForScopes(contexts.map(c=>c.scope))),{timeoutMs:45000,...options,mode:'live-contextual'});
+ return {...result,historyVersion:HISTORY_VERSION};
 }
-module.exports={CONSENT,canonicalScopes,authorizedReview,authorizedContextChat,fieldsForScopes,reduceContext,buildReviewedContexts,verifyContextGroup,buildContextualRequest,requestContextual};
+module.exports={CONSENT,HISTORY_VERSION,canonicalScopes,authorizedReview,authorizedContextChat,fieldsForScopes,reduceContext,buildReviewedContexts,verifyContextGroup,buildContextualRequest,requestContextual};
 
