@@ -1,0 +1,25 @@
+name: Basecamp 6.1.2 Unified Home tile sizes
+on:
+  push:
+    branches: [beta-intelligence-6.1.2-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release612.cjs review/test-email-auth612.cjs review/test-beta-onboarding.cjs review/test-guide612.cjs review/test-starter612.cjs review/test-briefing612.cjs review/test-notice-preferences612.cjs review/test-notice-actions612.cjs review/test-home-ai612.cjs review/test-workout-import612.cjs review/test-train-preview612.cjs review/test-notice-snooze612.cjs review/test-adaptive-briefing612.cjs review/test-evening-briefing612.cjs review/test-personal-insights612.cjs review/test-beta-experience612.cjs review/test-demo612.cjs review/test-day-pulse612.cjs review/test-notification-center612.cjs review/test-contextual-launch612.cjs review/test-automation-enablement612.cjs review/test-theme-pull612.cjs review/test-proactive612.cjs review/test-automation-home612.cjs review/test-long-review612.cjs review/test-home-actions612.cjs review/test-release-notes612.cjs review/test-home-grid612.cjs
+      - run: node review/demo-browser612.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-612
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-612/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions612.cjs
+      - run: node --test backend-612/intelligence-alpha/*.test.cjs
