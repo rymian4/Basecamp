@@ -1,0 +1,25 @@
+name: Basecamp 6.0.46 Settings update handoff
+on:
+  push:
+    branches: [beta-intelligence-6.0.46-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release646.cjs review/test-email-auth646.cjs review/test-beta-onboarding.cjs review/test-guide646.cjs review/test-starter646.cjs review/test-briefing646.cjs review/test-notice-preferences646.cjs review/test-notice-actions646.cjs review/test-home-ai646.cjs review/test-workout-import646.cjs review/test-train-preview646.cjs review/test-notice-snooze646.cjs review/test-adaptive-briefing646.cjs review/test-evening-briefing646.cjs review/test-personal-insights646.cjs review/test-beta-experience646.cjs review/test-demo646.cjs review/test-day-pulse646.cjs review/test-notification-center646.cjs review/test-contextual-launch646.cjs review/test-automation-enablement646.cjs review/test-theme-pull646.cjs
+      - run: node review/demo-browser646.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-646
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-646/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions646.cjs
+      - run: node --test backend-646/intelligence-alpha/*.test.cjs
