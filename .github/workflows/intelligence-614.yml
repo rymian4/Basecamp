@@ -1,0 +1,25 @@
+name: Basecamp 6.1.4 Purpose-built Home overview, weekly and Intelligence widgets
+on:
+  push:
+    branches: [beta-intelligence-6.1.4-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release614.cjs review/test-email-auth614.cjs review/test-beta-onboarding.cjs review/test-guide614.cjs review/test-starter614.cjs review/test-briefing614.cjs review/test-notice-preferences614.cjs review/test-notice-actions614.cjs review/test-home-ai614.cjs review/test-workout-import614.cjs review/test-train-preview614.cjs review/test-notice-snooze614.cjs review/test-adaptive-briefing614.cjs review/test-evening-briefing614.cjs review/test-personal-insights614.cjs review/test-beta-experience614.cjs review/test-demo614.cjs review/test-day-pulse614.cjs review/test-notification-center614.cjs review/test-contextual-launch614.cjs review/test-automation-enablement614.cjs review/test-theme-pull614.cjs review/test-proactive614.cjs review/test-automation-home614.cjs review/test-long-review614.cjs review/test-home-actions614.cjs review/test-release-notes614.cjs review/test-home-grid614.cjs
+      - run: node review/demo-browser614.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-614
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-614/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions614.cjs
+      - run: node --test backend-614/intelligence-alpha/*.test.cjs
