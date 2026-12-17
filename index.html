@@ -173,17 +173,37 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
    #landing .actions{margin-top:12px}
    #landing #bc-access-open{font-size:13px}
 
- </style>
-<link rel="stylesheet" href="./releases/6.0.39/intelligence-access.css">
-<link rel="stylesheet" href="./releases/6.0.39/email-auth.css">
+ /* No personal records are displayed before account verification. */
+#bc-launch{display:flex;flex:1;min-height:0;flex-direction:column;background:#f3f5f7;width:100%;margin:0;padding:0;max-width:none}
+body:not([data-launching]) #bc-launch{display:none!important}
+body[data-launching]{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body[data-launching]>header{background:#243447;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;min-height:58px}
+body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-launching] #back,body[data-launching] #landing{display:none!important}
+.bc-launch-main{flex:1;width:min(100%,760px);margin:0 auto;padding:18px 12px}
+.bc-launch-main p{font-size:13px;margin:0 0 16px;color:#637286}
+.bc-skeleton{background:#e2e8ef;border-radius:9px;height:15px}
+.bc-launch-greet{width:48%;height:23px;margin-bottom:22px}
+.bc-launch-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.bc-launch-actions span{height:68px;background:white;border:1px solid #dce3eb;border-radius:12px;display:grid;place-items:center}.bc-launch-actions i{height:30px;width:30px;border-radius:10px;background:#e2e8ef}
+.bc-launch-card{height:80px;background:#fff;border:1px solid #dce3eb;border-radius:14px;margin:10px 0;padding:16px}.bc-launch-card .bc-skeleton:first-child{width:45%;margin-bottom:10px}.bc-launch-card .bc-skeleton:last-child{width:65%;height:10px}
+.bc-launch-nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);padding:9px 4px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #dce3eb;text-align:center;gap:3px;color:#64758a;font-size:12px;font-weight:600}
+.bc-launch-nav span{padding:7px 2px;border-radius:10px}.bc-launch-nav span:first-child{background:#e5ecf3;color:#314357}.bc-launch-nav i{display:block;margin:0 auto 5px;width:22px;height:22px;border-radius:6px;background:#d6e0e9}
+#sync-recheck-status{font-size:13px;margin:7px 0 0}.bc-sync-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bc-sync-actions button{min-height:44px}
+</style>
+<link rel="stylesheet" href="./releases/6.0.40/intelligence-access.css">
+<link rel="stylesheet" href="./releases/6.0.40/email-auth.css">
 </head>
-<body data-release="6.0.39" data-editor-hash="11ee082381568a2134fa772bf9365f1033b0806e9eb0a4b39018f8aebb1741ff">
+<body data-launching data-release="6.0.40" data-editor-hash="11ee082381568a2134fa772bf9365f1033b0806e9eb0a4b39018f8aebb1741ff">
 <header>
  <strong id="brand">Basecamp</strong>
  <a href="./beta.html" id="back">Beta welcome</a>
  <div id="toolbar" hidden><button id="sync-details" type="button" aria-haspopup="dialog" aria-controls="activity-dialog" title="View sync details"><span id="sync-state" role="status">Synced</span><span aria-hidden="true">›</span></button><button id="update-dot" type="button" hidden aria-label="Install available Basecamp update">Update app ↑</button><button id="review" hidden>Review</button><button id="refresh" type="button">Reload</button><button id="close" type="button">Close</button></div>
  <p id="update-feedback" role="status" hidden></p>
 </header>
+<div id="bc-launch" aria-label="Opening Basecamp" aria-busy="true">
+ <div class="bc-launch-main"><p role="status">Opening your Basecamp…</p><div class="bc-skeleton bc-launch-greet" aria-hidden="true"></div><div class="bc-launch-actions" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div><div class="bc-launch-card" aria-hidden="true"><div class="bc-skeleton"></div><div class="bc-skeleton"></div></div><div class="bc-launch-card" aria-hidden="true"><div class="bc-skeleton"></div><div class="bc-skeleton"></div></div></div>
+ <div class="bc-launch-nav" aria-hidden="true"><span><i></i>Home</span><span><i></i>Fitness</span><span><i></i>Nutrition</span><span><i></i>H&amp;W</span><span><i></i>Life</span></div>
+</div>
 <main id="landing">
  <section>
   <div class="brand-art"><img src="./icons/basecamp-mountain-192.png" alt="" width="44" height="44"></div>
@@ -201,7 +221,7 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
   <div id="email-auth" class="bc-email-auth" hidden></div>
   <p id="recovery" hidden>This device has an unsaved draft for this account. <button id="forget" type="button">Discard draft</button></p>
   <p id="status" role="status" aria-live="polite">Getting ready…</p>
-  <p id="first-visit">First time here? <a href="./beta.html">Set up your invited account</a>.</p>
+  <p id="first-visit">First time here? <a href="./beta.html">Set up your invited account</a>. <a href="./demo.html">Try demo mode</a>.</p>
   <noscript>Basecamp needs JavaScript.</noscript>
  </section>
 </main>
@@ -211,19 +231,20 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  <h2 id="activity-title">Sync details</h2>
  <p id="signed-account"></p>
  <p id="activity-live" role="status"></p>
- <dl><dt>Last workout import</dt><dd id="activity-workout"></dd><dt>Latest health export</dt><dd id="activity-health"></dd></dl>
+ <dl><dt>Today’s workout</dt><dd id="activity-today"></dd><dt>Last workout import</dt><dd id="activity-workout"></dd><dt>Latest health export</dt><dd id="activity-health"></dd><dt>Last confirmed cloud read</dt><dd id="activity-cloud"></dd></dl>
+ <div class="bc-sync-actions"><button id="sync-recheck" type="button">Check sync now</button><button id="sync-train" type="button">Open Train</button></div><p id="sync-recheck-status" role="status"></p><p style="font-size:12px">Imports show recorded receipts, not Scheduler job health. Checking sync refreshes your saved planner; it does not run an import.</p>
  <p id="activity-warning" hidden></p>
  <p id="rest-note" hidden></p>
  <button id="protect-rest" type="button" hidden></button>
  <p id="rest-feedback" role="status"></p>
  <div id="release-tools">
-  <p class="app-build">App build 6.0.39</p>
+  <p class="app-build">App build 6.0.40</p>
   <p id="update-status" role="status"></p>
   <button id="update-check" type="button">Check for updates</button>
   <button id="update-install" class="primary" type="button" hidden>Update now</button>
   <button id="planner-backup" type="button">Download saved planner</button>
   <a id="beta-tools" href="./beta.html">Welcome &amp; guide</a>
-  <a id="preferences-tools" href="./setup.html">Profile &amp; preferences</a>
+  <a id="preferences-tools" href="./setup.html">Profile &amp; preferences</a><a id="demo-tools" href="./demo.html">Try demo mode</a>
   <button id="manage-session" type="button">Close planner &amp; manage account</button>
   <p id="account-note" role="status"></p>
   <details id="display-troubleshooting"><summary>Display troubleshooting</summary><p>Use this if the iPhone layout still looks wrong. It contains screen geometry and build information only.</p><pre id="display-report"></pre><button type="button" id="display-copy">Copy display details</button><p id="display-copy-status" role="status"></p></details>
@@ -246,8 +267,8 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  </div>
  <footer><button id="back-edit">Back</button><button id="save" class="primary">Save to Basecamp</button></footer>
 </dialog>
-<script src="./releases/6.0.39/intelligence-access.js"></script>
-<script type="module" src="./releases/6.0.39/alpha-connected.js"></script>
-<script type="module" src="./releases/6.0.39/display-diagnostics.js"></script>
+<script src="./releases/6.0.40/intelligence-access.js"></script>
+<script type="module" src="./releases/6.0.40/alpha-connected.js"></script>
+<script type="module" src="./releases/6.0.40/display-diagnostics.js"></script>
 </body>
 </html>

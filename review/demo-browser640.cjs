@@ -1,0 +1,57 @@
+'use strict';
+// Run the actual release pages at a temporary local origin, changing only the
+// fixed preview-port target to that origin. No remote auth or AI dependencies.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),{spawn}=require('node:child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'basecamp-demo-test-'));
+let chrome,server,ws;const pending=new Map(),sleep=ms=>new Promise(r=>setTimeout(r,ms));let seq=0;
+async function until(fn,label){for(let i=0;i<120;i++){try{const value=await fn();if(value)return value}catch{}await sleep(100)}throw Error('Timed out: '+label)}
+function call(method,params={}){return new Promise((resolve,reject)=>{const id=++seq,t=setTimeout(()=>{pending.delete(id);reject(Error(method+' timed out'))},10000);pending.set(id,{resolve:v=>{clearTimeout(t);resolve(v)},reject:e=>{clearTimeout(t);reject(e)}});ws.send(JSON.stringify({id,method,params}))})}
+async function ev(expression,contextId){const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,...(contextId?{contextId}:{})});if(result.exceptionDetails)throw Error(result.exceptionDetails.text+' '+result.exceptionDetails.exception?.description);return result.result.value}
+async function main(){
+ const root=process.cwd(),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
+ server=http.createServer((req,res)=>{
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const file=path.resolve(root,'.'+pathname);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end()}
+  let data=fs.readFileSync(file);
+  if(pathname.endsWith('/demo-app.js')){
+   const txt=data.toString(),needle='const html=await releaseEditor(await response.text());';
+   assert.ok(txt.includes(needle));data=txt.replace(needle,needle+'const localHtml=html.replace(\'"https://rymian4.github.io",[channel.port2]\',JSON.stringify(location.origin)+\',[channel.port2]\');').replace('frame.srcdoc=html;','frame.srcdoc=localHtml;');
+  }
+  res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');res.end(data);
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+ chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+dir,'--window-size=420,850','about:blank'],{stdio:'ignore'});
+ chrome.on('error',e=>console.error(e.message));
+ const port=await until(()=>fs.existsSync(path.join(dir,'DevToolsActivePort'))&&fs.readFileSync(path.join(dir,'DevToolsActivePort'),'utf8').split('\n')[0],'Chrome startup');
+ const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json(),tab=tabs.find(t=>t.type==='page');ws=new WebSocket(tab.webSocketDebuggerUrl);
+ await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
+ ws.addEventListener('message',({data})=>{const msg=JSON.parse(data),entry=pending.get(msg.id);if(!entry)return;pending.delete(msg.id);msg.error?entry.reject(Error(msg.error.message)):entry.resolve(msg.result)});
+ await call('Page.enable');await call('Runtime.enable');await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true});
+ await call('Page.navigate',{url:origin+'/demo.html'});
+ await until(()=>ev('!!document.getElementById("login")?.onclick'),'demo welcome');
+ await ev('document.getElementById("login").click();document.getElementById("ack").click();document.getElementById("activate").click()');
+ assert.equal(await ev('document.getElementById("finish").hidden'),false);
+ await ev('sessionStorage.setItem("real-account-sentinel","must stay");document.getElementById("open").click()');
+ await until(()=>ev('!document.getElementById("wizard")?.hidden&&!!document.getElementById("next")?.onclick'),'actual setup wizard');
+ await ev('[...document.querySelectorAll("#fields label.choice")].find(n=>n.textContent.includes("Nutrition")).querySelector("input").click();document.getElementById("next").click()');
+ assert.equal(await ev('document.getElementById("heading").textContent'),'Nutrition');
+ await ev('document.getElementById("next").click()');assert.equal(await ev('document.getElementById("heading").textContent'),'Review & finish');
+ await ev('document.getElementById("next").click()');await until(()=>ev('!document.getElementById("saved")?.hidden'),'local setup save');
+ assert.equal(await ev('JSON.parse(sessionStorage.getItem("basecamp.sandbox.demo.v1:planner")).preferences.basecampSetup.choices.focus.join(",")'),'nutrition');
+ await ev('document.querySelector("#saved a.primary").click()');
+ try{await until(()=>ev('document.getElementById("preview")&&!document.getElementById("preview").hidden'),'private planner loaded')}catch(error){throw Error(error.message+' / '+await ev('document.getElementById("demo-status")?.textContent'))}
+ assert.equal(await ev('sessionStorage.getItem("real-account-sentinel")'),'must stay');
+ assert.equal(await ev('document.querySelector("#preview iframe").getAttribute("sandbox")'),'allow-scripts allow-modals allow-forms');
+ const tree=await call('Page.getFrameTree'),child=tree.frameTree.childFrames?.[0]?.frame;
+ assert.ok(child,'planner iframe exists');
+ const {executionContextId}=await call('Page.createIsolatedWorld',{frameId:child.id,worldName:'demo-smoke'});
+ await until(()=>ev('!!document.getElementById("bc-guide-dialog")?.open',executionContextId),'guided walkthrough opens');
+ assert.match(await ev('document.getElementById("bc-guide-dialog").textContent',executionContextId),/Your dashboard/);
+ await ev('document.getElementById("bc-guide-dialog").close()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-first-use").querySelector("button.primary")?.textContent',executionContextId),'Add a meal');
+ await ev('document.getElementById("bc-first-use").querySelector("button.primary").click()',executionContextId);
+ await until(()=>ev('!!document.querySelector("dialog[open]")',executionContextId),'native meal editor opens');
+ console.log('PASS: real welcome, focus-based setup, local save, sandboxed planner, guided walkthrough and first meal action on mobile viewport.');
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();chrome?.kill();server?.close();setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true})}catch{}},1000)});
