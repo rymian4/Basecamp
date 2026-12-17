@@ -174,13 +174,15 @@ async function main(){
 
 
 
+ await sleep(100);
  // Real mixed cell sizing: square shortcut plus smaller neighbors, then
  // resize other actions and a data widget, save, and execute the native action.
  await ev('document.querySelector(".v6-home-customize").click()',executionContextId);
+ await until(()=>ev('document.getElementById("bc-home-grid-dialog").open&&document.querySelectorAll("#bc-grid-preview [data-tile-id]").length>0',executionContextId),'editor reopened with its saved tiles');
  const mixed=await ev(`(()=>{
   const p=document.getElementById('bc-grid-preview'),nodes=()=>[...p.querySelectorAll(':scope > [data-tile-id]')],find=id=>nodes().find(n=>n.dataset.tileId===id),
     add=id=>document.querySelector('[data-add-tile='+JSON.stringify(id)+']')?.click(),
-    select=id=>find(id).querySelector('.bc-grid-select-tile').click(),
+    select=id=>{const n=find(id);if(!n)throw Error('Missing editor tile '+id+'; current: '+nodes().map(x=>x.dataset.tileId).join(','));n.querySelector('.bc-grid-select-tile').click()},
     size=s=>document.querySelector('#bc-grid-sizes [data-size='+s+']').click(),
     moveTo=(id,i)=>{select(id);for(let n=0;n<100&&nodes().findIndex(x=>x.dataset.tileId===id)>i;n++)document.getElementById('bc-grid-prev').click()};
   if(!find('a:add-meal'))add('a:add-meal');

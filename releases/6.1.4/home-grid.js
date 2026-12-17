@@ -379,7 +379,7 @@ export function installHomeGrid(normalize,reconcile,applyLayout,move,dropTarget,
   p.onpointerup=e=>finish(e,true);p.onpointercancel=p.onlostpointercapture=e=>finish(e,false);
   d.addEventListener('cancel',e=>{if(drag){e.preventDefault();finish(null,false)}});
   window.addEventListener('blur',()=>{if(drag)finish(null,false)});
-  d.addEventListener('close',()=>{if(drag)finish(null,false);for(const a of animations.values())a.cancel();animations.clear();draft=[];selected='';tour=-1;document.querySelector('.v6-home-customize')?.focus({preventScroll:true})});
+  d.addEventListener('close',()=>{if(d.open)return;if(drag)finish(null,false);for(const a of animations.values())a.cancel();animations.clear();draft=[];selected='';tour=-1;document.querySelector('.v6-home-customize')?.focus({preventScroll:true})});
  }
  return {apply,open(walkthrough=false){init();open(walkthrough)}};
 }
