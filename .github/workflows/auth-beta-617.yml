@@ -14,12 +14,13 @@ jobs:
         with:
           node-version: '22'
       - run: node --test review/test-email-auth617.cjs review/test-beta-onboarding.cjs
-      - run: node test-intelligence-actions617.cjs
       - uses: actions/checkout@v4
         with:
           ref: '020681cac31b6f5f8758aaefcd1e108e0fea0a31'
           path: backend-617
           persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-617/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions617.cjs
       - run: node --test backend-617/intelligence-alpha/*.test.cjs
   rules:
     runs-on: ubuntu-latest
