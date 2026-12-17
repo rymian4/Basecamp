@@ -1,0 +1,25 @@
+name: Basecamp 6.0.50 Four-week goal and routine review
+on:
+  push:
+    branches: [beta-intelligence-6.0.50-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release650.cjs review/test-email-auth650.cjs review/test-beta-onboarding.cjs review/test-guide650.cjs review/test-starter650.cjs review/test-briefing650.cjs review/test-notice-preferences650.cjs review/test-notice-actions650.cjs review/test-home-ai650.cjs review/test-workout-import650.cjs review/test-train-preview650.cjs review/test-notice-snooze650.cjs review/test-adaptive-briefing650.cjs review/test-evening-briefing650.cjs review/test-personal-insights650.cjs review/test-beta-experience650.cjs review/test-demo650.cjs review/test-day-pulse650.cjs review/test-notification-center650.cjs review/test-contextual-launch650.cjs review/test-automation-enablement650.cjs review/test-theme-pull650.cjs review/test-proactive650.cjs review/test-automation-home650.cjs review/test-long-review650.cjs
+      - run: node review/demo-browser650.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-650
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-650/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions650.cjs
+      - run: node --test backend-650/intelligence-alpha/*.test.cjs
