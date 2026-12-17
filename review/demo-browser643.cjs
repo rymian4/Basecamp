@@ -64,7 +64,7 @@ async function main(){
  await until(()=>ev('sessionStorage.getItem("basecamp.sandbox.demo.v1:planner").includes("Demo lunch")'),'native edit saved to isolated session');
  assert.equal(await ev('sessionStorage.getItem("real-account-sentinel")'),'must stay');
  // The Intelligence label and notification bell are distinct visible controls.
- assert.equal(await ev('getComputedStyle(document.querySelector("#alpha-intelligence span")).display',executionContextId),'inline');
+ assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
  assert.equal(await ev('document.querySelector("#alpha-intelligence span").textContent',executionContextId),'Intelligence');
  await ev('document.getElementById("alpha-intelligence").click()',executionContextId);
  await until(()=>ev('document.getElementById("demo-ai-dialog").open'),'Intelligence opens independently');
@@ -72,7 +72,7 @@ async function main(){
  await ev('document.getElementById("demo-ai-done").click()');
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:3,mobile:true});
  await until(()=>ev('innerWidth<=320',executionContextId),'narrow phone viewport');
- assert.equal(await ev('getComputedStyle(document.querySelector("#alpha-intelligence span")).display',executionContextId),'inline');
+ assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
  assert.equal(await ev('(()=>{const a=document.querySelector(".hub-brand").getBoundingClientRect(),b=document.getElementById("alpha-intelligence").getBoundingClientRect(),c=document.getElementById("app-settings-toggle").getBoundingClientRect();return a.right<=b.left+1&&c.right<=innerWidth+1})()',executionContextId),true);
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true});
  // The notification center is in the persistent header, not the Home layout.
