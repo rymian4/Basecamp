@@ -18,6 +18,10 @@ const COMMAND_FIELDS={
 const HABIT_ACTIONS=new Set(['complete_habit','miss_habit','complete_habit_category']);
 const CUSTOM_ACTIONS=new Set(['add_custom_item','complete_custom_item']);
 const MAX_HABIT_BATCH=20;
+// Only independent, reversible-by-app additions and check-ins are eligible.
+// All entries use the existing native action validators and review machinery.
+const BATCH_TYPES=Object.freeze(['add_task','complete_task','add_grocery','complete_habit','add_custom_item','complete_custom_item','log_meal','complete_exercise','log_workout_set']);
+const MAX_BATCH=5;
 function fail(code,message){throw new GuardError(code,message);}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));}
 function exact(x,keys){return plain(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));}
@@ -35,6 +39,13 @@ function cleanLabel(x){
  return x.trim().replace(/\s+/g,' ');
 }
 function validateCommand(command,now=Date.now()){
+ if(plain(command)&&command.type==='batch_actions'){
+  if(!exact(command,['type','commands'])||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>MAX_BATCH||Array.from(command.commands).some(c=>!plain(c)||!BATCH_TYPES.includes(c.type)))fail('invalid-argument','Combine two to five supported independent changes. No change was made.');
+  const commands=command.commands.map(c=>validateCommand(c,now));
+  // A next-set reference may depend on another change; require a specific set.
+  if(commands.some(c=>c.type==='log_workout_set'&&c.setNumber===null))fail('invalid-argument','Specify the set number for a combined request. No change was made.');
+  return {type:'batch_actions',commands};
+ }
  if(!plain(command)||typeof command.type!=='string'||!Object.hasOwn(COMMAND_FIELDS,command.type)||!exact(command,COMMAND_FIELDS[command.type]))fail('invalid-argument','That action is not supported in this Alpha.');
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.validateCommand(command,now,{validateDate,dateValue,cleanLabel});
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.validateCommand(command,now,{validateDate,dateValue,cleanLabel});
@@ -70,6 +81,7 @@ function recordMap(planner,key){
  return v;
 }
 function fieldsFor(command){
+ if(command.type==='batch_actions')return [...new Set(command.commands.flatMap(fieldsFor))];
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.fieldsFor();
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.fieldsFor(command);
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.fieldsFor(command);
@@ -137,6 +149,7 @@ function customPlan(planner,command,reviewId){
 }
 function buildPlan(planner,command,reviewId){
  if(!plain(planner)||!UUID.test(reviewId))fail('failed-precondition','The saved planner format is not supported. No change was made.');
+ if(command.type==='batch_actions')return buildBatchPlan(planner,command,reviewId);
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.buildPlan(planner,command,reviewId,{hash,recordMap,cleanLabel});
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.buildPlan(planner,command,reviewId,{hash,recordMap});
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.buildPlan(planner,command,reviewId,{hash,recordMap});
@@ -164,6 +177,47 @@ function buildPlan(planner,command,reviewId){
  // Include the entire target in the proof, but do not send its hidden fields to the client.
  return {summary:{type:'complete_task',title:cleanLabel(item.title),list:'To-Dos',detail:item.date+' · mark complete'},path:['data','todoCompletions',key],targetHash:hash(item)};
 }
+// Derive stable, distinct record IDs from the review ID; never let the model
+// choose document IDs. The same IDs are used at preview and confirmation.
+function childId(reviewId,index){const x=hash([reviewId,index]);return `${x.slice(0,8)}-${x.slice(8,12)}-4${x.slice(13,16)}-8${x.slice(17,20)}-${x.slice(20,32)}`;}
+const normalizeKey=s=>s.toLocaleLowerCase('en-US');
+function addKey(c){
+ if(c.type==='add_grocery')return JSON.stringify([c.type,normalizeKey(c.name)]);
+ if(c.type==='add_task')return JSON.stringify([c.type,normalizeKey(c.title),c.date]);
+ if(c.type==='add_custom_item')return JSON.stringify([c.type,normalizeKey(c.list),normalizeKey(c.name)]);
+ return null;
+}
+function overlap(a,b){return a.slice(0,Math.min(a.length,b.length)).every((v,i)=>v===b[i]);}
+function buildBatchPlan(planner,command,reviewId){
+ const seen=new Set(),paths=[],parts=[];
+ for(const [i,c] of command.commands.entries()){
+  const key=addKey(c);if(key&&seen.has(key))fail('invalid-argument','A combined request contains duplicate or overlapping changes. No change was made.');if(key)seen.add(key);
+  const plan=buildPlan(planner,c,childId(reviewId,i));
+  // All plans are resolved against the same original snapshot. Do not allow
+  // write dependencies or overlapping writes; multiple grocery additions are
+  // the sole exception, and are combined into one array write below.
+  if(c.type!=='add_grocery')for(const path of plan.writes?plan.writes.map(w=>w.path):[plan.path]){
+   if(paths.some(p=>overlap(p,path)))fail('invalid-argument','A combined request contains duplicate or overlapping changes. No change was made.');paths.push(path);
+  }
+  parts.push(plan);
+ }
+ const groceryCount=command.commands.filter(c=>c.type==='add_grocery').length;
+ if(groceryCount&&planner.groceries.length+groceryCount>1500)fail('failed-precondition','The grocery list is unavailable or too large. No change was made.');
+ const actions=parts.map(p=>{const {type,title,list,detail,rows}=p.summary;return {type,title,list,detail,...(rows?{rows}:{})};});
+ return {summary:{type:'batch_actions',title:parts.length+' changes',list:'Basecamp',detail:'All changes are saved together, or none are saved.',actions},parts};
+}
+function materialize(plan,command,planner,stamp){
+ return plan.writes?plan.writes.map(w=>w.operation==='delete'?{path:w.path,remove:true}:{path:w.path,value:w.operation==='stamp'?stamp:w.value}):[{path:plan.path,value:command.type==='add_grocery'?[...planner.groceries,plan.item]:command.type==='add_task'?plan.item:stamp}];
+}
+function materializeBatch(plan,command,planner,stamp){
+ const writes=[],groceries=[];
+ for(const [i,c] of command.commands.entries()){
+  const part=plan.parts[i];
+  if(c.type==='add_grocery')groceries.push(part.item);else writes.push(...materialize(part,c,planner,stamp));
+ }
+ if(groceries.length)writes.push({path:['data','groceries'],value:[...planner.groceries,...groceries]});
+ return writes;
+}
 function createReview(command,planner,now=Date.now(),id=randomUUID()){
  const plan=buildPlan(planner,command,id);
  return {record:{reviewId:id,commandHash:hash(command),planHash:hash(plan),expiresAt:now+REVIEW_TTL_MS,status:'pending'},summary:plan.summary};
@@ -181,10 +235,11 @@ function confirmPlan(record,reviewId,command,planner,now=Date.now()){
  if(hash(plan)!==record.planHash)fail('failed-precondition','The target changed after review. Ask again before confirming.');
  if(command.type==='plan_groceries'&&!plan.writes.length)fail('failed-precondition','There are no new grocery items to save.');
  const stamp=new Date(now).toISOString();
- const writes=plan.writes?plan.writes.map(w=>w.operation==='delete'?{path:w.path,remove:true}:{path:w.path,value:w.operation==='stamp'?stamp:w.value}):[{path:plan.path,value:command.type==='add_grocery'?[...planner.groceries,plan.item]:command.type==='add_task'?plan.item:stamp}];
+ const writes=command.type==='batch_actions'?materializeBatch(plan,command,planner,stamp):materialize(plan,command,planner,stamp);
  return {writes,record:{...record,status:'committed'},replayed:false};
 }
 function validateMealPlanningSelection(payload,now=Date.now()){return nutrition.validateMealPlanningSelection(payload,now,{validateDate,dateValue});}
 function validateWorkoutPlanningSelection(payload,now=Date.now()){return workout.validatePlanningSelection(payload,now,{validateDate,dateValue});}
 function validateWorkoutDraft(draft,today,now=Date.now()){return workout.validateExerciseDraft(draft,today,now,{validateDate,dateValue,cleanLabel});}
-module.exports={validateMealPlanningSelection,validateWorkoutPlanningSelection,validateWorkoutDraft,ACTION_LIMITS,REVIEW_TTL_MS,validateCommand,authorizePreview,authorizeConfirm,fieldsFor,sessionKey,buildPlan,createReview,checkReview,confirmPlan};
+module.exports={validateMealPlanningSelection,validateWorkoutPlanningSelection,validateWorkoutDraft,ACTION_LIMITS,REVIEW_TTL_MS,BATCH_TYPES,MAX_BATCH,validateCommand,authorizePreview,authorizeConfirm,fieldsFor,sessionKey,buildPlan,createReview,checkReview,confirmPlan};
+

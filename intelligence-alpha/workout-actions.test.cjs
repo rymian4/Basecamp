@@ -11,6 +11,16 @@ const workout=()=>({workoutRemovedDates:{},workoutLogs:{[date]:{title:'Upper bod
 const cmd=(fields={})=>validateCommand({type:'log_workout_set',exercise:'bench press',date,today:date,setNumber:2,actuals:{weight:{value:135,unit:'lb'},reps:10},...fields},now);
 const review=(c,p)=>createReview(c,p,now,id);
 const commit=(r,c,p)=>confirmPlan(r.record,id,c,p,now+1000);
+test('combined named exercise check-ins preserve actuals, reject overlapping writes and require exact sets',()=>{
+ const p=workout(),set=cmd(),mobility={type:'complete_exercise',exercise:'Mobility Session',date,today:date};
+ const command=validateCommand({type:'batch_actions',commands:[set,mobility]},now),r=review(command,p),out=commit(r,command,p);
+ assert.deepEqual(out.writes.map(w=>w.path),[['data','workoutLogs',date,'sets','bench'],['data','workoutLogs',date,'sets','mobility']]);
+ assert.equal(out.writes[0].value[1].weight,135);assert.deepEqual(out.writes[1].value,[{done:true}]);
+ assert.ok(r.summary.actions[0].rows.some(x=>x.value.includes('135 lb')));
+ assert.throws(()=>review(validateCommand({type:'batch_actions',commands:[set,cmd({setNumber:3})]},now),p),/overlapping changes/);
+ assert.throws(()=>validateCommand({type:'batch_actions',commands:[cmd({setNumber:null}),mobility]},now),/Specify the set number/);
+ p.workoutLogs[date].sets.mobility=[{done:true}];assert.throws(()=>commit(r,command,p),/target changed/);
+});
 test('log a set updates only native exercise array, protects neighbors, shows exact values and unit',()=>{
  const p=workout(),c=cmd(),r=review(c,p),out=commit(r,c,p);
  assert.deepEqual(fieldsFor(c),['data.workoutLogs','data.workoutRemovedDates']);
@@ -192,3 +202,4 @@ test('stale workout generation review cannot overwrite intervening logs or a new
  const old=workout();old.workoutLogs[date].sets={};const replace=newPlan({mode:'replace'}),rr=review(replace,old);
  old.workoutLogs[date].notes='changed';assert.throws(()=>commit(rr,replace,old),/target changed/);
 });
+

@@ -30,6 +30,37 @@ function makeHarness(){
  const confirm=data=>exports.basecampIntelligenceActionConfirm({auth,data});
  return {db,docs,writes,reads,calls,preview,confirm,exports,plannerPath,day};
 }
+test('combined grocery, to-do, habit and meal changes preview narrowly and commit atomically once',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;
+ p.todoItems.water={id:'water',title:'Drink water',type:'habit',date:h.day,frequency:'days',interval:1};
+ p.mealEntries={[h.day+'|0']:{name:'Oats',mealType:'Breakfast',status:'planned',calories:350}};
+ const command={type:'batch_actions',commands:[{type:'add_grocery',name:'Eggs'},{type:'add_grocery',name:'Bread'},{type:'add_task',title:'Call dentist',date:h.day},{type:'complete_habit',title:'Drink water',today:h.day},{type:'log_meal',target:'Breakfast',date:h.day,today:h.day}]};
+ const before=structuredClone(p),review=await h.preview({command});
+ assert.deepEqual(h.docs.get(h.plannerPath).data,before);assert.equal(review.summary.actions.length,5);
+ const mask=h.reads.find(r=>r.mask).mask;assert.ok(mask.includes('data.groceries')&&mask.includes('data.todoItems')&&mask.some(x=>x==='data.mealEntries'));assert.ok(!mask.includes('data.workoutLogs'));
+ assert.equal(mask.length,new Set(mask).size);
+ const payload={command,reviewId:review.reviewId,confirm:true};h.db.failCommit=true;
+ await assert.rejects(h.confirm(payload),{code:'unavailable'});assert.deepEqual(h.docs.get(h.plannerPath).data,before);
+ // An unrelated grocery change is retained; the actual targets remain the same.
+ h.docs.get(h.plannerPath).data.groceries.push({id:'apple',name:'Apple',category:'Other',qty:'',checked:false});
+ assert.equal((await h.confirm(payload)).replayed,false);const after=h.docs.get(h.plannerPath).data;
+ assert.deepEqual(after.groceries.map(r=>r.name),['Milk','Apple','Eggs','Bread']);assert.equal(new Set(after.groceries.map(r=>r.id)).size,4);
+ assert.equal(Object.values(after.todoItems).find(r=>r.title==='Call dentist').type,'task');assert.ok(after.todoCompletions['water|'+h.day]);
+ assert.equal(after.mealEntries[h.day+'|0'].status,'eaten');assert.equal(after.mealEntries[h.day+'|0'].calories,350);assert.deepEqual(after.workoutLogs,before.workoutLogs);
+ assert.equal(h.writes.filter(w=>w.path===h.plannerPath&&w.field?.join('.')==='data.groceries').length,1);
+ const saved=structuredClone(after);assert.equal((await h.confirm(payload)).replayed,true);assert.deepEqual(h.docs.get(h.plannerPath).data,saved);
+});
+test('combined request fails closed for invalid member, overlap, duplicate, changed target, or changed command',async()=>{
+ const h=makeHarness(),p=h.docs.get(h.plannerPath).data;p.todoItems.task={id:'task',title:'Check mail',type:'task',date:h.day};
+ const add={type:'add_grocery',name:'Eggs'},complete={type:'complete_task',title:'Check mail',today:h.day},wrap=(...commands)=>({type:'batch_actions',commands});
+ for(const command of [wrap(add),wrap(add,{...add,name:'eggs'}),wrap(complete,complete),wrap(add,wrap(add,complete)),wrap(add,{type:'remove_planned_meal',target:'Lunch',date:h.day,today:h.day}),wrap(add,{...complete,uid:'other'}),wrap(add,add,add,add,add,add)])await assert.rejects(h.preview({command}));
+ assert.equal(h.writes.filter(r=>r.path===h.plannerPath).length,0);
+ const command=wrap(add,complete),r=await h.preview({command});
+ await assert.rejects(h.confirm({command:wrap({...add,name:'Bread'},complete),reviewId:r.reviewId,confirm:true}),{code:'failed-precondition'});
+ h.docs.get(h.plannerPath).data.todoItems.task.title='Changed';const changed=structuredClone(h.docs.get(h.plannerPath));
+ await assert.rejects(h.confirm({command,reviewId:r.reviewId,confirm:true}),{code:'failed-precondition'});assert.deepEqual(h.docs.get(h.plannerPath),changed);
+ assert.equal(h.writes.filter(r=>r.path===h.plannerPath).length,0);
+});
 test('callable preview only reads target fields; confirm updates native field and receipt; replay is a no-op',async()=>{
  const h=makeHarness(),command={type:'add_task',title:'Call dentist',date:h.day},before=structuredClone(h.docs.get(h.plannerPath));
  const review=await h.preview({command});assert.equal(review.mode,'action-review-only');assert.deepEqual(h.docs.get(h.plannerPath),before);assert.equal(h.writes.filter(r=>r.path===h.plannerPath).length,0);assert.deepEqual(h.reads.find(r=>r.mask).mask,['data.todoItems']);
@@ -367,7 +398,16 @@ test('private beta callables isolate planner records and action receipts; revoca
  assert.equal(h.docs.get(h.plannerPath).data.groceries[0].name,'Milk');
  assert.ok(h.docs.has('basecampIntelligenceAlphaUsage/beta-action-usage-one'));
  assert.ok(h.docs.has('basecampIntelligenceAlphaUsage/beta-action-usage-two'));
+ const combined={type:'batch_actions',commands:[{type:'add_grocery',name:'Beta eggs'},{type:'add_task',title:'Beta task',date:h.day}]};
+ const reviewedBatch=await preview({auth:first,data:{command:combined}});
+ await assert.rejects(confirm({auth:second,data:{reviewId:reviewedBatch.reviewId,command:combined,confirm:true}}),{code:'failed-precondition'});
+ await confirm({auth:first,data:{reviewId:reviewedBatch.reviewId,command:combined,confirm:true}});
+ assert.deepEqual(h.docs.get('users/one/planner/main').data.groceries.map(r=>r.name),['Beta sample','Beta eggs']);
+ assert.equal(Object.values(h.docs.get('users/one/planner/main').data.todoItems)[0].title,'Beta task');
+ assert.deepEqual(h.docs.get('users/two/planner/main').data.groceries,[]);assert.deepEqual(h.docs.get('users/two/planner/main').data.todoItems,{});
  h.docs.get('basecampBetaMembers/one').active=false;
+ await assert.rejects(preview({auth:first,data:{command:combined}}),{code:'permission-denied'});
  await assert.rejects(preview({auth:first,data:{command}}),{code:'permission-denied'});
  await assert.rejects(open({auth:first,data:{acknowledged:true}}),{code:'permission-denied'});
 });
+

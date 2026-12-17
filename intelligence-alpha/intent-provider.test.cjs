@@ -5,6 +5,13 @@ const today='2026-12-15',now=Date.parse(today+'T18:00:00Z'),email='tester@exampl
 const auth={uid:'owner',token:{email,email_verified:true,firebase:{sign_in_provider:'google.com'}}};
 const payload={message:'i had an afternoon snack of a wendys spicy chicken sandwhich and medium fries',today,consent:'intent-route-v1'};
 const parse=x=>parseIntent(JSON.stringify(x),today,now);
+test('intent batches are bounded, exact, independent and never write',()=>{
+ const add={type:'add_grocery',name:'Eggs'},task={type:'add_task',title:'Call dentist',date:today},meal={type:'log_meal',target:'Lunch',date:today};
+ const wrap=(...commands)=>({kind:'action',command:{type:'batch_actions',commands}});
+ assert.deepEqual(parse(wrap(add,task,meal)).command,{type:'batch_actions',commands:[add,task,{...meal,today}]});
+ for(const invalid of [wrap(add),wrap(add,add,add,add,add,add),wrap(add,{...meal,today}),wrap(add,{...add,uid:'other'}),wrap(add,{type:'finish_workout',date:today}),wrap(add,{type:'log_workout_set',exercise:'Bench press',setNumber:null,date:today,actuals:null}),wrap(add,wrap(add,task).command)])assert.throws(()=>parse(invalid),{code:'invalid-intent'});
+ const body=buildIntentRequest({message:'Add eggs and log lunch',today});assert.match(body.instructions,/Do not invent, infer or silently drop/);assert.equal(body.store,false);assert.equal(body.tools,undefined);
+});
 test('intent requires owner, exact consent and a valid current date; rejects sensitive input',()=>{
  assert.deepEqual(authorizeIntent(auth,payload,email,now),{message:payload.message,today});
  for(const data of [{...payload,consent:'no'},{...payload,uid:'owner'},{...payload,today:'2025-02-01'},{...payload,message:'a@example.invalid'},{...payload,message:'https://example.invalid'},Object.assign(Object.create({today}),{message:payload.message,consent:payload.consent})])assert.throws(()=>authorizeIntent(auth,data,email,now));
@@ -77,3 +84,4 @@ test('explicit meal substitution request has bounded replacement mode and still 
 
  assert.throws(()=>parse({kind:'action',command:{type:'replace_planned_meals',date:today,meals:[]}}),{code:'invalid-intent'});
 });
+
