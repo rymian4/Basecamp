@@ -17,7 +17,7 @@ test('general chat is verified-owner only, has explicit consent and accepts only
 test('general request uses only conversation, non-stored, no tools or planner records, and advice-friendly instructions',()=>{
  const request=buildGeneralChatRequest(messages);
  assert.deepEqual(JSON.parse(request.input),{conversation:messages});assert.equal(request.store,false);assert.equal(request.tools,undefined);assert.ok(request.max_output_tokens>=1500);
- assert.match(request.instructions,/general questions/);assert.match(request.instructions,/No Basecamp records/);assert.match(request.instructions,/Never claim you logged/);
+ assert.match(request.instructions,/general questions/);assert.match(request.instructions,/No Basecamp records/);assert.match(request.instructions,/Never claim you logged/);assert.match(request.instructions,/cannot create a review, confirmation, draft, card, button/);assert.match(request.instructions,/Never say that a review is ready/);assert.match(request.instructions,/Do not repeat questions/);
  const personal=buildContextualRequest([{scope:'fitness',context:{rows:[{label:'Workout',value:'Push'}]}}],messages);
  assert.ok(personal.max_output_tokens>550);assert.match(personal.instructions,/recommendations, comparisons, alternatives/);assert.match(personal.instructions,/still help with the general part/);assert.deepEqual(JSON.parse(personal.input).conversation,messages);
 });

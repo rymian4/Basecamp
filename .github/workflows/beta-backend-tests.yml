@@ -1,7 +1,7 @@
 name: Private beta backend checks
 on:
   push:
-    branches: [beta-6.0.1-backend]
+    branches: [beta-6.0.1-backend, beta-6.0.5-intelligence-backend]
 permissions:
   contents: read
 jobs:
