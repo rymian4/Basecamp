@@ -1,0 +1,24 @@
+name: Basecamp 6.0.34 Simplified workout preview
+on:
+  push:
+    branches: [beta-intelligence-6.0.34-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release634.cjs review/test-email-auth634.cjs review/test-beta-onboarding.cjs review/test-guide634.cjs review/test-starter634.cjs review/test-briefing634.cjs review/test-notice-preferences634.cjs review/test-notice-actions634.cjs review/test-home-ai634.cjs review/test-workout-import634.cjs review/test-train-preview634.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-634
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-634/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions634.cjs
+      - run: node --test backend-634/intelligence-alpha/*.test.cjs
