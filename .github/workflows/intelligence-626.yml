@@ -1,0 +1,24 @@
+name: Basecamp 6.0.26 Habit and routine creation
+on:
+  push:
+    branches: [beta-intelligence-6.0.26-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release626.cjs review/test-email-auth626.cjs review/test-beta-onboarding.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-626
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-626/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions626.cjs
+      - run: node --test backend-626/intelligence-alpha/*.test.cjs
