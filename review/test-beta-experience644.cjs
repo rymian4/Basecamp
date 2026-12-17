@@ -64,5 +64,5 @@ test('complete release preserves manual JSON import, date-scoped add forms, inte
  assert.match(out,/matchMedia\('\(max-width:700px\), \(pointer:coarse\) and \(max-height:500px\)'\)/);
  assert.match(out,/<\/main><\/div><nav id="app-bottom-nav"/);
  assert.match(fs.readFileSync('setup.html','utf8'),/href="\.\/">Open Basecamp/);
- assert.match(fs.readFileSync('releases/6.0.44/setup-flow.js','utf8'),/Settings → Personalize Basecamp/);
+ assert.match(fs.readFileSync('releases/6.0.44/setup-flow.js','utf8'),/Settings → Profile & interests/);
 });

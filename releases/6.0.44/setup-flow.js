@@ -53,7 +53,7 @@ function privateFields(root){
  }
  number(metric?'Current weight (kg)':'Current weight (lb)','personal-weight',p.weightKg===null?null:Math.round((metric?p.weightKg:p.weightKg/0.45359237)*10)/10,metric?20:44,metric?400:882,'any',v=>p.weightKg=v===null?null:metric?v:v*0.45359237);
  const gender=el('div','','field'),label=el('label','Gender'),select=el('select');label.htmlFor=select.id='personal-gender';for(const [value,title] of GENDERS){const o=el('option',title);o.value=value;select.append(o);}select.value=p.gender;select.onchange=()=>{p.gender=select.value;status();};gender.append(label,select);box.append(gender);
- const note=el('small','You can change or clear these details anytime in Personalize Basecamp. No date of birth is needed.');
+ const note=el('small','You can change or clear these details anytime in Settings → Profile & interests. No date of birth is needed.');
  box.append(note);
  const clear=el('button','Clear personal details','secondary');clear.type='button';clear.onclick=()=>{profile.personal=normalizePrivateProfile();const open=box.open;const parent=box.parentNode;box.remove();if(parent){privateFields(parent);parent.lastElementChild.open=open;}status('Personal details will be cleared when you save.');};box.append(clear);
  root.append(box);
@@ -111,7 +111,7 @@ function summary(root){
   box.append(el('p','One-item tasks and lists, habit check-ins, existing meals and individual workout sets can save when you send an exact request. Generated plans, replacements, batches and AI-interpreted requests still need review. You can change this on this device in Intelligence.'));
   root.append(box);
  }
- root.append(el('p','You can change setup later in Settings → Personalize Basecamp.'));
+ root.append(el('p','You can change setup later in Settings → Profile & interests. After saving, the optional walkthrough covers personal automations, Intelligence access, notifications, and appearance and navigation.'));
 }
 function render(){
  const sequence=steps(),s=sequence[step];$('heading').textContent=s.name;$('description').textContent=s.description;$('stepLabel').textContent='Setup · '+(step+1)+' of '+steps().length;

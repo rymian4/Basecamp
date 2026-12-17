@@ -96,7 +96,7 @@ async function main(){
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:3,mobile:true});
  await until(()=>ev('innerWidth<=320',executionContextId),'narrow phone viewport');
  assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
- assert.equal(await ev('(()=>{const a=document.querySelector(".hub-brand").getBoundingClientRect(),b=document.getElementById("alpha-intelligence").getBoundingClientRect(),c=document.getElementById("app-settings-toggle").getBoundingClientRect();return a.right<=b.left+1&&c.right<=innerWidth+1})()',executionContextId),true);
+ await until(()=>ev('(()=>{const a=document.querySelector(".hub-brand").getBoundingClientRect(),b=document.getElementById("alpha-intelligence").getBoundingClientRect(),c=document.getElementById("app-settings-toggle").getBoundingClientRect();return a.right<=b.left+1&&c.right<=innerWidth+1})()',executionContextId),'narrow header controls fit');
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true});
  // The notification center is in the persistent header, not the Home layout.
  await ev('document.querySelector(\'#app-bottom-nav [data-app-tab="meals"]\').click()',executionContextId);
