@@ -372,10 +372,10 @@ export function installHomeGrid(normalize,reconcile,applyLayout,move,dropTarget,
   if(detailKey||document.querySelector('dialog[open]'))return;
   const node=document.querySelector('#home-dashboard [data-bc-tile="c:'+k+'"]'),card=node?.querySelector(':scope > .home-card');
   if(!node||!card)return;
-  const d=initDetail();detailKey=k;detailHomeTop=window.scrollY;detailHomeLeft=window.scrollX;
+  const d=initDetail();detailKey=k;detailHomeTop=bcScrollY();detailHomeLeft=bcScrollX();
   $('bc-widget-detail-title').textContent=label('c:'+k);
   d.showModal();mountDetail(node,card);$('bc-widget-detail-body').scrollTop=0;$('bc-widget-detail-done').focus({preventScroll:true});
-  if(window.scrollY!==detailHomeTop||window.scrollX!==detailHomeLeft)window.scrollTo({top:detailHomeTop,left:detailHomeLeft,behavior:'instant'});
+  if(bcScrollY()!==detailHomeTop||bcScrollX()!==detailHomeLeft)bcScrollTo({top:detailHomeTop,left:detailHomeLeft,behavior:'instant'});
  }
  function closeDetail(restoreFocus=true){
   if(!detailKey)return;
@@ -386,7 +386,7 @@ export function installHomeGrid(normalize,reconcile,applyLayout,move,dropTarget,
   if(d?.open)d.close();
   if(restoreFocus&&!$('home')?.hidden){
    document.querySelector('#home-dashboard [data-bc-tile="c:'+k+'"] :is(.bc-grid-compact,.bc-intel-open)')?.focus({preventScroll:true});
-   if(window.scrollY!==detailHomeTop||window.scrollX!==detailHomeLeft)window.scrollTo({top:detailHomeTop,left:detailHomeLeft,behavior:'instant'});
+   if(bcScrollY()!==detailHomeTop||bcScrollX()!==detailHomeLeft)bcScrollTo({top:detailHomeTop,left:detailHomeLeft,behavior:'instant'});
   }
  }
  function moduleDesigned(tile,container,layout=homeLayout){

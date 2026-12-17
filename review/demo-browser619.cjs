@@ -379,9 +379,9 @@ async function main(){
 
  // Compact task and habit widgets never perform an ambiguous check-off.
  assert.equal(await ev(`!!document.querySelector('[data-module-widget="todos"] .bc-module-action, [data-module-widget="habits"] .bc-module-action')`,executionContextId),false);
- const beforeDetail=await ev(`(()=>{const t=document.querySelector('[data-bc-tile="c:todos"]');t.scrollIntoView({block:"center",behavior:"instant"});const r=t.getBoundingClientRect();return {top:window.scrollY,h:r.height,w:r.width,row:t.dataset.slotRow,size:t.dataset.bcSize}})()`,executionContextId);
+ const beforeDetail=await ev(`(()=>{const t=document.querySelector('[data-bc-tile="c:todos"]');t.scrollIntoView({block:"center",behavior:"instant"});const r=t.getBoundingClientRect();return {top:document.getElementById("bc-mobile-scroll").scrollTop,h:r.height,w:r.width,row:t.dataset.slotRow,size:t.dataset.bcSize}})()`,executionContextId);
  await ev(`document.querySelector('[data-module-widget="todos"] .bc-module-open').click()`,executionContextId);
- const sheet=await ev(`(()=>{const t=document.querySelector('[data-bc-tile="c:todos"]'),r=t.getBoundingClientRect(),d=document.getElementById("bc-widget-detail"),b=d.getBoundingClientRect(),head=d.querySelector("header"),body=document.getElementById("bc-widget-detail-body");return {open:d.open,top:window.scrollY,h:r.height,w:r.width,row:t.dataset.slotRow,size:t.dataset.bcSize,bottom:Math.abs(b.bottom-innerHeight),bodyFit:body.scrollWidth<=body.clientWidth+1,header:head.getBoundingClientRect().bottom<=body.getBoundingClientRect().top+1}})()`,executionContextId);
+ const sheet=await ev(`(()=>{const t=document.querySelector('[data-bc-tile="c:todos"]'),r=t.getBoundingClientRect(),d=document.getElementById("bc-widget-detail"),b=d.getBoundingClientRect(),head=d.querySelector("header"),body=document.getElementById("bc-widget-detail-body");return {open:d.open,top:document.getElementById("bc-mobile-scroll").scrollTop,h:r.height,w:r.width,row:t.dataset.slotRow,size:t.dataset.bcSize,bottom:Math.abs(b.bottom-innerHeight),bodyFit:body.scrollWidth<=body.clientWidth+1,header:head.getBoundingClientRect().bottom<=body.getBoundingClientRect().top+1}})()`,executionContextId);
  assert.ok(sheet.open&&sheet.bodyFit&&sheet.header,JSON.stringify(sheet));
  assert.equal(sheet.h,beforeDetail.h);assert.equal(sheet.w,beforeDetail.w);assert.equal(sheet.row,beforeDetail.row);assert.equal(sheet.size,beforeDetail.size);assert.ok(Math.abs(sheet.top-beforeDetail.top)<=1);
  await sleep(220);
@@ -392,7 +392,7 @@ async function main(){
  assert.equal(await ev('document.getElementById("bc-widget-detail").open',executionContextId),true);
  await ev('document.getElementById("bc-widget-detail-done").click()',executionContextId);
  assert.equal(await ev('document.getElementById("bc-widget-detail").open',executionContextId),false);
- assert.ok(await ev('Math.abs(window.scrollY-'+beforeDetail.top+')<=1',executionContextId),'Home scroll restored');
+ assert.ok(await ev('Math.abs(document.getElementById("bc-mobile-scroll").scrollTop-'+beforeDetail.top+')<=1',executionContextId),'Home scroll restored');
  await ev(`document.querySelector('[data-module-widget="habits"] .bc-module-open').click()`,executionContextId);
  assert.match(await ev(`document.querySelector('#bc-widget-detail [data-todo-id="bc-test-habit"]').closest(".todo-row").textContent`,executionContextId),/Widget test habit/);
  await ev(`(()=>{const b=document.querySelector('#bc-widget-detail [data-todo-id="bc-test-habit"]');b.click();b.click()})()`,executionContextId);
