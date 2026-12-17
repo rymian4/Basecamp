@@ -1,0 +1,24 @@
+name: Basecamp 6.0.23 Daily briefing
+on:
+  push:
+    branches: [beta-intelligence-6.0.23-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release623.cjs review/test-email-auth623.cjs review/test-beta-onboarding.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'dad81f02cc02f62cbfa3a9218b835497a4190fa2'
+          path: backend-623
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-623/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions623.cjs
+      - run: node --test backend-623/intelligence-alpha/*.test.cjs
