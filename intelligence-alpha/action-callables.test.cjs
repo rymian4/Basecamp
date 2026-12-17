@@ -436,7 +436,7 @@ test('private beta callables isolate planner records and action receipts; revoca
 
 test('range preview loads only the authenticated member planner and selected field masks; stale proof blocks provider',async()=>{
  const h=makeHarness(),start=h.day,end=new Date(Date.parse(start)+86400000).toISOString().slice(0,10);
- const member={uid:'one',token:{email:'one@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ const member={uid:'one',token:{email:'one@example.invalid',email_verified:true,firebase:{sign_in_provider:'password'}}};
  const other={uid:'two',token:{email:'two@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
  await h.exports.basecampBetaOpen({auth:member,data:{acknowledged:true}});await h.exports.basecampBetaOpen({auth:other,data:{acknowledged:true}});
  h.docs.get('users/one/planner/main').data.mealEntries={[end+'|0']:{name:'Personal oats',status:'planned'}};

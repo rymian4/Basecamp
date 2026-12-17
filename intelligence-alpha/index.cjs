@@ -6,7 +6,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { requestSample, ProviderError } = require('./openai-provider.cjs');
-const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cjs');
+const { authorizedPrompt, reserveQuota, GuardError, verifiedAccountMatches } = require('./alpha-guard.cjs');
 const { authorizedConversation, requestConversation } = require('./conversation-provider.cjs');
 const {authorizeGeneralChat,requestGeneralChat}=require('./general-chat-provider.cjs');
 const {authorizeHandoff,requestHandoff}=require('./handoff-provider.cjs');
@@ -31,11 +31,11 @@ const {settings:automationSettings,dispatch:dispatchAutomations}=require('./auto
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
 const testerEmail = defineString('BASECAMP_ALPHA_TESTER_EMAIL', {
-  description: 'Exact Google email used to sign in to Basecamp for this private live Alpha test.'
+  description: 'Exact verified email used by the original Basecamp beta owner.'
 });
 
 const betaEmails = defineString('BASECAMP_BETA_TESTER_EMAILS', {
-  default: '', description:'Comma-separated additional private beta Google emails; no wildcard entries.'
+  default: '', description:'Comma-separated additional private beta email addresses; no wildcard entries.'
 });
 
 function safeError(error) {
@@ -108,11 +108,11 @@ exports.basecampIntelligenceAutomationTick=onSchedule({
   reserve:reserveGlobalQuota,workout:(payload,extra)=>requestWorkoutPlan(payload,{apiKey:apiKey.value(),...extra}),
   meal:(payload,extra)=>requestMealPlan(payload,{apiKey:apiKey.value(),...extra}),workoutContext:loadWorkoutPlanContext,mealContext:loadMealPlanContext,
   // Revalidate the current Auth record; a disabled/deleted account or changed
-  // verified Google identity cannot run merely because prior consent exists.
+  // verified account identity cannot run merely because prior consent exists.
   accountCurrent:async auth=>{
    let record;
    try{record=await getAuth().getUser(auth.uid);}catch(error){if(error?.code==='auth/user-not-found')return false;throw error;}
-   return record.uid===auth.uid&&!record.disabled&&record.emailVerified===true&&record.email?.toLowerCase()===auth.token.email&&record.providerData.some(p=>p.providerId==='google.com');
+   return verifiedAccountMatches(record,auth);
   }
  }});
  console.info('Basecamp automation tick',summary); // Aggregate counts only; no user IDs, prompts, or records.

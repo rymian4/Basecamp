@@ -12,18 +12,18 @@ function harness(initial=[]){
  }};
  return {open:(identity,data={acknowledged:true})=>openBeta({db,auth:identity,data,owner,additional,timestamp:()=>'<server>'}),docs,log};
 }
-test('exact verified Google identities only',async()=>{
+test('exact verified invited identities only',async()=>{
  assert.equal(inviteList(owner,' ONE@example.invalid , '+owner),owner+',one@example.invalid');
  assert.throws(()=>inviteList(owner,'*@example.invalid'),{code:'failed-precondition'});
  const h=harness();
- for(const identity of [auth('outsider','outside@example.invalid'),auth('a','one@example.invalid',{email_verified:false}),auth('b','one@example.invalid',{firebase:{sign_in_provider:'password'}})])
+ for(const identity of [auth('outsider','outside@example.invalid'),auth('a','one@example.invalid',{email_verified:false}),auth('b','one@example.invalid',{firebase:{sign_in_provider:'anonymous'}}),auth('c','one@example.invalid',{email_verified:false,firebase:{sign_in_provider:'password'}}),auth('d','outside@example.invalid',{firebase:{sign_in_provider:'password'}})])
   await assert.rejects(h.open(identity),{code:'permission-denied'});
  await assert.rejects(h.open(null),{code:'unauthenticated'});
  assert.equal(h.log.length,0);
 });
 test('two invitees get independent clean records; no caller-selected UID or data',async()=>{
  const h=harness([['users/original/planner/main',{data:{secret:'owner-private'}}]]);
- const one=auth('one','one@example.invalid'),two=auth('two','two@example.invalid');
+ const one=auth('one','one@example.invalid',{firebase:{sign_in_provider:'password'}}),two=auth('two','two@example.invalid');
  await assert.rejects(h.open(one,{acknowledged:true,uid:'original'}),{code:'invalid-argument'});
  assert.equal((await h.open(one)).created,true);
  assert.equal((await h.open(two)).created,true);

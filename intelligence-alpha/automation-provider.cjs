@@ -57,6 +57,8 @@ function isMember(auth,owner,member){
  return auth.token.email.trim().toLowerCase()===owner.trim().toLowerCase()||member?.active===true;
 }
 function trustedScheduleAuth(uid,email,allow,owner,member){
+ // Server-only identity envelope for the shared guard; the scheduler independently
+ // validates the current Admin Auth record before reading data or calling the model.
  const auth={uid,token:{email,email_verified:true,firebase:{sign_in_provider:'google.com'}}};
  try{authorizedTester(auth,allow);if(!isMember(auth,owner,member))return null;return auth;}catch{return null;}
 }

@@ -1,20 +1,28 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { authorizedPrompt, reserveQuota, LIMITS } = require('./alpha-guard.cjs');
+const { authorizedPrompt, reserveQuota, LIMITS, verifiedAccountMatches } = require('./alpha-guard.cjs');
 const tester = 'tester@example.invalid';
 const auth = { uid: 'fictional-user', token: { email: tester, email_verified: true, firebase: { sign_in_provider: 'google.com' } } };
 const good = { promptId: 'steps' };
 const time = Date.parse('2026-01-15T13:40:10Z');
-test('verified allowlisted Google sign-in selects prompt only', () => {
+test('verified allowlisted Google and password sign-in select prompt only', () => {
   assert.equal(authorizedPrompt(auth, good, ' TESTER@example.invalid '), 'steps');
+  assert.equal(authorizedPrompt({...auth,token:{...auth.token,firebase:{sign_in_provider:'password'}}},good,tester),'steps');
 });
-test('rejects signed-out, missing config, different email, unverified and non-Google identities', () => {
+test('rejects signed-out, missing config, different email, unverified and unsupported identities', () => {
   assert.throws(() => authorizedPrompt(null, good, tester), { code: 'unauthenticated' });
   assert.throws(() => authorizedPrompt(auth, good, ''), { code: 'failed-precondition' });
   assert.throws(() => authorizedPrompt(auth, good, 'other@example.invalid'), { code: 'permission-denied' });
   assert.throws(() => authorizedPrompt({ ...auth, token: { ...auth.token, email_verified: false } }, good, tester), { code: 'permission-denied' });
-  assert.throws(() => authorizedPrompt({ ...auth, token: { ...auth.token, firebase: { sign_in_provider: 'password' } } }, good, tester), { code: 'permission-denied' });
+  assert.throws(() => authorizedPrompt({ ...auth, token: { ...auth.token, firebase: { sign_in_provider: 'anonymous' } } }, good, tester), { code: 'permission-denied' });
+  assert.throws(() => authorizedPrompt({...auth,token:{...auth.token,email_verified:false,firebase:{sign_in_provider:'password'}}},good,tester), {code:'permission-denied'});
+});
+test('scheduled identity accepts verified password and Google records only, matching UID and current email',()=>{
+ const record={uid:auth.uid,email:tester,emailVerified:true,disabled:false,providerData:[{providerId:'password'}]};
+ assert.equal(verifiedAccountMatches(record,auth),true);
+ assert.equal(verifiedAccountMatches({...record,providerData:[{providerId:'google.com'}]},auth),true);
+ for(const changes of [{uid:'other'},{email:'other@example.invalid'},{disabled:true},{emailVerified:false},{providerData:[{providerId:'phone'}]},{providerData:null}])assert.equal(verifiedAccountMatches({...record,...changes},auth),false);
 });
 test('rejects arbitrary question, extra fields, inherited keys, arrays', () => {
   for (const data of [null, ['steps'], {}, { promptId: 'my private information' }, { promptId: 'steps', text: 'private data' }, { promptId: 'constructor' }, Object.create(good)]) {

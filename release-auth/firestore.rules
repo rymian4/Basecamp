@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// PRIVATE BETA SECURITY PROTOTYPE — test fixture only.
+// Before applying to production, replace fixture-owner-uid with the existing
+// owner UID from the currently deployed rule. Never commit the real UID.
+//
+// /users/{uid}/planner/main : {data: map, updatedAt: timestamp}
+// Beta planner is initialized and solely owned by the server-verified UID.
+// The editable fields below match the v6 sync/merge contract. Legacy menu,
+// progress and workoutTemplates are server-initialized, immutable to beta
+// clients; the signed-in original owner retains their existing access.
+// /basecampBetaMembers/{uid} : {active: bool, createdAt: timestamp},
+// created/revoked by trusted Admin SDK only. No direct client access.
+// /basecampIntelligenceAlphaUsage/{documentId} and any receipt paths:
+// Admin SDK only. No client reads/writes.
+// Nested planner records have flexible keys; rules bound top-level fields,
+// record counts and selected storage strings, not every nested record.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function originalOwner(userId) {
+      return isOwner(userId) && request.auth.uid == 'fixture-owner-uid';
+    }
+    function approvedBeta(userId) {
+      return isOwner(userId)
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password']
+        && get(/databases/$(database)/documents/basecampBetaMembers/$(userId)).data.active == true;
+    }
+    function boundedMap(d, k, n) {
+      let value = d.get(k, {});
+      return value is map && value.size() <= n;
+    }
+    function boundedList(d, k, n) {
+      let value = d.get(k, []);
+      return value is list && value.size() <= n;
+    }
+    function validMapEdit(d, changes, k, n) {
+      return !changes.hasAny([k]) || boundedMap(d, k, n);
+    }
+    function validListEdit(d, changes, k, n) {
+      return !changes.hasAny([k]) || boundedList(d, k, n);
+    }
+    function boundedString(d, k, n) {
+      let value = d.get(k, '');
+      return value is string && value.size() <= n;
+    }
+    function validStorage(s) {
+      return s is map && s.keys().hasOnly(['basecamp-v6-fitness-library-v1', 'basecamp-v6-exercise-catalog-v1', 'basecamp-v6-nav-order', 'basecamp-v6-modules', 'basecamp-alpha-list-order-v1', 'basecamp-todo-tab-default-v1', 'basecamp-home-layout-v1', 'basecamp-hide-purchased'])
+        && boundedString(s, 'basecamp-v6-fitness-library-v1', 200000)
+        && boundedString(s, 'basecamp-v6-exercise-catalog-v1', 200000)
+        && boundedString(s, 'basecamp-v6-nav-order', 2000)
+        && boundedString(s, 'basecamp-v6-modules', 200000)
+        && boundedString(s, 'basecamp-alpha-list-order-v1', 200000)
+        && boundedString(s, 'basecamp-todo-tab-default-v1', 64)
+        && boundedString(s, 'basecamp-home-layout-v1', 200000)
+        && s.get('basecamp-hide-purchased', '0') in ['0','1'];
+    }
+    function validBetaPlanner(p) {
+      let d = p.data;
+      let changes = d.diff(resource.data.data).affectedKeys();
+      // Validation is incremental: creation is server-only and each existing
+      // field was initialized by trusted code or passed its prior update check.
+      return p.keys().hasOnly(['data','updatedAt'])
+        && p.keys().hasAll(['data','updatedAt'])
+        && p.updatedAt is timestamp && p.updatedAt == request.time
+        && d is map
+        && changes.size() <= 12
+        && !changes.hasAny(['menu','progress','workoutTemplates'])
+        && d.keys().hasAll(['menu','groceries','progress','workoutTemplates'])
+        && d.keys().hasOnly(['menu', 'progress', 'workoutTemplates', 'alphaStorage', 'bodyMeasurements', 'customListEntries', 'customLists', 'dailyCheckins', 'foodLibrary', 'goals', 'habitCategories', 'habitCategoryOrder', 'habitOrder', 'mealEntries', 'mealLibrary', 'mealOrder', 'mealWeekPlans', 'nutritionFavorites', 'performanceGoals', 'preferences', 'prepMealChecks', 'recipeLibrary', 'todoCategories', 'trainingPrograms', 'trainingProgramRuns', 'workoutLogs', 'workoutRemovedDates', 'trainingRestDays', 'todoCompletions', 'habitMissed', 'recurringCompletionDays', 'todoItems', 'mealGroceryReview', 'mealLibraryLayout', 'groceries', 'prep', 'prepTasks'])
+        && boundedMap(d, 'menu', 7)
+        && boundedList(d, 'progress', 1000)
+        && boundedMap(d, 'workoutTemplates', 100)
+        && validMapEdit(d, changes, 'bodyMeasurements', 5000)
+        && validMapEdit(d, changes, 'customListEntries', 5000)
+        && validMapEdit(d, changes, 'customLists', 5000)
+        && validMapEdit(d, changes, 'dailyCheckins', 5000)
+        && validMapEdit(d, changes, 'foodLibrary', 5000)
+        && validMapEdit(d, changes, 'goals', 5000)
+        && validMapEdit(d, changes, 'habitCategories', 300)
+        && validMapEdit(d, changes, 'habitCategoryOrder', 300)
+        && validMapEdit(d, changes, 'habitOrder', 300)
+        && validMapEdit(d, changes, 'mealEntries', 5000)
+        && validMapEdit(d, changes, 'mealLibrary', 5000)
+        && validMapEdit(d, changes, 'mealOrder', 5000)
+        && validMapEdit(d, changes, 'mealWeekPlans', 5000)
+        && validMapEdit(d, changes, 'nutritionFavorites', 5000)
+        && validMapEdit(d, changes, 'performanceGoals', 5000)
+        && validMapEdit(d, changes, 'preferences', 300)
+        && validMapEdit(d, changes, 'prepMealChecks', 5000)
+        && validMapEdit(d, changes, 'recipeLibrary', 5000)
+        && validMapEdit(d, changes, 'todoCategories', 300)
+        && validMapEdit(d, changes, 'trainingPrograms', 5000)
+        && validMapEdit(d, changes, 'trainingProgramRuns', 5000)
+        && validMapEdit(d, changes, 'workoutLogs', 5000)
+        && validMapEdit(d, changes, 'workoutRemovedDates', 5000)
+        && validMapEdit(d, changes, 'trainingRestDays', 5000)
+        && validMapEdit(d, changes, 'todoCompletions', 5000)
+        && validMapEdit(d, changes, 'habitMissed', 5000)
+        && validMapEdit(d, changes, 'recurringCompletionDays', 5000)
+        && validMapEdit(d, changes, 'todoItems', 5000)
+        && validMapEdit(d, changes, 'mealGroceryReview', 5000)
+        && validMapEdit(d, changes, 'mealLibraryLayout', 300)
+        && validListEdit(d, changes, 'groceries', 1000)
+        && validListEdit(d, changes, 'prep', 1000)
+        && validListEdit(d, changes, 'prepTasks', 1000)
+        && (!changes.hasAny(['alphaStorage']) || validStorage(d.get('alphaStorage', {})));
+    }
+    match /users/{userId}/planner/{documentId} {
+      // Exact pre-beta principal/path, unchanged to protect existing workflow.
+      allow read, write: if originalOwner(userId);
+
+      // Beta clients can only fetch their single server-created planner.
+      // Neither beta clients nor unknown accounts can create/delete planners.
+      allow get: if documentId == 'main' && approvedBeta(userId);
+      allow update: if documentId == 'main' && approvedBeta(userId)
+        && validBetaPlanner(request.resource.data);
+    }
+    // All unmatched paths are server-only, including the invite/usage records.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

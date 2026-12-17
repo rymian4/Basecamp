@@ -5,14 +5,21 @@ class GuardError extends Error {
   constructor(code, message) { super(message); this.name = 'GuardError'; this.code = code; }
 }
 function guard(code, message) { throw new GuardError(code, message); }
+const isSupportedProvider = provider => provider === 'google.com' || provider === 'password';
+function verifiedAccountMatches(record, auth) {
+  return !!record && record.uid === auth?.uid && record.disabled !== true && record.emailVerified === true &&
+    typeof record.email === 'string' && typeof auth?.token?.email === 'string' &&
+    record.email.trim().toLowerCase() === auth.token.email.trim().toLowerCase() &&
+    Array.isArray(record.providerData) && record.providerData.some(p => isSupportedProvider(p?.providerId));
+}
 function authorizedTester(auth, testerEmail) {
-  if (!auth?.uid) guard('unauthenticated', 'Sign in with your Google account to test Intelligence.');
+  if (!auth?.uid) guard('unauthenticated', 'Sign in to your Basecamp account to use Intelligence.');
   const expected = typeof testerEmail === 'string' ? testerEmail.split(',').map(e=>e.trim().toLowerCase()).filter(Boolean) : [];
   if (!expected.length || expected.length>20 || expected.some(e=>!/^[^\s,@]+@[^\s,@]+\.[^\s,@]+$/.test(e))) guard('failed-precondition', 'Beta access is not configured yet.');
   const token = auth.token || {};
   const actual = typeof token.email === 'string' ? token.email.trim().toLowerCase() : '';
-  if (!actual || !expected.includes(actual) || token.email_verified !== true || token.firebase?.sign_in_provider !== 'google.com') {
-    guard('permission-denied', 'This Google account is not invited to the private beta.');
+  if (!actual || !expected.includes(actual) || token.email_verified !== true || !isSupportedProvider(token.firebase?.sign_in_provider)) {
+    guard('permission-denied', 'Use a verified account on the private beta invitation list.');
   }
 }
 function authorizedPrompt(auth, data, testerEmail) {
@@ -43,5 +50,5 @@ function reserveQuota(previous, now = Date.now(), limits = LIMITS) {
   }
   return next;
 }
-module.exports = { LIMITS, GuardError, authorizedTester, authorizedPrompt, reserveQuota };
+module.exports = { LIMITS, GuardError, authorizedTester, authorizedPrompt, reserveQuota, isSupportedProvider, verifiedAccountMatches };
 
