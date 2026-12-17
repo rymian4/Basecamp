@@ -452,3 +452,21 @@ test('range preview loads only the authenticated member planner and selected fie
  await assert.rejects(h.exports.basecampIntelligenceContextGroup({auth:member,data:payload}),{code:'permission-denied'});
 });
 
+
+
+test('catalog preview reads only the verified invited UID and rejects stale/cross-query proofs before provider access',async()=>{
+ const h=makeHarness(),owner=h.docs.get(h.plannerPath).data;owner.mealLibrary={a:{name:'Owner breakfast',calories:300}};owner.preferences={basecampPrivateProfile:{version:1,ageYears:31}};
+ const friend={uid:'friend-uid',token:{email:'one@example.invalid',email_verified:true,firebase:{sign_in_provider:'password'}}},friendPath='users/friend-uid/planner/main';
+ h.docs.set('basecampBetaMembers/'+friend.uid,{active:true});h.docs.set(friendPath,{data:{mealLibrary:{x:{name:'Friend lunch',calories:500}},preferences:{basecampPrivateProfile:{version:1,ageYears:25}}}});
+ const request={scopes:['meal_library'],date:h.day,lookup:'Show my saved meals',review:true};
+ const result=await h.exports.basecampIntelligenceContextGroup({auth:friend,data:request});
+ assert.equal(result.contexts[0].context.rows[0].label,'Friend lunch');assert.doesNotMatch(JSON.stringify(result),/Owner breakfast|ageYears/);
+ assert.ok(h.reads.some(r=>r.path===friendPath&&JSON.stringify(r.mask)===JSON.stringify(['data.mealLibrary'])));assert.ok(!h.reads.some(r=>r.path===h.plannerPath));
+ await assert.rejects(h.exports.basecampIntelligenceContextGroup({auth:friend,data:{...request,uid:'owner'}}),{code:'invalid-argument'});
+ await assert.rejects(h.exports.basecampIntelligenceContextGroup({auth:{...friend,token:{...friend.token,email_verified:false}},data:request}),{code:'permission-denied'});
+ const {review,...selection}=request;const payload={...selection,digests:{meal_library:result.contexts[0].digest},consent:'context-chat-v1',messages:[{role:'user',text:request.lookup}]};
+ h.docs.get(friendPath).data.mealLibrary.x.name='Changed lunch';
+ await assert.rejects(h.exports.basecampIntelligenceContextual({auth:friend,data:payload}),{code:'failed-precondition'});
+ assert.ok(!h.writes.some(r=>r.path===friendPath||r.path===h.plannerPath));
+});
+

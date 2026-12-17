@@ -173,18 +173,18 @@ exports.basecampIntelligenceAwareness=onCall(options,async request=>{
  }catch(error){throw safeError(error);}
 });
 
-async function loadContextGroup(uid,scopes,date,endDate){
+async function loadContextGroup(uid,scopes,date,endDate,lookup){
  const db=getFirestore();
  const ref=db.collection('users').doc(uid).collection('planner').doc('main');
  const [snapshot]=await db.getAll(ref,{fieldMask:fieldsForScopes(scopes)});
  if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
- return buildReviewedContexts(snapshot.data()?.data||{},scopes,date,endDate);
+ return buildReviewedContexts(snapshot.data()?.data||{},scopes,date,endDate,lookup);
 }
 exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async request=>{
  try{
   const selection=authorizedReview(request.auth,request.data,authorizeEmail());
   await reserveReviewQuota(request.auth);
-  const contexts=await loadContextGroup(request.auth.uid,selection.scopes,selection.date,selection.endDate);
+  const contexts=await loadContextGroup(request.auth.uid,selection.scopes,selection.date,selection.endDate,selection.lookup);
   return {contexts,date:selection.date,...(selection.endDate!==undefined?{endDate:selection.endDate}:{}),mode:'context-review-only'};
  }catch(error){throw safeError(error);}
 });
@@ -192,7 +192,7 @@ exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},asy
  try{
   const {payload:approved,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizedContextChat,p=>categoriesForScopes(p.scopes));
   await reserveReviewQuota(request.auth);
-  const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date,approved.endDate),approved.digests);
+  const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date,approved.endDate,approved.lookup),approved.digests);
   await reserveGlobalQuota(request.auth);
   return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value(),preferences});
  }catch(error){throw safeError(error);}
@@ -322,4 +322,5 @@ exports.basecampIntelligenceActionConfirm=onCall({...options,secrets:[]},async r
   return result;
  }catch(error){throw safeError(error);}
 });
+
 
