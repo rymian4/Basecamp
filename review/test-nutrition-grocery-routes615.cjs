@@ -1,0 +1,24 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const script=fs.readFileSync('releases/6.0.15/alpha-connected.js','utf8');const {editor}=JSON.parse(fs.readFileSync('planner-6.0.15.json','utf8'));
+const transforms=script.slice(script.indexOf('function mobileScrollEditor('),script.indexOf('async function releaseEditor('));const transformed=new Function(transforms+"return (editor)=>releaseNutritionGroceriesEditor(releaseListHeadersEditor(releaseSettingsEditor(mobileScrollEditor(editor),'6.0.15')));")()(editor);
+function verify(assert,editor){
+ const extract=(start,end)=>{const i=editor.indexOf(start),j=editor.indexOf(end,i+start.length);if(i<0||j<i)throw Error(start);return editor.slice(i,j)};
+ const source=[extract('function v6Nav(','function navigateAppTab('),extract('function refreshAppNavigation(','const standalone='),extract('function a761RouteKey(','document.addEventListener(\'click\',event=>{\n if(a761Restoring)'),extract('function showTab(','const KEY='),extract('function activeSectionGroup(','function activeCustomList('),extract('function openNutritionGroceries(','function openCustomList(')].join('\n');
+ const el=(text='',hidden=false)=>{const attrs=new Map(),classes=new Set();return {textContent:text,hidden,attrs,classes,dataset:{},setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k)||null,removeAttribute:k=>attrs.delete(k),classList:{add:k=>classes.add(k),remove:k=>classes.delete(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k),contains:k=>classes.has(k)}}};
+ const root=el(),returnRow=el('',true),returnBtn=el(),back=el(),pin=el('Pin to Home'),listRow=el(),mealTabs=el('',true),lifeTabs=el('',true);listRow.firstElementChild=back;listRow.children=[back,pin];
+ const panels=['home','groceries','menu','lists','workouts'].map(id=>Object.assign(el('',id!=='home'),{id,querySelector:()=>id==='groceries'?listRow:null}));
+ const nav=['home','meals','lists','workouts'].map(id=>Object.assign(el(),{dataset:{appTab:id}}));
+ const sub=['plan','meal-plan','groceries','nutrition','mealhistory','library','lists','tasks','habits','life'].map(id=>Object.assign(el(),{dataset:{v6View:id}}));
+ mealTabs.querySelector=()=>sub.find(x=>x.classes.has('active'));mealTabs.clientWidth=0;
+ const ids={'planner-content':root,'a761-return-row':returnRow,'a761-return-button':returnBtn,'lists-grocery-back':listRow,'meal-subtabs':mealTabs,'v6-life-subtabs':lifeTabs,'workout-subtabs':el()};
+ const doc={getElementById:id=>ids[id],querySelector:s=>s.includes(' h2')?null:panels.find(p=>!p.hidden),querySelectorAll:s=>s==='.tab-panel'?panels:s==='[data-app-tab]'?nav:s==='[data-v6-view]'?sub:[]};
+ const state={groceries:[{name:'Rice'}]},reads=[];
+ const pre="let bcGroceriesGroup='lists',listsGroceries=false,activeHomeDrag=false,todoListScope='',a761Trail=[],a761Intent=null,a761Restoring=false,mealMode='plan',progressView='overview';const sectionGroup={home:'home',groceries:'meals',menu:'meals',lists:'lists',workouts:'workouts'};const demoSession={setItem(){}};const bcScrollTo=()=>{},bcScrollY=()=>0,requestAnimationFrame=fn=>fn();const renderGroceries=()=>reads.push(state.groceries),renderMenu=()=>{},renderListsOverview=()=>{},renderHomeDashboard=()=>{},selectMealDate=()=>{},mealToday=()=>'',setMealMode=()=>{};const openListsOverview=()=>showTab('lists');";
+ const api=new Function('document','state','reads',pre+source+";return {openNutritionGroceries,openListGroceries,a761Route,a761GoBack,a761RouteKey,showTab,trail:r=>{a761Trail=[r];a761RefreshReturn();}};")(doc,state,reads);
+ api.openNutritionGroceries();assert.equal(api.a761Route().scope,'meals');assert.equal(mealTabs.hidden,false);assert.equal(lifeTabs.hidden,true);assert.ok(nav[1].classes.has('active'));assert.ok(sub[2].classes.has('active'));assert.equal(back.getAttribute('aria-label'),'Back to Nutrition today');assert.equal(listRow.children[1],pin);
+ const route=api.a761Route();api.openListGroceries();assert.equal(api.a761Route().scope,'lists');assert.equal(mealTabs.hidden,true);assert.equal(lifeTabs.hidden,false);assert.ok(nav[2].classes.has('active'));assert.ok(sub[6].classes.has('active'));assert.equal(back.getAttribute('aria-label'),'Back to all lists');assert.notEqual(api.a761RouteKey(route),api.a761RouteKey(api.a761Route()));
+ api.trail(route);assert.ok(root.classes.has('bc-inline-list-return'));back.onclick();assert.equal(api.a761Route().scope,'meals');assert.ok(nav[1].classes.has('active'));back.onclick();assert.equal(doc.querySelector('.tab-panel:not([hidden])').id,'menu');
+ assert.ok(reads.length>=3&&reads.every(r=>r===state.groceries));assert.equal((editor.match(/id="groceries" class=/g)||[]).length,1);assert.equal((editor.match(/data-v6-view="groceries"/g)||[]).length,1);
+}
+verify(assert,transformed);console.log('PASS shared grocery routes, back context, single native list, active tabs');
