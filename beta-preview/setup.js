@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,FieldPath,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile} from './setup-schema.mjs?build=6.0.4';
+import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile} from './setup-schema.mjs?build=6.0.5';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
 const definitions=[
@@ -13,7 +13,7 @@ const definitions=[
  {id:'review',name:'Review & finish',description:'Check your choices, then start using Basecamp.',fields:[]}
 ];
 const steps=()=>setupStepIds(profile).map(id=>definitions.find(step=>step.id===id));
-let user=null,uid='',epoch=0,baseline=null,profile=emptyProfile(),step=0,busy=false,memoryBefore=null,memoryAvailable=false,replaceMemory=false;
+let user=null,uid='',epoch=0,baseline=null,profile=emptyProfile(),step=0,busy=false,memoryBefore=null,memoryAvailable=false,replaceMemory=false,quickBefore=null,quickAvailable=false,quickChoice=false;
 function show(which){for(const id of ['loading','wizard','saved'])$(id).hidden=id!==which;}
 function status(t='',error=false){$('status').textContent=t;$('status').classList.toggle('error',error);}
 function localDay(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map((x,i)=>String(x).padStart(i?2:4,'0')).join('-');}
@@ -62,7 +62,8 @@ function privateFields(root){
  const units=root.querySelector('#field-units');if(units){units.oninput=()=>{const open=box.open;updateField('units',units.value);box.remove();privateFields(root);root.lastElementChild.open=open;};}
 }
 function list(root,items){const n=el('ul','','reviewlist');for(const t of items)n.append(el('li',t));root.append(n);}
-function readDevice(){try{memoryBefore=localStorage.getItem(memoryKey(uid));memoryAvailable=true;}catch{memoryAvailable=false;memoryBefore=null;}}
+const quickKey=id=>'basecamp.intelligence.quick-save.v1:'+id;
+function readDevice(){try{memoryBefore=localStorage.getItem(memoryKey(uid));memoryAvailable=true;quickBefore=localStorage.getItem(quickKey(uid));quickAvailable=true;}catch{memoryAvailable=false;memoryBefore=null;quickAvailable=false;quickBefore=null;}}
 function check(root,id,label){const l=el('label','','consent'),i=el('input');i.type='checkbox';i.id=id;l.append(i,el('span',label));root.append(l);return i;}
 function summary(root){
  const p=scopedProfile(profile),plan=planSetupChanges(baseline,p,localDay());root.append(el('h2','Your app setup'));
@@ -74,15 +75,21 @@ function summary(root){
  if(p.sessions)changes.push('Set the weekly workout goal to '+p.sessions+'.');
  if(plan.added.length)changes.push('Add daily habits: '+plan.added.join(', ')+'.');
  list(root,changes);
- readDevice();replaceMemory=false;
+ readDevice();replaceMemory=false;quickChoice=quickBefore==='true';
+ if(memoryAvailable||quickAvailable)root.append(el('h2','Intelligence settings'));
  if(memoryAvailable&&plan.items.length){
-  const ai=el('details','','notice');ai.append(el('summary','Optional: Personalize Intelligence'));
-  ai.append(el('p','Let Basecamp’s AI use these setup preferences when you ask for help. This is optional. Your activity, health and meal records still have separate access controls.'));
-  list(ai,plan.items.map(i=>i.text));
+  const ai=el('div','','notice');ai.append(el('p','Optional: let Intelligence use your routine preferences. Personal profile details and activity records are not included.'));
+  const details=el('details');details.append(el('summary','View preferences to share'));list(details,plan.items.map(i=>i.text));ai.append(details);
   const exists=memoryBefore!==null;
   const i=check(ai,'applyMemory',exists?'Replace my existing Intelligence preferences with these choices on this device.':'Use these preferences with Intelligence on this device.');
   i.onchange=()=>{replaceMemory=i.checked;};root.append(ai);
   if(exists)ai.append(el('p','Your existing preferences will stay as they are unless you select this option.'));
+ }
+ if(quickAvailable){
+  const box=el('div','','action-consent');const toggle=check(box,'quickSaveActions','Auto-save clear, simple requests');
+  toggle.checked=quickChoice;toggle.onchange=()=>{quickChoice=toggle.checked;};
+  box.append(el('p','One-item tasks and lists, habit check-ins, existing meals and individual workout sets can save when you send an exact request. Generated plans, replacements, batches and AI-interpreted requests still need review. You can change this on this device in Intelligence.'));
+  root.append(box);
  }
  root.append(el('p','You can change setup later from Basecamp’s sync menu.'));
 }
@@ -106,7 +113,7 @@ function preventStale(next,p){
 async function save(){
  if(busy||!uid||!baseline)return;
  let p;try{validate();p=scopedProfile(profile);}catch(e){status(e.message,true);return;}
- const id=uid,ticket=epoch,apply=replaceMemory&&memoryAvailable,priorMemory=memoryBefore,today=localDay();busy=true;$('next').disabled=$('back').disabled=true;$('skip').hidden=true;status('Saving private setup…');
+ const id=uid,ticket=epoch,apply=replaceMemory&&memoryAvailable,priorMemory=memoryBefore,priorQuick=quickBefore,saveQuick=quickAvailable&&(quickChoice!==(quickBefore==='true')),chosenQuick=quickChoice,today=localDay();busy=true;$('next').disabled=$('back').disabled=true;$('skip').hidden=true;status('Saving private setup…');
  try{
   const plan=await runTransaction(db,async tx=>{
    if(!current(id,ticket))throw Error('Account changed. No setup was intentionally saved.');
@@ -123,6 +130,12 @@ async function save(){
    const raw=deviceMemoryValue(plan.items);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error('Storage error');
    memoryMessage=' Your reviewed preferences are now enabled for Intelligence on this device.';
   }catch{memoryMessage=' Your account setup was saved, but device memory could not be updated. Open Intelligence to manage it.';}}
+  if(saveQuick){try{
+   const key=quickKey(id);if(localStorage.getItem(key)!==priorQuick)throw Error('Action setting changed');
+   if(chosenQuick)localStorage.setItem(key,'true');else localStorage.removeItem(key);
+   if((localStorage.getItem(key)==='true')!==chosenQuick)throw Error('Storage error');
+   memoryMessage+=chosenQuick?' Auto-save is enabled for clear actions on this device.':' Auto-save is off on this device.';
+  }catch{memoryMessage+=' Your auto-save setting could not be changed. Manage it in Intelligence.';}}
   $('result').textContent='Your preferences are saved.'+(plan.added.length?' Added '+plan.added.length+' starter habit'+(plan.added.length===1?'':'s')+'.':'')+memoryMessage;
   baseline={...baseline,...plan.updates};show('saved');
  }catch(e){if(current(id,ticket)){status(e?.code==='permission-denied'?'Setup access was denied. Use your invited Google account and complete the welcome step.':e?.message||'Could not save. Try again.',true);}}

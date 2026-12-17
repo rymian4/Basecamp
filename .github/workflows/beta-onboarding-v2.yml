@@ -1,7 +1,7 @@
 name: Account setup and private beta checks
 on:
   push:
-    branches: [beta-onboarding-v2, beta-6.0.1-polish, beta-6.0.2-mobile, beta-6.0.3-pwa, beta-6.0.4-profile]
+    branches: [beta-onboarding-v2, beta-6.0.1-polish, beta-6.0.2-mobile, beta-6.0.3-pwa, beta-6.0.4-profile, beta-6.0.5-intelligence]
 permissions:
   contents: read
 jobs:
@@ -16,10 +16,10 @@ jobs:
       - run: node --check setup.js && node --test review/test-setup.mjs review/test-beta-onboarding.cjs
       - uses: actions/checkout@v4
         with:
-          ref: a7895a33d7d32910cfd2ffa3bc9b83a3cdff6a8f
+          ref: b50172647deab89166f659de50a119196aeacabc
           path: _backend-fixture
       - run: ln -s _backend-fixture/intelligence-alpha intelligence-alpha
-      - run: node test-intelligence-actions-ui.cjs
+      - run: node test-intelligence-actions-ui.cjs && node test-intelligence-actions605.cjs
       - run: rm intelligence-alpha
       - run: node --test review/test-release114.mjs review/test-beta-project.cjs review/test-update114.mjs
   firestore:
@@ -49,4 +49,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-audit --no-fund playwright
       - run: npx playwright install --with-deps webkit
-      - run: node review/test-mobile604.mjs
+      - run: node review/test-mobile605.mjs
