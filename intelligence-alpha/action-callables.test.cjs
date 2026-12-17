@@ -434,3 +434,21 @@ test('private beta callables isolate planner records and action receipts; revoca
  await assert.rejects(open({auth:first,data:{acknowledged:true}}),{code:'permission-denied'});
 });
 
+test('range preview loads only the authenticated member planner and selected field masks; stale proof blocks provider',async()=>{
+ const h=makeHarness(),start=h.day,end=new Date(Date.parse(start)+86400000).toISOString().slice(0,10);
+ const member={uid:'one',token:{email:'one@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ const other={uid:'two',token:{email:'two@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ await h.exports.basecampBetaOpen({auth:member,data:{acknowledged:true}});await h.exports.basecampBetaOpen({auth:other,data:{acknowledged:true}});
+ h.docs.get('users/one/planner/main').data.mealEntries={[end+'|0']:{name:'Personal oats',status:'planned'}};
+ h.docs.get('users/two/planner/main').data.mealEntries={[end+'|0']:{name:'Other account dinner',status:'planned'}};
+ const payload={scopes:['nutrition'],date:start,endDate:end,review:true};
+ const result=await h.exports.basecampIntelligenceContextGroup({auth:member,data:payload});
+ assert.equal(result.endDate,end);assert.match(JSON.stringify(result),/Personal oats/);assert.doesNotMatch(JSON.stringify(result),/Other account dinner/);
+ const ref=h.reads.filter(r=>r.mask).at(-1);assert.equal(ref.path,'users/one/planner/main');assert.deepEqual(ref.mask,['data.mealEntries','data.mealOrder']);
+ const cross={...payload,uid:'two'};await assert.rejects(h.exports.basecampIntelligenceContextGroup({auth:member,data:cross}),{code:'invalid-argument'});
+ h.docs.get('users/one/planner/main').data.mealEntries[end+'|0'].name='Changed meal';
+ await assert.rejects(h.exports.basecampIntelligenceContextual({auth:member,data:{scopes:payload.scopes,date:start,endDate:end,digests:{nutrition:result.contexts[0].digest},consent:'context-chat-v1',messages:[{role:'user',text:'What is planned?'}]}}),{code:'failed-precondition'});
+ h.docs.get('basecampBetaMembers/one').active=false;
+ await assert.rejects(h.exports.basecampIntelligenceContextGroup({auth:member,data:payload}),{code:'permission-denied'});
+});
+

@@ -173,26 +173,26 @@ exports.basecampIntelligenceAwareness=onCall(options,async request=>{
  }catch(error){throw safeError(error);}
 });
 
-async function loadContextGroup(uid,scopes,date){
+async function loadContextGroup(uid,scopes,date,endDate){
  const db=getFirestore();
  const ref=db.collection('users').doc(uid).collection('planner').doc('main');
  const [snapshot]=await db.getAll(ref,{fieldMask:fieldsForScopes(scopes)});
  if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
- return buildReviewedContexts(snapshot.data()?.data||{},scopes,date);
+ return buildReviewedContexts(snapshot.data()?.data||{},scopes,date,endDate);
 }
 exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async request=>{
  try{
   const selection=authorizedReview(request.auth,request.data,authorizeEmail());
   await reserveReviewQuota(request.auth);
-  const contexts=await loadContextGroup(request.auth.uid,selection.scopes,selection.date);
-  return {contexts,date:selection.date,mode:'context-review-only'};
+  const contexts=await loadContextGroup(request.auth.uid,selection.scopes,selection.date,selection.endDate);
+  return {contexts,date:selection.date,...(selection.endDate!==undefined?{endDate:selection.endDate}:{}),mode:'context-review-only'};
  }catch(error){throw safeError(error);}
 });
 exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},async request=>{
  try{
   const {payload:approved,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizedContextChat,p=>categoriesForScopes(p.scopes));
   await reserveReviewQuota(request.auth);
-  const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date),approved.digests);
+  const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date,approved.endDate),approved.digests);
   await reserveGlobalQuota(request.auth);
   return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value(),preferences});
  }catch(error){throw safeError(error);}
