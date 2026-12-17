@@ -1,0 +1,24 @@
+name: Basecamp 6.0.35 Contextual reminders and snooze
+on:
+  push:
+    branches: [beta-intelligence-6.0.35-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release635.cjs review/test-email-auth635.cjs review/test-beta-onboarding.cjs review/test-guide635.cjs review/test-starter635.cjs review/test-briefing635.cjs review/test-notice-preferences635.cjs review/test-notice-actions635.cjs review/test-home-ai635.cjs review/test-workout-import635.cjs review/test-train-preview635.cjs review/test-notice-snooze635.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-635
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-635/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions635.cjs
+      - run: node --test backend-635/intelligence-alpha/*.test.cjs
