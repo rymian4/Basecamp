@@ -101,10 +101,19 @@ test('real Firestore rules: owner compatibility, independent invited accounts an
     await assertFails(getDocs(collection(actor,'users',ONE,'planner')));
    }
   });
-  await t.test('verified Google sign-in is required even with membership',async()=>{
-   const unverified=env.authenticatedContext(ONE,{...claims,email_verified:false}).firestore();
-   const otherProvider=env.authenticatedContext(ONE,{...claims,firebase:{sign_in_provider:'password'}}).firestore();
-   await assertFails(getDoc(ref(unverified,ONE)));
+  await t.test('verified Google or password sign-in and active membership are required',async()=>{
+   const password=uid=>env.authenticatedContext(uid,{...claims,firebase:{sign_in_provider:'password'}}).firestore();
+   const passOne=password(ONE);
+   await assertSucceeds(getDoc(ref(passOne,ONE)));
+   await assertSucceeds(updateDoc(ref(passOne,ONE),{'data.todoItems.password':{title:'Private'},updatedAt:serverTimestamp()}));
+   await assertFails(getDoc(ref(passOne,TWO)));
+   await assertFails(updateDoc(ref(passOne,TWO),{'data.groceries':[],updatedAt:serverTimestamp()}));
+   await assertFails(getDoc(ref(password(UNKNOWN),UNKNOWN)));
+   for(const provider of ['google.com','password']){
+    const unverified=env.authenticatedContext(ONE,{...claims,email_verified:false,firebase:{sign_in_provider:provider}}).firestore();
+    await assertFails(getDoc(ref(unverified,ONE)));
+   }
+   const otherProvider=env.authenticatedContext(ONE,{...claims,firebase:{sign_in_provider:'anonymous'}}).firestore();
    await assertFails(getDoc(ref(otherProvider,ONE)));
   });
   await t.test('no beta creation, deletion, alternate doc IDs, or collection lists',async()=>{

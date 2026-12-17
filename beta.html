@@ -31,6 +31,7 @@ button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;backgroun
 [hidden]{display:none!important}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #70a78f;outline-offset:3px}
 @media(max-width:360px){.shell{padding-inline:14px}.card{padding:16px}h1{font-size:29px}}
 </style>
+<link rel="stylesheet" href="./releases/6.0.17/email-auth.css">
 </head><body>
 <main class="shell">
 <header class="brand"><img src="./icons/basecamp-mountain-192.png" alt="">Basecamp</header>
@@ -39,18 +40,19 @@ button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;backgroun
 <p class="intro">A place to organize your training, nutrition, habits and everyday life.</p>
 <div class="card">
 <h2>Get started</h2>
-<p id="intro-copy">Use the Google account you were invited with. Then choose what you want Basecamp to help you with.</p>
+<p id="intro-copy">Use the email address you were invited with. Continue with Google or create an account with your email and a password.</p>
 <button id="login" disabled>Continue with Google</button>
+<div id="email-auth" class="bc-email-auth" hidden></div>
 <p id="status" class="status" role="status" aria-live="polite">Preparing sign-in…</p>
 <section id="signed" hidden>
 <p id="account" class="account"></p>
 <h2>You're almost in.</h2>
 <p>This is a private beta. Your account data is stored in Firebase. Optional AI requests use OpenAI only when you choose to share information.</p>
-<details class="note"><summary>About this beta</summary><p>Only invited Google accounts can enroll. Avoid logging highly sensitive medical or financial details. Intelligence is optional, not medical advice, and does not need your personal ChatGPT account. Automatic Apple Health and daily workout delivery are not included in this beta.</p></details>
+<details class="note"><summary>About this beta</summary><p>Only invited accounts with verified email addresses can enroll. Avoid logging highly sensitive medical or financial details. Intelligence is optional, not medical advice, and does not need your personal ChatGPT account. Automatic Apple Health and daily workout delivery are not included in this beta.</p></details>
 <label class="check"><input id="ack" type="checkbox"><span>I've read the beta notice and want to set up my account.</span></label>
 <button id="activate" disabled>Continue to Basecamp</button>
-<button class="link" id="switch">Use a different Google account</button>
 </section>
+<button type="button" class="link" id="switch" hidden>Use a different account</button>
 </div>
 <button class="secondary" id="preview">Preview the quick tour</button>
 </section>
@@ -74,17 +76,19 @@ button,.primary{width:100%;min-height:48px;border:0;border-radius:12px;backgroun
 <a class="primary secondary" id="skipSetup" href="./">Start using Basecamp</a>
 <button class="link" id="again">See the optional tour</button>
 <details class="note"><summary>Install on your iPhone</summary><p>Open the main app in Safari, tap Share, then Add to Home Screen. Install from the app itself, not this welcome screen.</p></details>
-<button class="link" id="finishSwitch">Switch Google account</button>
+<button class="link" id="finishSwitch">Switch account</button>
 </div>
 </section>
 </main>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import * as authSdk from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {mountEmailAuth,supportedUser} from './releases/6.0.17/email-auth.js';
+const {getAuth,onAuthStateChanged,GoogleAuthProvider,signInWithPopup,signOut}=authSdk;
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),openBeta=httpsCallable(getFunctions(app,'us-central1'),'basecampBetaOpen');
 const el=id=>document.getElementById(id);
-let user=null,readyUid='',busy=false,step=0,epoch=0;
+let user=null,readyUid='',busy=false,authReady=false,step=0,epoch=0;
 const slides=[
  {title:'Make Home your own',text:'See what is planned today, check off habits and jump to your most-used actions.',tab:'Home',items:[['Today’s workout','Your training plan'],['Meals','Plan or log something you ate'],['Habits & tasks','See what needs doing']],tip:'Use module customization and Quick Actions to make Home work the way you do.'},
  {title:'Train on your terms',text:'Use Fitness to build workouts, track exercise sets and see your progress. Start by creating or choosing a workout.',tab:'Fitness',items:[['Today','Create or log a workout'],['Progress','Review completed training'],['Library','Save exercises and templates']],tip:'Create a template once and reuse it. Nothing is scheduled for you automatically.'},
@@ -95,12 +99,13 @@ const slides=[
 function show(which){for(const id of ['welcome','tour','finish'])el(id).hidden=id!==which;window.scrollTo(0,0)}
 function setStatus(message,error=false){el('status').textContent=message;el('status').classList.toggle('error',error)}
 function update(){
- el('login').hidden=!!user;el('login').disabled=busy;
- el('signed').hidden=!user;
+ el('login').hidden=!!user;el('login').disabled=busy||!authReady;
+ emailAuth.render(user,busy||!authReady);
+ el('signed').hidden=!supportedUser(user);
  el('intro-copy').hidden=!!user;
- el('account').textContent=user?'Signed in as '+(user.email||'Google account'):'';
- el('activate').disabled=busy||!user||!el('ack').checked;
- el('switch').disabled=busy||!user;
+ el('account').textContent=user?'Signed in as '+(user.email||'your account'):'';
+ el('activate').disabled=busy||!supportedUser(user)||!el('ack').checked;
+ el('switch').hidden=!user;el('switch').disabled=busy||!user;
  el('finishSwitch').disabled=busy;
 }
 function renderTour(){
@@ -111,17 +116,19 @@ function renderTour(){
  el('tip').textContent=s.tip;el('prev').textContent=step?'Back':'Welcome';el('next').textContent=step===slides.length-1?'Finish':'Next';show('tour');
 }
 function finishTour(){show(user&&readyUid===user.uid?'finish':'welcome')}
-onAuthStateChanged(auth,u=>{
+function account(u){
  if(user?.uid!==u?.uid){epoch++;readyUid='';el('ack').checked=false;show('welcome')}
- user=u;busy=false;update();setStatus(u?'':'Sign in with the Google account you were invited with.');
-},()=>{busy=false;update();setStatus('Could not verify sign-in. Reload and try again.',true)});
-el('login').onclick=async()=>{if(busy)return;busy=true;update();setStatus('Opening Google sign-in…');try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(e){setStatus(e?.code==='auth/popup-blocked'?'Allow pop-ups in Safari, then tap Continue with Google again.':'Sign-in did not complete. Try again with your invited Google account.',true);}finally{busy=false;update()}};
+ user=u;authReady=true;update();setStatus(u?(supportedUser(u)?'':u.emailVerified===false?'Verify your email to continue.':'Choose a supported sign-in method.'):'Sign in with your invited email address.');
+}
+const emailAuth=mountEmailAuth(el('email-auth'),auth,authSdk,{allowCreate:true,status:setStatus,onBusy:value=>{busy=value;update()},onVerified:account});
+onAuthStateChanged(auth,account,()=>{busy=false;authReady=false;update();setStatus('Could not verify sign-in. Reload and try again.',true)});
+el('login').onclick=async()=>{if(busy||!authReady||user)return;busy=true;update();setStatus('Opening Google sign-in…');try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(e){setStatus(e?.code==='auth/popup-blocked'?'Allow pop-ups in Safari, then tap Continue with Google again.':'Sign-in did not complete. Try again with your invited account.',true);}finally{busy=false;update()}};
 el('ack').onchange=update;
-el('activate').onclick=async()=>{if(busy||!user||!el('ack').checked)return;const uid=user.uid,request=++epoch;busy=true;update();setStatus('Checking your invitation…');try{
+el('activate').onclick=async()=>{if(busy||!supportedUser(user)||!el('ack').checked)return;const uid=user.uid,request=++epoch;busy=true;update();setStatus('Checking your invitation…');try{
  const r=await openBeta({acknowledged:true});
  if(request!==epoch||auth.currentUser?.uid!==uid)return;
  if(r.data?.ready!==true)throw Error('Not ready');readyUid=uid;setStatus('Your account is ready.');step=0;show('finish');
- }catch(e){if(request!==epoch)return;setStatus(e?.code==='functions/permission-denied'?'This Google account is not on the invitation list, or access has been revoked.':'Beta setup is not available right now. Your existing records were not intentionally changed. Contact your inviter before trying again.',true);}
+ }catch(e){if(request!==epoch)return;setStatus(e?.code==='functions/permission-denied'?'Your verified email is not on the invitation list, or access has been revoked.':'Beta setup is not available right now. Your existing records were not intentionally changed. Contact your inviter before trying again.',true);}
  finally{if(request===epoch){busy=false;update()}}
 };
 async function switchAccount(){if(busy)return;epoch++;readyUid='';show('welcome');busy=true;update();try{await signOut(auth)}catch{setStatus('Could not sign out. Reload and try again.',true)}finally{busy=false;update()}}
@@ -130,5 +137,5 @@ el('preview').onclick=el('again').onclick=()=>{step=0;renderTour()};
 el('prev').onclick=()=>{if(step){step--;renderTour()}else finishTour()};
 el('next').onclick=()=>{if(step<slides.length-1){step++;renderTour()}else finishTour()};
 el('skip').onclick=finishTour;
-el('open').onclick=el('skipSetup').onclick=e=>{if(!user||readyUid!==user.uid){e.preventDefault();show('welcome');setStatus('Verify your invitation first.',true)}};
+el('open').onclick=el('skipSetup').onclick=e=>{if(!supportedUser(user)||readyUid!==user.uid){e.preventDefault();show('welcome');setStatus('Verify your invitation first.',true)}};
 </script><noscript>Basecamp onboarding requires JavaScript.</noscript></body></html>

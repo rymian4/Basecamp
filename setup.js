@@ -138,7 +138,7 @@ async function save(){
   }catch{memoryMessage+=' Your auto-save setting could not be changed. Manage it in Intelligence.';}}
   $('result').textContent='Your preferences are saved.'+(plan.added.length?' Added '+plan.added.length+' starter habit'+(plan.added.length===1?'':'s')+'.':'')+memoryMessage;
   baseline={...baseline,...plan.updates};show('saved');
- }catch(e){if(current(id,ticket)){status(e?.code==='permission-denied'?'Setup access was denied. Use your invited Google account and complete the welcome step.':e?.message||'Could not save. Try again.',true);}}
+ }catch(e){if(current(id,ticket)){status(e?.code==='permission-denied'?'Setup access was denied. Use your verified invited account and complete the welcome step.':e?.message||'Could not save. Try again.',true);}}
  finally{if(current(id,ticket)){busy=false;$('next').disabled=$('back').disabled=false;$('skip').hidden=false;}}
 }
 $('back').onclick=()=>{if(!busy&&step>0){step--;status();render();window.scrollTo(0,0);}};
@@ -146,8 +146,8 @@ $('next').onclick=()=>{if(busy)return;if(step===steps().length-1){save();return;
 $('editAgain').onclick=()=>{step=0;status();render();window.scrollTo(0,0);};
 onAuthStateChanged(auth,async u=>{
  const ticket=++epoch;user=u;uid=u?.uid||'';busy=false;baseline=null;profile=emptyProfile();step=0;replaceMemory=false;show('loading');$('returnWelcome').hidden=true;
- if(!u){$('loadingText').textContent='Sign in with your invited Google account from the welcome page first.';$('returnWelcome').hidden=false;return;}
+ if(!u||u.emailVerified!==true){$('loadingText').textContent='Sign in with your verified invited account from the welcome page first.';$('returnWelcome').hidden=false;return;}
  $('loadingText').textContent='Loading your own planner…';const id=u.uid;
- try{const snap=await getDocFromServer(plannerRef(id));if(!current(id,ticket))return;baseline=dataValue(snap);const saved=baseline.preferences?.basecampSetup;if(saved?.version===1)profile=normalizeProfile(saved.choices);const privateSaved=baseline.preferences?.basecampPrivateProfile;if(privateSaved?.version===1)profile.personal=normalizePrivateProfile(privateSaved);$('account').textContent='Signed in as '+(u.email||'your Google account');status();render();}
+ try{const snap=await getDocFromServer(plannerRef(id));if(!current(id,ticket))return;baseline=dataValue(snap);const saved=baseline.preferences?.basecampSetup;if(saved?.version===1)profile=normalizeProfile(saved.choices);const privateSaved=baseline.preferences?.basecampPrivateProfile;if(privateSaved?.version===1)profile.personal=normalizePrivateProfile(privateSaved);$('account').textContent='Signed in as '+(u.email||'your account');status();render();}
  catch(e){if(current(id,ticket)){$('loadingText').textContent='Your private planner could not be opened. Verify the account invitation from welcome.';$('returnWelcome').hidden=false;}}
 },()=>{$('loadingText').textContent='Could not verify your account.';$('returnWelcome').hidden=false;});

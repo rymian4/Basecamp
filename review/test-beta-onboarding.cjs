@@ -7,8 +7,9 @@ function harness(){
  const nodes=new Map(),calls=[],auth={currentUser:null},handlers=[];
  for(const id of ids)nodes.set(id,{id,hidden:['signed','tour','finish'].includes(id),checked:false,disabled:false,textContent:'',children:[],classList:{toggle(){}},replaceChildren(...v){this.children=v},append(v){this.children.push(v)}});
  let callable=async()=>({data:{ready:true}});
- function account(uid,email){auth.currentUser=uid?{uid,email}:null;for(const fn of handlers)fn(auth.currentUser)}
- const context={document:{getElementById:id=>nodes.get(id),createElement:()=>({textContent:'',className:'',append(){}})},window:{scrollTo(){}},initializeApp:()=>({}),getAuth:()=>auth,getFunctions:()=>({}),httpsCallable:(_f,name)=>async payload=>{calls.push({name,payload});return callable(payload)},onAuthStateChanged:(_a,fn)=>{handlers.push(fn)},GoogleAuthProvider:function(){},signInWithPopup:async()=>{},signOut:async()=>account(null),console};
+ function account(uid,email,provider='google.com',emailVerified=true){auth.currentUser=uid?{uid,email,emailVerified,providerData:[{providerId:provider}]}:null;for(const fn of handlers)fn(auth.currentUser)}
+ const context={authSdk:{},mountEmailAuth:()=>({render(){}}),supportedUser:u=>!!(u?.uid&&u.emailVerified===true&&u.providerData.some(p=>['google.com','password'].includes(p.providerId))),document:{getElementById:id=>nodes.get(id),createElement:()=>({textContent:'',className:'',append(){}})},window:{scrollTo(){}},initializeApp:()=>({}),getAuth:()=>auth,getFunctions:()=>({}),httpsCallable:(_f,name)=>async payload=>{calls.push({name,payload});return callable(payload)},onAuthStateChanged:(_a,fn)=>{handlers.push(fn)},GoogleAuthProvider:function(){},signInWithPopup:async()=>{},signOut:async()=>account(null),console};
+ Object.assign(context.authSdk,{getAuth:context.getAuth,onAuthStateChanged:context.onAuthStateChanged,GoogleAuthProvider:context.GoogleAuthProvider,signInWithPopup:context.signInWithPopup,signOut:context.signOut});
  new vm.Script(code).runInNewContext(context);
  return {nodes,calls,account,respond:f=>callable=f,click:id=>nodes.get(id).onclick?.(),ack:()=>{nodes.get('ack').checked=true;nodes.get('ack').onchange()},show:id=>!nodes.get(id).hidden};
 }
@@ -34,4 +35,12 @@ test('late response from switched account cannot open planner',async()=>{
  const h=harness();h.account('one','one@example.invalid');h.ack();let resolve;h.respond(()=>new Promise(r=>resolve=r));
  const pending=h.click('activate');h.account('two','two@example.invalid');resolve({data:{ready:true}});await pending;
  assert.equal(h.show('finish'),false);assert.equal(h.show('welcome'),true);
+});
+
+test('password accounts cannot acknowledge or enroll until email verification',async()=>{
+ const h=harness();h.account('one','one@example.invalid','password',false);h.ack();assert.equal(h.nodes.get('signed').hidden,true);assert.equal(h.nodes.get('activate').disabled,true);await h.click('activate');assert.equal(h.calls.length,0);
+ h.account('one','one@example.invalid','password',true);assert.equal(h.nodes.get('signed').hidden,false);assert.equal(h.nodes.get('activate').disabled,false);await h.click('activate');assert.equal(h.show('finish'),true);assert.equal(h.calls.length,1);
+});
+test('unsupported providers cannot enroll',async()=>{
+ const h=harness();h.account('one','one@example.invalid','phone',true);h.ack();await h.click('activate');assert.equal(h.calls.length,0);assert.equal(h.show('finish'),false);
 });
