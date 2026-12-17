@@ -11,7 +11,7 @@ const REVIEW_TTL_MS=5*60*1000;
 const ACTION_LIMITS=Object.freeze({minute:20,day:100,month:1000});
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const COMMAND_FIELDS={
- add_task:['type','title','date'],complete_task:['type','title','today'],add_grocery:['type','name'],
+ add_task:['type','title','date'],add_habit:['type','title','date','today','frequency','interval','days','time','category'],complete_task:['type','title','today'],add_grocery:['type','name'],
  complete_habit:['type','title','today'],miss_habit:['type','title','today'],complete_habit_category:['type','category','today'],
  add_custom_item:['type','name','list'],complete_custom_item:['type','name','list'],...nutrition.COMMAND_FIELDS,...workout.COMMAND_FIELDS,...grocery.COMMAND_FIELDS
 };
@@ -20,7 +20,7 @@ const CUSTOM_ACTIONS=new Set(['add_custom_item','complete_custom_item']);
 const MAX_HABIT_BATCH=20;
 // Only independent, reversible-by-app additions and check-ins are eligible.
 // All entries use the existing native action validators and review machinery.
-const BATCH_TYPES=Object.freeze(['add_task','complete_task','add_grocery','complete_habit','miss_habit','add_custom_item','complete_custom_item','log_meal','complete_exercise','log_workout_set','finish_workout','reopen_workout']);
+const BATCH_TYPES=Object.freeze(['add_habit','add_task','complete_task','add_grocery','complete_habit','miss_habit','add_custom_item','complete_custom_item','log_meal','complete_exercise','log_workout_set','finish_workout','reopen_workout']);
 const WORKOUT_WORKFLOW_TYPES=new Set(['add_task','complete_task','add_grocery','complete_habit','miss_habit','add_custom_item','complete_custom_item','log_meal']);
 const MAX_BATCH=5;
 function fail(code,message){throw new GuardError(code,message);}
@@ -63,6 +63,12 @@ function validateCommand(command,now=Date.now()){
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.validateCommand(command,now,{validateDate,dateValue,cleanLabel});
  if(Object.hasOwn(workout.COMMAND_FIELDS,command.type))return workout.validateCommand(command,now,{validateDate,dateValue,cleanLabel});
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.validateCommand(command,now,{validateDate,dateValue});
+ if(command.type==='add_habit'){
+  const today=validateDate(command.today,now,'today'),date=validateDate(command.date,now,'due');
+  const {frequency,interval,days,time,category}=command;
+  if(date<today||!['days','weeks'].includes(frequency)||!Number.isInteger(interval)||interval<1||interval>(frequency==='days'?365:52)||!Array.isArray(days)||days.length>7||new Set(days).size!==days.length||days.some(d=>!Number.isInteger(d)||d<0||d>6)||frequency==='days'&&days.length||frequency==='weeks'&&!days.length||typeof time!=='string'||time!==''&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!['Uncategorized','Gym','Morning','Afternoon','Night'].includes(category))fail('invalid-argument','Choose a current or future habit start, a daily or weekly repeat, valid days, and optional time.');
+  return {type:'add_habit',title:cleanLabel(command.title),date,today,frequency,interval,days:[...days].sort((a,b)=>a-b),time,category};
+ }
  if(command.type==='add_task')return {type:command.type,title:cleanLabel(command.title),date:validateDate(command.date,now,'due')};
  if(command.type==='complete_task'||command.type==='complete_habit'||command.type==='miss_habit')return {type:command.type,title:cleanLabel(command.title),today:validateDate(command.today,now,'today')};
  if(command.type==='complete_habit_category')return {type:command.type,category:cleanLabel(command.category),today:validateDate(command.today,now,'today')};
@@ -102,7 +108,7 @@ function fieldsFor(command){
  if(Object.hasOwn(nutrition.COMMAND_FIELDS,command.type))return nutrition.fieldsFor(command);
  if(CUSTOM_ACTIONS.has(command.type))return ['data.customLists','data.customListEntries'];
  if(HABIT_ACTIONS.has(command.type))return ['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays','data.customLists'];
- return command.type==='add_grocery'?['data.groceries']:command.type==='add_task'?['data.todoItems']:['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays'];
+ return command.type==='add_grocery'?['data.groceries']:['add_task','add_habit'].includes(command.type)?['data.todoItems']:['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays'];
 }
 function activeHabit(item,lists){
  if(!item.listId||['builtin-habits','builtin-todos'].includes(item.listId))return true;
@@ -181,6 +187,15 @@ function buildPlan(planner,command,reviewId){
   return {summary:{type:'add_grocery',title:item.name,list:'Groceries',detail:'Other · unchecked'},path:['data','groceries'],item};
  }
  const items=recordMap(planner,'todoItems');
+ if(command.type==='add_habit'){
+  if(Object.values(items).some(r=>r?.type==='habit'&&sameLabel(r.title,command.title)))fail('already-exists','A habit with that name already exists. Edit it in Basecamp instead.');
+  if(Object.hasOwn(items,reviewId))fail('already-exists','This item was already added.');
+  const item={id:reviewId,title:command.title,type:'habit',listId:'builtin-habits',icon:'',category:command.category,date:command.date,time:command.time,interval:command.interval,frequency:command.frequency,days:command.days,priority:'normal',notes:''};
+  const dayNames=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const schedule=item.frequency==='days'?(item.interval===1?'Every day':'Every '+item.interval+' days'):(item.interval===1?'Every week':'Every '+item.interval+' weeks')+' on '+item.days.map(d=>dayNames[d]).join(', ');
+  const rows=[{label:'Starts',value:item.date},{label:'Repeats',value:schedule},{label:'Time',value:item.time||'Any time'},{label:'Category',value:item.category}];
+  return {summary:{type:'add_habit',title:item.title,list:'Habits',detail:schedule+' · starts '+item.date+(item.time?' · '+item.time:'')+' · '+item.category+' · no notification',rows},writes:[{path:['data','todoItems',reviewId],operation:'value',value:item}]};
+ }
  if(command.type==='add_task'){
   if(Object.values(items).some(r=>r?.type==='task'&&r.date===command.date&&sameLabel(r.title,command.title)))fail('already-exists','A to-do with that name and due date already exists.');
   if(Object.hasOwn(items,reviewId))fail('already-exists','This item was already added.');
@@ -216,6 +231,7 @@ const normalizeKey=s=>s.toLocaleLowerCase('en-US');
 function addKey(c){
  if(c.type==='add_grocery')return JSON.stringify([c.type,normalizeKey(c.name)]);
  if(c.type==='add_task')return JSON.stringify([c.type,normalizeKey(c.title),c.date]);
+ if(c.type==='add_habit')return JSON.stringify([c.type,normalizeKey(c.title)]);
  if(c.type==='add_custom_item')return JSON.stringify([c.type,normalizeKey(c.list),normalizeKey(c.name)]);
  return null;
 }
