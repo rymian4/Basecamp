@@ -23,7 +23,7 @@ function mobileScrollEditor(editor){
  #bc-mobile-scroll{display:contents}
  @media(max-width:700px), (pointer:coarse) and (max-height:500px){
   html:root{height:100%;overflow:hidden;overscroll-behavior-y:none;background:var(--hero)}
-  html body{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior-y:none;background:var(--hero)}
+  html:root body{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior-y:none;background:var(--hero)}
   html body>.hub-header{position:relative;top:auto;flex:none}
   html body #bc-mobile-scroll{display:block;flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior-y:none;background:var(--hero);scrollbar-width:none}
   html body #bc-mobile-scroll::-webkit-scrollbar{display:none}
