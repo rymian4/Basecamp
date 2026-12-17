@@ -270,6 +270,7 @@ class El{
    assert.deepEqual(Object.keys(payload).sort(),['anchorDate','consent','lane','messages',...(payload.lane==='continuation'?['receipt']:[]),'today']);assert.equal(payload.consent,'conversation-handoff-v1');assert.ok(payload.messages.length>=3);
    const final=payload.messages.at(-1).text;
    if(payload.messages[0].text.startsWith('Coach me on my last 7 days')&&coachHandoffResult){assert.equal(payload.messages.length,3);assert.equal(payload.anchorDate,payload.today);if(coachHandoffGate)await coachHandoffGate;return {data:{mode:'conversation-handoff',result:coachHandoffResult}};}
+   if(final==='Add those habits')return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'batch_actions',commands:['Stretch','Read'].map(title=>({type:'add_habit',title,date:payload.today,today:payload.today,frequency:'days',interval:1,days:[],time:'',category:'Uncategorized'}))}}}};
    if(final==='Apply the change you just suggested.')return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'add_grocery',name:'apples'}}}};
    if(final==='Go with that option')return {data:{mode:'conversation-handoff',result:{kind:'clarify',reason:'replacement'}}};
    if(final==="Let's plan that")return {data:{mode:'conversation-handoff',result:{kind:'workout_plan_request',date:payload.today,mode:'create',request:'Generate a 45-minute push workout with dumbbells'}}};
@@ -306,7 +307,7 @@ class El{
   }
   if(n===intentName){
    assert.deepEqual(Object.keys(payload).sort(),['consent','message','today']);assert.equal(payload.consent,'intent-route-v1');
-   const habit=(title,category='Morning')=>({type:'add_habit',title,date:payload.today,today:payload.today,frequency:'daily',interval:1,days:[],time:'',category});
+   const habit=(title,category='Morning')=>({type:'add_habit',title,date:payload.today,today:payload.today,frequency:'days',interval:1,days:[],time:'',category});
    if(payload.message==='Create a daily habit to stretch')return {data:{mode:'intent-route',result:{kind:'action',command:habit('Stretch')}}};
    if(payload.message==='Create a routine with Stretch and Read')return {data:{mode:'intent-route',result:{kind:'action',command:{type:'batch_actions',commands:[habit('Stretch'),habit('Read','Night')]}}}};
    if(payload.message==='Put incline walking in my workout')return {data:{mode:'intent-route',result:{kind:'exercise_draft',draft:{exercise:'Incline walking',section:null,completionMode:null,sets:null,target:null,rest:null,trackingType:null,date:payload.today}}}};
@@ -992,13 +993,15 @@ class El{
  const habitPreviews=ap().length,habitWrites=ac().length;
  await ask('Create a daily habit to stretch');
  assert.equal(ap().length,habitPreviews+1);assert.equal(ac().length,habitWrites);
- assert.equal(ap().at(-1).payload.command.type,'add_habit');
+ assert.equal(ap().at(-1).payload.command.type,'add_habit');assert.doesNotThrow(()=>require('./intelligence-alpha/action-provider.cjs').validateCommand(ap().at(-1).payload.command,Date.parse(ap().at(-1).payload.command.today+'T18:00:00Z')));
  assert.equal(els['action-confirm'].textContent,'Create habit');
  await click('action-confirm');assert.equal(ac().length,habitWrites+1);
  await ask('Create a routine with Stretch and Read');
  assert.equal(ap().at(-1).payload.command.type,'batch_actions');assert.equal(ac().length,habitWrites+1);
  assert.equal(els['action-confirm'].textContent,'Create 2 habits');
  await click('action-confirm');assert.equal(ac().length,habitWrites+2);
+ await click('clear');chatAnswer='Stretch every day and Read every day.';await ask('Suggest a daily routine');const beforeRoutine=ap().length;
+ await ask('Add those habits');assert.equal(ap().length,beforeRoutine+1);assert.equal(ap().at(-1).payload.command.type,'batch_actions');assert.equal(ac().length,habitWrites+2);await click('action-cancel');chatAnswer=null;
  console.log('PASS: per-user scheduled settings, pause, stale account response rejection; daily focus scope, account isolation, no implicit AI calls, read-only summary, and stale access checks; action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables, scroll anchoring, section-aware entry, and scoped planner links.');
 })().catch(e=>{console.error(e);process.exit(1)});
 
