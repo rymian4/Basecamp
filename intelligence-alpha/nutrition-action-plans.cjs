@@ -2,6 +2,7 @@
 // Native dated-meal actions. No nutrition estimates or provider calls.
 const {GuardError}=require('./alpha-guard.cjs');
 const {hasObviousSensitiveContent}=require('./conversation-provider.cjs');
+const {menuNutrition,needsMenuDetails,matchesReference}=require('./menu-nutrition.cjs');
 const COMMAND_FIELDS={
  log_meal:['type','target','date','today'],
  unlog_meal:['type','target','date','today'],
@@ -178,6 +179,31 @@ function withNutrition(record,nutrition){
  result.macroSource=nutrition.source;
  return result;
 }
+// Suggestions only. The user must choose a named saved meal, then get a fresh
+// exact-match review before any stored nutrition/recipe can be reused.
+function mealTokens(value){
+ return new Set(foodNorm(value).replace(/[’']/g,'').replace(/\bfry\b/g,'fries')
+  .replace(/\bchik[ -]*fil[ -]*a\b|\bchick[ -]*fil[ -]*a\b/g,'chickfila')
+  .split(/[^a-z0-9]+/).filter(x=>x&&!['a','an','the','with','and','from','of','my','for','at','one'].includes(x)));
+}
+function suggestions(name,sameType,library){
+ const input=mealTokens(name),found=new Map();
+ if(input.size<2)return [];
+ const plannedByName=new Map(),libraryByName=new Map();
+ for(const e of sameType){const key=foodNorm(e.record.name);if(!plannedByName.has(key))plannedByName.set(key,[]);plannedByName.get(key).push(e);}
+ for(const r of Object.values(library)){if(!plain(r))continue;const key=foodNorm(r.name);if(!libraryByName.has(key))libraryByName.set(key,[]);libraryByName.get(key).push(r);}
+ function add(rec,kind){
+  let n;try{n=label(rec.name);}catch{return;}
+  const key=foodNorm(n),tokens=mealTokens(n),overlap=[...tokens].filter(t=>input.has(t)).length;
+  const score=overlap/(input.size+tokens.size-overlap);
+  if(overlap<2||score<.5)return;
+  const row={kind,name:n,nutrition:summarizeNutrition(rec)[0].value,score};
+  if(!found.has(key)||kind==='planned')found.set(key,row);
+ }
+ for(const group of plannedByName.values())if(group.length===1&&status(group[0].record)==='planned')add(group[0].record,'planned');
+ for(const [key,group] of libraryByName)if(group.length===1&&!plannedByName.has(key))add(group[0],'saved');
+ return [...found.values()].sort((a,b)=>b.score-a.score||Number(b.kind==='planned')-Number(a.kind==='planned')||a.name.localeCompare(b.name)).slice(0,3).map(({score,...record})=>record);
+}
 function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
  const entries=recordMap(planner,'mealEntries'),library=recordMap(planner,'mealLibrary'),date=command.date;
  const sameType=dateEntries(entries,date).filter(e=>norm(e.type)===norm(command.mealType));
@@ -203,12 +229,18 @@ function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
  const result=withNutrition(base,command.nutrition);
  const key=target?target.key:date+'|extra-'+reviewId;
  if(!target&&Object.hasOwn(entries,key))fail('already-exists','This meal was already added.');
+ const resolution=matched?'planned':matches.length===1?'saved':matches.length>1?'ambiguous':'new';
+ const candidates=resolution==='new'?suggestions(command.name,sameType,library):[];
+ const reference=resolution==='new'?menuNutrition(command.name):null;
+ const mealResolution={kind:resolution,matches:candidates,needsDetails:resolution==='new'&&needsMenuDetails(command.name),
+  canEstimate:resolution==='new'&&!command.nutrition,
+  ...(reference?{reference}: {})};
  const rows=[];
  if(replace)rows.push({label:'Replace planned',value:label(replace.record.name,500)});
  if(!target&&planned.length)rows.push({label:'Existing plan',value:planned.length+' other planned meal'+(planned.length===1?' stays':'s stay')+' unchanged.'});
  if(matched)rows.push({label:'Existing meal',value:'This matches a planned meal; it will be logged rather than duplicated.'});
  rows.push(...summarizeNutrition(result));
- if(command.nutrition)rows.push({label:'Nutrition values',value:command.nutrition.source==='estimated'?'AI estimate; not a verified restaurant label. Blank fields stay unknown.':'User-provided; blank fields stay unknown.'});
+ if(command.nutrition)rows.push({label:'Nutrition values',value:matchesReference(command.nutrition,reference)?reference.reference.name+' published US menu reference (standard portions, listed items only; actual portions may vary; checked '+reference.reference.checkedAt+').':command.nutrition.source==='estimated'?'AI estimate; not a verified restaurant label. Blank fields stay unknown.':'User-provided; blank fields stay unknown.'});
  else if(sourceRecord)rows.push({label:'Source',value:'Exact saved library match; its recorded nutrition is copied.'});
  else if(!matched&&matches.length>1)rows.push({label:'Source',value:'Multiple saved meals match. No library nutrition is copied.'});
  const writes=matched&&!command.nutrition?[{path:['data','mealEntries',key,'status'],operation:'value',value:'eaten'}]:[{path:['data','mealEntries',key],operation:'value',value:result}];
@@ -221,7 +253,7 @@ function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
    writes.push({path:['data','mealLibrary',reviewId],operation:'value',value:libraryRecord});rows.push({label:'Meal library',value:'Save a reusable copy in your library.'});
   }
  }
- return {summary:{type:command.type,title:label(result.name,500),list:'Nutrition',detail:date+' · '+command.mealType+' · '+writeMode,rows},writes,
+ return {summary:{type:command.type,title:label(result.name,500),list:'Nutrition',detail:date+' · '+command.mealType+' · '+writeMode,rows,mealResolution},writes,
   target:target?{key:target.key,hash:hash(target.record)}:null,
   source:sourceRecord||null,matchingLibrary:matches.map(([id,record])=>({id,hash:hash(record)})).sort((a,b)=>a.id.localeCompare(b.id)),
   sameType: sameType.map(e=>({key:e.key,status:status(e.record),name:foodNorm(e.record.name)})).sort((a,b)=>a.key.localeCompare(b.key))};
@@ -302,3 +334,4 @@ function buildPlan(planner,command,reviewId,{hash,recordMap}){
  return {summary:{type:command.type,title:replacement.name,list:'Nutrition',detail:date+' · '+slotType+' · replace planned meal',rows:[{label:'Replace',value:title},...summarizeNutrition(replacement.record),{label:'Source',value:'Saved library; recipe and notes are copied if recorded.'}]},writes:[{path:['data','mealEntries',key],operation:'value',value:replacement.record}],target,source:{id,hash:hash(source)}};
 }
 module.exports={COMMAND_FIELDS,DAILY_TYPES,GROCERY_CATEGORIES,validateMealPlanningSelection,validateCommand,fieldsFor,buildPlan,validateNutritionOverride,descriptionLabel:label,copyRecipe};
+

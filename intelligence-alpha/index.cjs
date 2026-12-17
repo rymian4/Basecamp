@@ -18,6 +18,7 @@ const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedC
 
 const { ACTION_LIMITS, authorizePreview: authorizeActionPreview, authorizeConfirm: authorizeActionConfirm, fieldsFor: actionFieldsFor, sessionKey, createReview, checkReview, confirmPlan } = require('./action-provider.cjs');
 const {authorizeEstimate,requestMealEstimate}=require('./meal-estimate-provider.cjs');
+const {menuNutrition,needsMenuDetails}=require('./menu-nutrition.cjs');
 const {authorizeIntent,requestIntent}=require('./intent-provider.cjs');
 const {authorizeMealPlan,requestMealPlan}=require('./meal-plan-provider.cjs');
 const {authorizeMealContextPreview,fieldsFor:mealContextFields,buildMealContext,digest:mealContextDigest,verifyMealContext}=require('./meal-plan-context.cjs');
@@ -200,10 +201,16 @@ exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},asy
 
 // Separate opt-in food-only provider request. Estimate output is numeric data,
 // never a write; it shares the existing global model quota.
-exports.basecampIntelligenceMealEstimate=onCall(options,makeHandler({
- validate:authorizeEstimate,authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:description=>requestMealEstimate(description,{apiKey:apiKey.value()})
-}));
+exports.basecampIntelligenceMealEstimate=onCall(options,async request=>{
+ try{
+  const description=authorizeEstimate(request.auth,request.data,authorizeEmail());
+  const known=menuNutrition(description);
+  if(known){await reserveReviewQuota(request.auth);return {mode:'meal-estimate',...known};}
+  if(needsMenuDetails(description))throw new GuardError('failed-precondition','Add the restaurant order size and ingredients before estimating nutrition.');
+  await reserveGlobalQuota(request.auth);
+  return await requestMealEstimate(description,{apiKey:apiKey.value()});
+ }catch(error){throw safeError(error);}
+});
 
 // Only a consented typed message and date enter the interpretation provider.
 exports.basecampIntelligenceInterpretIntent=onCall(options,makeHandler({

@@ -178,6 +178,17 @@ test('optional estimate callable validates consent before reserving shared model
  assert.equal(h.reads.some(x=>x.path===h.plannerPath),false);assert.equal(h.writes.some(x=>x.path===h.plannerPath),false);
  assert.ok(h.writes.some(x=>x.path==='basecampIntelligenceAlphaUsage/global'));
 });
+test('published restaurant reference uses bounded review quota without a model secret or planner read',async()=>{
+ const h=makeHarness(),fn=h.exports.basecampIntelligenceMealEstimate;
+ const result=await fn({auth,data:{description:'spicy chicken sandwich and medium fry from chik fil a',consent:'meal-estimate-v1'}});
+ assert.equal(result.nutrition.calories,870);
+ assert.equal(result.reference.catalog,'chick-fil-a');
+ assert.deepEqual(h.reads.map(x=>x.path),['basecampIntelligenceAlphaUsage/awareness-review']);
+ assert.deepEqual(h.writes.map(x=>x.path),['basecampIntelligenceAlphaUsage/awareness-review']);
+ const missing=makeHarness();
+ await assert.rejects(missing.exports.basecampIntelligenceMealEstimate({auth,data:{description:'chicken rice bowl from Chipotle',consent:'meal-estimate-v1'}}),{code:'failed-precondition'});
+ assert.equal(missing.reads.length,0);assert.equal(missing.writes.length,0);
+});
 
 test('intent callable requires consent and reserves only global provider quota; never accesses planner',async()=>{
  const h=makeHarness(),message='record dinner: burrito',data={message,today:h.day,consent:'intent-route-v1'};

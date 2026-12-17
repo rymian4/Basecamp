@@ -68,6 +68,30 @@ test('changes to exact target, source or matching set invalidate reviewed mutati
  const sr=review(schedule),inserted=structuredClone(template);inserted.mealEntries[today+'|0']={name:'New breakfast',status:'planned'};assert.throws(()=>confirm(schedule,inserted,sr),{code:'failed-precondition'});
 });
 const described={type:'log_described_meal',name:"Wendy's spicy chicken sandwich and medium fries",mealType:'Dinner',date:today,today,nutrition:null,saveToLibrary:false,keepPlanned:false};
+test('close meal suggestions are limited, account-local, and never silently reuse nutrition or recipes',()=>{
+ const command={...described,name:'rice with chicken'},r=review(command);
+ assert.equal(r.summary.mealResolution.kind,'new');
+ assert.deepEqual(r.summary.mealResolution.matches.map(x=>[x.kind,x.name]),[['saved','Chicken and rice']]);
+ assert.equal(confirm(command,template,r).writes[0].value.calories,undefined);
+ const chosen={...command,name:r.summary.mealResolution.matches[0].name},exact=review(chosen);
+ assert.equal(exact.summary.mealResolution.kind,'saved');
+ assert.equal(confirm(chosen,template,exact).writes[0].value.calories,620);
+ const duplicate=structuredClone(template);duplicate.mealLibrary.duplicate={...duplicate.mealLibrary.saved};
+ assert.deepEqual(review(command,duplicate).summary.mealResolution.matches,[]);
+ const planned={...command,name:'bowl of rice and chicken'};
+ assert.ok(review(planned).summary.mealResolution.matches.some(x=>x.kind==='planned'&&x.name==='Rice bowl'));
+ assert.deepEqual(review({...command,name:'Tomato stew'}).summary.mealResolution.matches,[]);
+});
+test('restaurant reference is preview-only until selected and values remain estimates',()=>{
+ const command={...described,name:'spicy chicken sandwich and medium fry from chik fil a'},r=review(command);
+ assert.equal(r.summary.mealResolution.reference.nutrition.calories,870);
+ assert.equal(confirm(command,template,r).writes[0].value.calories,undefined);
+ const filled={...command,nutrition:r.summary.mealResolution.reference.nutrition},next=review(filled);
+ assert.ok(next.summary.rows.some(x=>x.value.includes('published US menu reference')));
+ assert.equal(confirm(filled,template,next).writes[0].value.macroSource,'estimated');
+ const ambiguous=review({...command,name:'chicken rice bowl from Chipotle'});
+ assert.equal(ambiguous.summary.mealResolution.needsDetails,true);
+});
 test('described meal defaults to unknown nutrition, keeps combined food, replaces exactly one planned meal with explicit proof',()=>{
  const r=review(described);assert.equal(r.summary.title,described.name);assert.match(r.summary.detail,/replace planned meal and log as eaten/);assert.deepEqual(r.summary.rows[0],{label:'Replace planned',value:'Rice bowl'});assert.ok(r.summary.rows.some(row=>row.value==='Not recorded'));
  assert.deepEqual(confirm(described,template,r).writes,[{path:['data','mealEntries',dinner],value:{name:described.name,notes:'',mealType:'Dinner',status:'eaten'}}]);
@@ -141,3 +165,4 @@ test('generated replacement stores a new recipe without stale recorded nutrition
  const r=review(command),result=confirm(command,template,r);assert.equal(result.writes.length,1);assert.deepEqual(result.writes[0],{path:['data','mealEntries',dinner],value:{name:'New dinner',mealType:'Dinner',status:'planned',notes:'',recipe:dailyRecipe}});
  assert.equal(r.summary.meals[0].detail,'No planned meal to replace');
 });
+
