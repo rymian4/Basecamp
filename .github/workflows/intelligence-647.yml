@@ -1,0 +1,25 @@
+name: Basecamp 6.0.47 Status bar and personalized launch
+on:
+  push:
+    branches: [beta-intelligence-6.0.47-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release647.cjs review/test-email-auth647.cjs review/test-beta-onboarding.cjs review/test-guide647.cjs review/test-starter647.cjs review/test-briefing647.cjs review/test-notice-preferences647.cjs review/test-notice-actions647.cjs review/test-home-ai647.cjs review/test-workout-import647.cjs review/test-train-preview647.cjs review/test-notice-snooze647.cjs review/test-adaptive-briefing647.cjs review/test-evening-briefing647.cjs review/test-personal-insights647.cjs review/test-beta-experience647.cjs review/test-demo647.cjs review/test-day-pulse647.cjs review/test-notification-center647.cjs review/test-contextual-launch647.cjs review/test-automation-enablement647.cjs review/test-theme-pull647.cjs
+      - run: node review/demo-browser647.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-647
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-647/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions647.cjs
+      - run: node --test backend-647/intelligence-alpha/*.test.cjs

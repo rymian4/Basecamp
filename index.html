@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#243447">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://*.googleapis.com https://basecamp-app-beta.firebaseapp.com https://us-central1-basecamp-app-beta.cloudfunctions.net; frame-src 'self' https://basecamp-app-beta.firebaseapp.com https://accounts.google.com; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<script id="bc-launch-theme">(()=>{const palette={slate:'#243447',ocean:'#173756',indigo:'#30294f',clay:'#623a36',forest:'#183f34',midnight:'#101d30'};let theme='slate';try{const value=localStorage.getItem('basecamp.appearance.launch.v1');if(Object.hasOwn(palette,value))theme=value}catch{}const color=palette[theme];document.documentElement.style.backgroundColor=color;document.documentElement.style.setProperty('--bc-launch-header',color);document.querySelector('meta[name="theme-color"]').content=color})()</script>
 <title>Basecamp</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <link rel="manifest" href="./manifest.webmanifest?v=6">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/basecamp-mountain-180.png">
@@ -19,7 +19,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-header{background:#243447;color:white;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));font-size:13px;flex-wrap:wrap}
+header{background:var(--bc-header,#243447);color:white;display:flex;align-items:center;gap:12px;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));font-size:13px;flex-wrap:wrap}
 header a{color:inherit;text-underline-offset:3px}
 main{width:min(450px,calc(100% - 32px));margin:auto;padding:24px 0}
 section{background:white;border:1px solid #dee4ea;border-radius:18px;padding:clamp(18px,5vw,28px);box-shadow:0 6px 22px #20334609}
@@ -140,31 +140,30 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
    }
    /* One safe-area owner: the outer native-sized shell. */
    :root{--bc-safe-top:env(safe-area-inset-top,0px);--bc-safe-bottom:env(safe-area-inset-bottom,0px);background:#243447}
-   body{background:#f5f6f8;--bc-header:#243447;--bc-surface:#fff}
+   body{background:#f5f6f8;--bc-header:var(--bc-launch-header,#243447);--bc-surface:#fff}
    body[data-planner-theme=ocean]{--bc-header:#173756}
    body[data-planner-theme=indigo]{--bc-header:#30294f}
    body[data-planner-theme=clay]{--bc-header:#623a36}
    body[data-planner-theme=forest]{--bc-header:#183f34}
    body[data-planner-theme=midnight]{--bc-header:#101d30;--bc-surface:#1a2536}
    body.viewing>header{background:var(--bc-header)}
-   body.viewing{background-color:var(--bc-header);background-image:linear-gradient(to bottom,var(--bc-header) 0 50%,var(--bc-surface) 50% 100%)}
+   body.viewing{background-color:var(--bc-header)}
    @media(max-width:700px),(pointer:coarse) and (max-height:500px){
-    body.viewing>header{padding-block:var(--bc-safe-top) 0;box-shadow:none;background:var(--bc-header)}
+    body.viewing>header{padding-block:max(12px,var(--bc-safe-top)) 0;box-shadow:none;background:var(--bc-header)}
     body.viewing #preview{background-color:var(--bc-header);background-image:linear-gradient(to bottom,var(--bc-header) 0 50%,var(--bc-surface) 50% 100%);padding-bottom:var(--bc-safe-bottom);min-height:0}
     body.viewing #preview iframe{background-color:var(--bc-header);background-image:linear-gradient(to bottom,var(--bc-header) 0 50%,var(--bc-surface) 50% 100%)}
     body.viewing[data-soft-keyboard] #preview{padding-bottom:0}
    }
    /* WebKit samples opaque viewport-constrained elements in the top-level
       document to colour native PWA edges. The sandboxed planner is not a
-      reliable sampling surface. Real 8px strips occupy already blank
-      header/tab-bar padding when the OS reports zero safe-area inset. */
+      reliable sampling surface. The solid top strip exceeds 10 CSS pixels for WebKit's sampling path. */
    .bc-native-edge{display:none}
    @media(max-width:700px),(pointer:coarse) and (max-height:500px){
-    body.viewing .bc-native-edge{display:block;position:fixed;left:0;right:0;z-index:20;pointer-events:none;opacity:1;box-shadow:none;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-    body.viewing #bc-top-edge{top:0;height:max(8px,var(--bc-safe-top));background-color:var(--bc-header)}
+    body.viewing .bc-native-edge,body #bc-top-edge{display:block;position:fixed;left:0;right:0;z-index:20;pointer-events:none;opacity:1;box-shadow:none;filter:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+    body #bc-top-edge{top:0;height:max(12px,var(--bc-safe-top));background-color:var(--bc-header);z-index:2147483647}
     body.viewing #bc-bottom-edge{bottom:0;height:max(8px,var(--bc-safe-bottom));background-color:var(--bc-surface)}
     body.viewing[data-soft-keyboard] #bc-bottom-edge{display:none}
-    body.viewing[data-attention]>header,body.viewing:has(#update-dot:not([hidden]))>header{padding-top:max(8px,var(--bc-safe-top))}
+    body.viewing[data-attention]>header,body.viewing:has(#update-dot:not([hidden]))>header{padding-top:max(12px,var(--bc-safe-top))}
    }
    #display-troubleshooting{font-size:13px;margin:12px 0;border-top:1px solid #dfe5eb;padding-top:12px;color:#485867}
    #display-troubleshooting summary{font-weight:650;cursor:pointer;min-height:36px}
@@ -177,8 +176,8 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
  /* No personal records are displayed before account verification. */
 #bc-launch{display:flex;flex:1;min-height:0;flex-direction:column;background:#f3f5f7;width:100%;margin:0;padding:0;max-width:none}
 body:not([data-launching]) #bc-launch{display:none!important}
-body[data-launching]{height:100vh;height:100dvh;min-height:0;overflow:hidden}
-body[data-launching]>header{background:#243447;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;min-height:58px}
+body[data-launching]{background-color:var(--bc-header);height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body[data-launching]>header{background:var(--bc-header,#243447);padding:calc(12px + env(safe-area-inset-top)) 14px 12px;min-height:58px}
 body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-launching] #back,body[data-launching] #landing{display:none!important}
 .bc-launch-main{flex:1;width:min(100%,760px);margin:0 auto;padding:18px 12px}
 .bc-launch-main p{font-size:13px;margin:0 0 16px;color:#637286}
@@ -191,10 +190,10 @@ body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-laun
 .bc-launch-nav span{padding:7px 2px;border-radius:10px}.bc-launch-nav span:first-child{background:#e5ecf3;color:#314357}.bc-launch-nav i{display:block;margin:0 auto 5px;width:22px;height:22px;border-radius:6px;background:#d6e0e9}
 #sync-recheck-status{font-size:13px;margin:7px 0 0}.bc-sync-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bc-sync-actions button{min-height:44px}
 </style>
-<link rel="stylesheet" href="./releases/6.0.46/intelligence-access.css">
-<link rel="stylesheet" href="./releases/6.0.46/email-auth.css">
+<link rel="stylesheet" href="./releases/6.0.47/intelligence-access.css">
+<link rel="stylesheet" href="./releases/6.0.47/email-auth.css">
 </head>
-<body data-launching data-release="6.0.46" data-editor-hash="11ee082381568a2134fa772bf9365f1033b0806e9eb0a4b39018f8aebb1741ff">
+<body data-launching data-release="6.0.47" data-editor-hash="11ee082381568a2134fa772bf9365f1033b0806e9eb0a4b39018f8aebb1741ff">
 <header>
  <strong id="brand">Basecamp</strong>
  <a href="./beta.html" id="back">Beta welcome</a>
@@ -227,7 +226,7 @@ body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-laun
  </section>
 </main>
 <div id="preview" hidden></div>
-<div id="bc-top-edge" class="bc-native-edge" aria-hidden="true"></div><div id="bc-bottom-edge" class="bc-native-edge" aria-hidden="true"></div><div id="display-inset-probe" aria-hidden="true"></div>
+<div id="bc-top-edge" data-native-theme="slate" class="bc-native-edge" aria-hidden="true"></div><div id="bc-bottom-edge" class="bc-native-edge" aria-hidden="true"></div><div id="display-inset-probe" aria-hidden="true"></div>
 <dialog id="activity-dialog" aria-labelledby="activity-title">
  <h2 id="activity-title">Sync details</h2>
  <p id="signed-account"></p>
@@ -239,7 +238,7 @@ body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-laun
  <button id="protect-rest" type="button" hidden></button>
  <p id="rest-feedback" role="status"></p>
  <div id="release-tools">
-  <p class="app-build">App build 6.0.46</p>
+  <p class="app-build">App build 6.0.47</p>
   <p id="update-status" role="status"></p>
   <button id="update-check" type="button">Check for updates</button>
   <button id="update-install" class="primary" type="button" hidden>Update now</button>
@@ -268,8 +267,8 @@ body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-laun
  </div>
  <footer><button id="back-edit">Back</button><button id="save" class="primary">Save to Basecamp</button></footer>
 </dialog>
-<script src="./releases/6.0.46/intelligence-access.js"></script>
-<script type="module" src="./releases/6.0.46/alpha-connected.js"></script>
-<script type="module" src="./releases/6.0.46/display-diagnostics.js"></script>
+<script src="./releases/6.0.47/intelligence-access.js"></script>
+<script type="module" src="./releases/6.0.47/alpha-connected.js"></script>
+<script type="module" src="./releases/6.0.47/display-diagnostics.js"></script>
 </body>
 </html>
