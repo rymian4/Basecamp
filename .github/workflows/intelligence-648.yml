@@ -1,0 +1,25 @@
+name: Basecamp 6.0.48 Contextual next steps and refreshed Intelligence
+on:
+  push:
+    branches: [beta-intelligence-6.0.48-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release648.cjs review/test-email-auth648.cjs review/test-beta-onboarding.cjs review/test-guide648.cjs review/test-starter648.cjs review/test-briefing648.cjs review/test-notice-preferences648.cjs review/test-notice-actions648.cjs review/test-home-ai648.cjs review/test-workout-import648.cjs review/test-train-preview648.cjs review/test-notice-snooze648.cjs review/test-adaptive-briefing648.cjs review/test-evening-briefing648.cjs review/test-personal-insights648.cjs review/test-beta-experience648.cjs review/test-demo648.cjs review/test-day-pulse648.cjs review/test-notification-center648.cjs review/test-contextual-launch648.cjs review/test-automation-enablement648.cjs review/test-theme-pull648.cjs review/test-proactive648.cjs
+      - run: node review/demo-browser648.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-648
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-648/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions648.cjs
+      - run: node --test backend-648/intelligence-alpha/*.test.cjs

@@ -1,0 +1,60 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const code=fs.readFileSync('releases/6.0.48/briefing.js','utf8').replaceAll('export ','');
+const {buildBriefing,normalizeNoticePreferences:normalize,withNoticePreferences,installBriefing,noticeAction,resolveNoticeAction}=new Function(code+';return {buildBriefing,normalizeNoticePreferences,withNoticePreferences,installBriefing,noticeAction,resolveNoticeAction}')();
+const date='2026-12-17',row=(id,title,time='',day=date,flags={})=>({date:day,key:id,item:{id,title,time},...flags});
+const overdue=row('late','Return call','','2026-12-16'),workout={status:'planned',count:5,title:'Pull session'};
+const meals=[{name:'Turkey sandwich',slot:'Lunch',status:'planned'},{name:'Rice bowl',slot:'Dinner',status:'planned'}];
+test('one complementary recommendation adapts to the day and selected interests without creating notices',()=>{
+ const source={date,hour:9,workout,tasks:[overdue],meals,weeklyGoal:{target:4,finished:2},focus:['fitness','nutrition']};
+ const before=JSON.stringify(source),morning=buildBriefing(source);
+ assert.equal(morning.target.id,'late');assert.equal(morning.recommendation.kind,'workout');assert.match(morning.recommendation.text,/Pull session.*2\/4 workouts this week/);
+ assert.equal(morning.recommendation.label,'Preview workout');
+ const midday=buildBriefing({...source,hour:13});assert.equal(midday.recommendation.kind,'meal');assert.match(midday.recommendation.text,/Turkey sandwich/);
+ assert.notEqual(midday.recommendation.token,morning.recommendation.token);
+ const logged=buildBriefing({...source,hour:13,meals:[{...meals[0],status:'eaten'},meals[1]]});assert.match(logged.recommendation.text,/Rice bowl/);
+ const allLogged=buildBriefing({...source,hour:13,meals:meals.map(m=>({...m,status:'eaten'}))});assert.equal(allLogged.recommendation.kind,'workout');
+ assert.equal(buildBriefing({...source,focus:['life']}).recommendation,null);
+ assert.equal(buildBriefing({...source,hour:19}).recommendation,null);
+ assert.deepEqual(buildBriefing({...source,focus:['life']}).notices,morning.notices);
+ assert.equal(JSON.stringify(source),before);
+});
+test('real timed commitments outrank flexible recommendations, while snooze, quiet hours, rest and ongoing workouts suppress distractions',()=>{
+ const scheduled=row('meet','Meet friend','09:45'),source={date,hour:9,tasks:[overdue,scheduled],workout,focus:['fitness']};
+ const a=buildBriefing(source);assert.equal(a.recommendation.target.id,'meet');assert.equal(a.recommendation.label,'View item');assert.match(a.recommendation.text,/9:45 AM/);
+ const far=buildBriefing({...source,tasks:[overdue,row('later','Later','16:00')]});assert.equal(far.recommendation.kind,'workout');
+ const snoozed=buildBriefing({...source,snoozed:[a.upcomingNotices[0].id]});assert.equal(snoozed.recommendation.kind,'workout');
+ const snoozedWorkout=buildBriefing({...source,tasks:[overdue],snoozed:[a.notices.find(n=>n.kind==='workout').id]});assert.equal(snoozedWorkout.recommendation,null);
+ assert.equal(buildBriefing({...source,preferences:{quiet:true,quietStart:'08:00',quietEnd:'10:00'}}).recommendation,null);
+ assert.equal(buildBriefing({...source,preferences:{dailyStart:'10:00'}}).recommendation,null);
+ assert.equal(buildBriefing({...source,workout:{...workout,status:'progress'}}).recommendation,null);
+ assert.equal(buildBriefing({...source,plannedRest:true,tasks:[overdue]}).recommendation,null);
+ assert.equal(buildBriefing({...source,tasks:[scheduled],workout:{},focus:['fitness']}).recommendation,null);
+});
+test('wellness suggestions require explicit setup choices or actual goal attainment; no missing health values are treated as failures',()=>{
+ const source={date,hour:19,focus:['health'],setupChoices:{wellness:['energy','recovery']},todayWellness:{checkin:false},goals:{steps:8000}};
+ assert.equal(buildBriefing(source).recommendation.kind,'checkin');
+ assert.equal(buildBriefing({...source,todayWellness:{checkin:true}}).recommendation,null);
+ assert.equal(buildBriefing({...source,todayWellness:{}}).recommendation,null);
+ assert.equal(buildBriefing({...source,focus:['nutrition']}).recommendation,null);
+ const met=buildBriefing({...source,todayWellness:{checkin:true,steps:8100}});
+ assert.equal(met.recommendation.kind,'activity');assert.match(met.recommendation.text,/reached today’s goal/);assert.doesNotMatch(met.recommendation.text,/8100|8000/);
+ assert.equal(buildBriefing({...source,todayWellness:{checkin:true,steps:3500}}).recommendation,null);
+ assert.equal(buildBriefing({...source,todayWellness:{checkin:true,steps:8100},goals:{}}).recommendation,null);
+ const start=buildBriefing({date,hour:10,focus:['nutrition'],setupChoices:{planning:['daily']}});assert.equal(start.recommendation.label,'Open daily log');
+ assert.equal(buildBriefing({date,hour:10,focus:['nutrition']}).recommendation,null);
+ assert.equal(buildBriefing({date,hour:10,focus:[],setupChoices:{planning:['daily']}}).recommendation,null);
+});
+test('compact rendered next step is escaped and exact date/phase/record revalidated before navigation; no saves or mark-read',()=>{
+ let hour=9,day=date,task=overdue,liveWorkout={title:'<private workout>'},checkin={};
+ const calls=[],state={preferences:{basecampSetup:{choices:{focus:['fitness','health'],wellness:['energy']}}}};
+ class Clock extends Date{constructor(...args){super(...(args.length?args:[2026,11,17,hour]))}}
+ const ctx={state,Date:Clock,localDate:()=>day,homeWorkoutFor:(_s,d)=>d===day?liveWorkout:null,homeWorkoutStats:l=>l?{status:'planned',count:5}:{status:'empty'},a610RestFor:()=>false,scopedTodoOccurrences:(_s,_d,v)=>v==='today'&&task?[task]:[],habitTrackerRows:()=>[],mealDayEntries:()=>[],b5310ReadCheckin:()=>checkin,esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),document:{getElementById:()=>null,querySelectorAll:()=>[]},workoutTimer:{running:false},homeOpenWorkout:d=>calls.push(['training',d]),b5310OpenCheckin:()=>calls.push(['checkin']),save:()=>calls.push(['save'])};
+ const ui=vm.runInNewContext('('+installBriefing.toString()+')',ctx)(buildBriefing,normalize,withNoticePreferences,noticeAction,resolveNoticeAction);
+ const html=ui.markup();assert.equal((html.match(/class="bc-next-step"/g)||[]).length,1);assert.match(html,/&lt;private workout&gt;/);assert.doesNotMatch(html,/<private workout>/);
+ const token=html.match(/visitRecommendation\('([^']+)'\)/)[1];ui.visitRecommendation(token);assert.deepEqual(calls,[['training',date]]);
+ liveWorkout=null;ui.visitRecommendation(token);assert.equal(calls.length,1);
+ hour=19;const evening=ui.markup(),next=evening.match(/visitRecommendation\('([^']+)'\)/)[1];ui.visitRecommendation(next);assert.deepEqual(calls.at(-1),['checkin']);
+ checkin={energy:'recorded'};ui.visitRecommendation(next);assert.equal(calls.length,2);
+ assert.doesNotMatch(ui.markup(),/bc-next-step/);
+});
