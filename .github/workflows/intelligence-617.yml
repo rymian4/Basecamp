@@ -1,0 +1,25 @@
+name: Basecamp 6.1.7 Widget content and appearance preferences
+on:
+  push:
+    branches: [beta-intelligence-6.1.7-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release617.cjs review/test-email-auth617.cjs review/test-beta-onboarding.cjs review/test-guide617.cjs review/test-starter617.cjs review/test-briefing617.cjs review/test-notice-preferences617.cjs review/test-notice-actions617.cjs review/test-home-ai617.cjs review/test-workout-import617.cjs review/test-train-preview617.cjs review/test-notice-snooze617.cjs review/test-adaptive-briefing617.cjs review/test-evening-briefing617.cjs review/test-personal-insights617.cjs review/test-beta-experience617.cjs review/test-demo617.cjs review/test-day-pulse617.cjs review/test-notification-center617.cjs review/test-contextual-launch617.cjs review/test-automation-enablement617.cjs review/test-theme-pull617.cjs review/test-proactive617.cjs review/test-automation-home617.cjs review/test-long-review617.cjs review/test-home-actions617.cjs review/test-release-notes617.cjs review/test-home-grid617.cjs
+      - run: node review/demo-browser617.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-617
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-617/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions617.cjs
+      - run: node --test backend-617/intelligence-alpha/*.test.cjs

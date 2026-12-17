@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const helper=fs.readFileSync(path.join(__dirname,'../releases/6.0.17/email-auth.js'),'utf8');
+const helper=fs.readFileSync(path.join(__dirname,'../releases/6.1.7/email-auth.js'),'utf8');
 const {supportedUser,mountEmailAuth}=new Function(helper.replace(/^export /gm,'')+';return {supportedUser,mountEmailAuth}')();
 const account=(provider='password',emailVerified=true,uid='fixture-person')=>({uid,email:'person@example.invalid',emailVerified,providerData:[{providerId:provider}]});
 function harness(allowCreate=true){
@@ -40,7 +40,7 @@ test('switching identity during verification prevents that stale account opening
 });
 test('UI integration retains Google and verification gate; rules retain own UID plus membership checks',()=>{
  const read=n=>fs.readFileSync(path.join(__dirname,'..',n),'utf8');
- const beta=read('beta.html'),main=read('index.html'),connected=read('releases/6.0.17/alpha-connected.js'),rules=read('review/beta-firestore/firestore.rules');
+ const beta=read('beta.html'),main=read('index.html'),connected=read('releases/6.1.7/alpha-connected.js'),rules=read('review/beta-firestore/firestore.rules');
  assert.match(beta,/allowCreate:true/);assert.match(beta,/!supportedUser\(user\)/);assert.match(beta,/signInWithPopup/);assert.match(main,/id="email-auth"/);
  assert.match(connected,/const eligible=supportedUser/);assert.match(connected,/onVerified:account/);assert.match(connected,/signInWithPopup/);
  assert.match(rules,/request.auth.uid == userId/);assert.match(rules,/request.auth.token.email_verified == true/);assert.match(rules,/sign_in_provider in \['google.com', 'password'\]/);assert.match(rules,/basecampBetaMembers/);
