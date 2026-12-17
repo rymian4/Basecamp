@@ -1,0 +1,24 @@
+name: Basecamp 6.0.19 Intelligence continuity
+on:
+  push:
+    branches: [beta-intelligence-6.0.19-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release619.cjs review/test-email-auth619.cjs review/test-beta-onboarding.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: '5b19d01e855d0d963ea69ec53248d9ad46444d4f'
+          path: backend-619
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-619/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions619.cjs
+      - run: node --test backend-619/intelligence-alpha/*.test.cjs

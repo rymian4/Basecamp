@@ -37,7 +37,7 @@ function addField(root,[key,label,kind,help]){
 }
 function privateFields(root){
  const box=el('details','','private-profile');box.append(el('summary','About you · Optional'));
- box.append(el('p','A private account profile for future personalization. Skip any question. These details sync to your own planner; they are not added to Intelligence memory or your measurement history.'));
+ box.append(el('p','A private account profile. Skip any question. These details sync to your own planner and are not added to Intelligence memory or your measurement history. You can separately grant Profile & setup access in Intelligence; requested profile details may then be sent to OpenAI.'));
  const metric=profile.units==='metric',p=profile.personal;
  const number=(label,id,value,min,max,step,change,container=box)=>{
   const wrap=el('div','','field'),l=el('label',label),i=el('input');l.htmlFor=id;i.id=id;i.type='number';i.inputMode=step==='1'?'numeric':'decimal';i.min=String(min);i.max=String(max);i.step=step;i.placeholder='Optional';
@@ -68,7 +68,7 @@ function check(root,id,label){const l=el('label','','consent'),i=el('input');i.t
 function summary(root){
  const p=scopedProfile(profile),plan=planSetupChanges(baseline,p,localDay());root.append(el('h2','Your app setup'));
  const changes=['Save your selected preferences to your private planner.'];
- if(Object.values(p.personal).some(v=>v!==null&&v!==''))changes.push('Save your optional private profile (not sent to Intelligence).');
+ if(Object.values(p.personal).some(v=>v!==null&&v!==''))changes.push('Save your optional private profile (sharing with Intelligence requires separate access).');
  else if(baseline.preferences?.basecampPrivateProfile)changes.push('Clear your optional private profile.');
  if(p.focus.length)changes.push('Prioritize selected navigation tabs.');
  if(p.units)changes.push('Set measurement units to '+(p.units==='us'?'US Customary':'Metric')+'.');
