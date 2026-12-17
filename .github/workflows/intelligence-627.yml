@@ -1,0 +1,24 @@
+name: Basecamp 6.0.27 Theme and guided walkthrough
+on:
+  push:
+    branches: [beta-intelligence-6.0.27-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release627.cjs review/test-email-auth627.cjs review/test-beta-onboarding.cjs review/test-guide627.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-627
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-627/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions627.cjs
+      - run: node --test backend-627/intelligence-alpha/*.test.cjs
