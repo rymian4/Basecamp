@@ -1,0 +1,86 @@
+// Local, contextual intelligence: no provider request and no planner mutations.
+export function buildBriefing({date,hour,minute=0,workout={},plannedRest=false,tasks=[],habits=[],meals=[]}){
+ const notices=[],seen=new Set();
+ const id=(kind,key)=>{let a=2166136261,b=2246822519;for(const ch of String(key)){const n=ch.codePointAt(0);a=Math.imul(a^n,16777619);b=Math.imul(b^n,3266489917)}return kind+':'+date+':'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')};
+ const add=(kind,key,title,detail)=>{const token=id(kind,key);if(seen.has(token))return;seen.add(token);notices.push({id:token,kind,title,detail})};
+ const time=hour*60+minute;
+ const pending=rows=>rows.filter(r=>r?.item&&r.date<=date&&!r.completed&&!r.missed);
+ const due=r=>{const t=r.item.time;if(r.date<date||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t||''))return true;return Number(t.slice(0,2))*60+Number(t.slice(3))<=time};
+ const leftTasks=pending(tasks),leftHabits=pending(habits),dueTasks=leftTasks.filter(due),dueHabits=leftHabits.filter(due);
+ const status=workout.status,posted=Number(workout.count)>0&&['planned','progress'].includes(status)&&!plannedRest;
+ if(posted)add('workout',date,'Your workout is ready',workout.title||'Open today’s training');
+ for(const r of dueTasks){add('task',r.date+'|'+(r.key||r.item.id),String(r.item.title||'To-do'),r.date<date?'Overdue · '+r.date:'Due today'+(r.item.time?' · '+r.item.time:''))}
+ for(const r of dueHabits){add('habit',r.date+'|'+(r.key||r.item.id),String(r.item.title||'Habit'),r.item.time?'Due today · '+r.item.time:'Today’s habit')}
+ const remainingMeals=meals.filter(m=>m&&m.status!=='eaten').length,logged=meals.filter(m=>m?.status==='eaten').length;
+ let headline,kind='';
+ if(posted){headline=status==='progress'?'Your workout is underway. Keep it going!':hour<12?'Your workout is posted. Let’s get after it!':'Your workout is ready whenever you are.';kind='workout'}
+ else if(dueTasks.length){headline=dueTasks.length===1?'One to-do needs your attention.':'You have '+dueTasks.length+' to-dos ready to tackle.';kind='task'}
+ else if(dueHabits.length){headline=hour<12?'Start the day with a small win.':'Keep your routine going.';kind='habit'}
+ else if(status==='finished'){headline='Training is checked off. Nice work today!';kind='workout'}
+ else if(plannedRest||status==='rest'){headline='Today is set aside for rest. Enjoy the reset.';kind='workout'}
+ else if(status==='activity'){headline='Your activity is recorded for today.';kind='workout'}
+ else if(remainingMeals){headline='Your meals are planned for today.';kind='meal'}
+ else if(leftTasks.length||leftHabits.length){headline='You have a few things scheduled for later today.'}
+ else if(logged||tasks.some(r=>r.completed)||habits.some(r=>r.completed)){headline='You’re making progress today.'}
+ else headline=hour<12?'A fresh start. What would you like to do today?':hour<18?'Make the rest of today count.':'Take a moment to get ready for tomorrow.';
+ const bits=[];if(leftTasks.length)bits.push(leftTasks.length+' to-do'+(leftTasks.length===1?'':'s')+' left');if(leftHabits.length)bits.push(leftHabits.length+' habit'+(leftHabits.length===1?'':'s')+' left');if(logged)bits.push(logged+' meal'+(logged===1?'':'s')+' logged');else if(remainingMeals)bits.push(remainingMeals+' meal'+(remainingMeals===1?'':'s')+' planned');
+ return {date,headline,kind,summary:bits.join(' · '),notices:notices.slice(0,100),overflow:Math.max(0,notices.length-100)};
+}
+export function validNoticeState(value){
+ const date=typeof value?.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value.date)?value.date:'';
+ if(!date)return {date:'',ids:[]};
+ const ids=Array.isArray(value.ids)?[...new Set(value.ids.filter(x=>typeof x==='string'&&/^(workout|task|habit):\d{4}-\d{2}-\d{2}:[0-9a-f]{16}$/.test(x)&&x.split(':')[1]===date))].slice(0,200):[];
+ return {date,ids};
+}
+export function readNotices(storage,uid){try{return validNoticeState(JSON.parse(storage.getItem('basecamp.notices.v1:'+uid)||'null'))}catch{return {date:'',ids:[]}}}
+export function saveNotices(storage,uid,value){
+ const next=validNoticeState(value),old=readNotices(storage,uid);
+ if(!next.date||!Array.isArray(value.ids)||value.ids.length>200)return old;
+ if(old.date>next.date)return old;
+ if(old.date===next.date)next.ids=[...new Set([...old.ids,...next.ids])].slice(-200);
+ storage.setItem('basecamp.notices.v1:'+uid,JSON.stringify(next));return next;
+}
+// Installed inside the isolated editor; private text never crosses the bridge.
+export function installBriefing(build){
+ let read={date:'',ids:[]},sender=null,lastSignature='';
+ function current(){
+  const date=localDate(),now=new Date(),log=homeWorkoutFor(state,date),stats=homeWorkoutStats(log);
+  return build({date,hour:now.getHours(),minute:now.getMinutes(),workout:{...stats,title:log?.title},plannedRest:!!a610RestFor(state,date),tasks:scopedTodoOccurrences(state,date,'today').filter(r=>r.item.type!=='habit'),habits:habitTrackerRows(state,date,''),meals:mealDayEntries(state,date)});
+ }
+ function ids(model){return read.date===model.date?new Set(read.ids):new Set()}
+ function count(model){const seen=ids(model);return model.notices.filter(n=>!seen.has(n.id)).length}
+ function badge(model){const n=count(model);return n?'<span class="bc-inbox-count">'+n+(model.overflow?'+':'')+'</span>':''}
+ function route(kind){if(kind==='workout'){if(workoutTimer.running)showTab('workouts');else homeOpenWorkout()}else if(kind==='task')showTab('todos','today');else if(kind==='habit')openCustomList('builtin-habits');else if(kind==='meal')homeOpenMeals();else document.getElementById('alpha-intelligence')?.click()}
+ function body(model){const label={workout:'View workout',task:'View to-dos',habit:'View habits',meal:'View meals'}[model.kind]||'Ask Intelligence';return '<p class="bc-brief-headline">'+esc(model.headline)+'</p>'+(model.summary?'<p class="bc-brief-summary">'+esc(model.summary)+'</p>':'')+'<button type="button" class="home-link bc-brief-action" onclick="bcBriefing.visit()">'+esc(label)+' →</button>'}
+ function markup(){const model=current();return '<article class="home-card bc-brief-card"><div class="home-card-head"><h3>Intelligence</h3><button type="button" class="home-link bc-inbox-link" onclick="bcBriefing.open()" aria-label="Notifications"><span>Inbox</span><span data-bc-inbox-count>'+badge(model)+'</span></button></div><div data-bc-brief-body>'+body(model)+'</div></article>'}
+ function refresh(){
+  if(activeHomeDrag)return;
+  const model=current(),container=document.querySelector('[data-bc-brief-body]'),counter=document.querySelector('[data-bc-inbox-count]');
+  if(container){const next=body(model);if(container.innerHTML!==next&&!container.contains(document.activeElement))container.innerHTML=next}
+  if(counter)counter.innerHTML=badge(model);
+  const summary=document.querySelector('.bc-brief-card .b533-collapsed-summary');if(summary)summary.textContent=model.headline;
+  if(document.getElementById('bc-inbox-dialog')?.open)renderInbox(model);
+ }
+ function mark(values){const model=current(),allowed=new Set(model.notices.map(n=>n.id));read={date:model.date,ids:[...new Set([...ids(model),...values.filter(x=>allowed.has(x))])].slice(-200)};if(sender)sender({type:'notices-read',date:read.date,ids:read.ids});refresh()}
+ function renderInbox(model,force=false){
+  const list=document.getElementById('bc-inbox-list'),all=document.getElementById('bc-inbox-all'),seen=ids(model);
+  const signature=JSON.stringify([model.notices,[...seen],model.overflow]);if(!force&&lastSignature===signature)return;lastSignature=signature;
+  all.disabled=!count(model);list.replaceChildren();
+  if(!model.notices.length){const p=document.createElement('p');p.className='bc-inbox-empty';p.textContent='You’re all caught up. Reminders will appear here when things are due.';list.append(p)}
+  for(const n of model.notices){
+   const row=document.createElement('div');row.className='bc-notice-row'+(seen.has(n.id)?' is-read':'');
+   const b=document.createElement('button');b.type='button';b.className='bc-notice-open';const title=document.createElement('strong'),detail=document.createElement('small');title.textContent=n.title;detail.textContent=n.detail;b.append(title,detail);b.onclick=()=>{mark([n.id]);document.getElementById('bc-inbox-dialog').close();route(n.kind)};
+   row.append(b);if(!seen.has(n.id)){const check=document.createElement('button');check.type='button';check.className='bc-notice-read';check.textContent='Mark read';check.setAttribute('aria-label','Mark '+n.title+' read');check.onclick=()=>mark([n.id]);row.append(check)}list.append(row);
+  }
+  if(model.overflow){const p=document.createElement('p');p.textContent='More due items are available in your planner.';list.append(p)}
+ }
+ function open(){const d=document.getElementById('bc-inbox-dialog');if(!d)return;renderInbox(current(),true);if(!d.open)d.showModal()}
+ function connect(send){sender=send;const d=document.createElement('dialog');d.id='bc-inbox-dialog';d.setAttribute('aria-labelledby','bc-inbox-title');
+  d.innerHTML='<div class="bc-inbox-head"><h2 id="bc-inbox-title">Notifications</h2><button type="button" id="bc-inbox-done">Done</button></div><div class="bc-inbox-tools"><span>Workout and due reminders</span><button type="button" id="bc-inbox-all">Mark all read</button></div><div id="bc-inbox-list"></div>';document.body.append(d);
+  document.getElementById('bc-inbox-done').onclick=()=>d.close();document.getElementById('bc-inbox-all').onclick=()=>mark(current().notices.map(n=>n.id));
+  document.getElementById('bc-notices-settings').onclick=()=>{if(document.getElementById('v6-settings-dialog').open)toggleAppSettings();open()};
+  setInterval(refresh,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});window.addEventListener('focus',refresh);
+ }
+ function apply(msg){read={date:msg.date,ids:msg.ids};refresh()}
+ return {markup,refresh,open,connect,apply,summary:()=>current().headline,visit:()=>route(current().kind)};
+}

@@ -80,7 +80,7 @@ export function preferenceItems(raw){
 function optionalMap(value,name){if(value===undefined)return {};if(!plain(value))throw Error('The existing '+name+' is not compatible. No changes made.');return value;}
 // Starter recommendations use only native presentation preferences, not new planner records.
 export const STARTER_LAYOUT_KEYS=Object.freeze({home:'basecamp-home-layout-v1',nav:'basecamp-v6-nav-order',modules:'basecamp-v6-modules'});
-export const STARTER_CARD_LABELS=Object.freeze({training:'Today’s training',week:'This week',todos:'To-Dos',meals:'Today’s meals',pinned:'Pinned lists',health:'Health & Activity',overview:'Daily overview',habits:'Today’s habits',goaltracker:'Goal tracker',upcoming:'Upcoming',checkin:'Daily check-in',recovery:'Recovery',consistency:'Consistency & milestones',upcomingTraining:'Upcoming training'});
+export const STARTER_CARD_LABELS=Object.freeze({training:'Today’s training',week:'This week',todos:'To-Dos',meals:'Today’s meals',pinned:'Pinned lists',health:'Health & Activity',overview:'Daily overview',habits:'Today’s habits',goaltracker:'Goal tracker',upcoming:'Upcoming',checkin:'Daily check-in',recovery:'Recovery',consistency:'Consistency & milestones',upcomingTraining:'Upcoming training',briefing:'Intelligence'});
 export const STARTER_ACTION_LABELS=Object.freeze({'workout':'Today’s workout','training-plan':'Training plan','history':'Workout history','goals':'My goals','add-meal':'Add meal','meal-plan':'Meal plan','add-grocery':'Add grocery','meal-library':'My meals','add-todo':'Add to-do','habits':'Habits','add-habit':'Add habit','add-item':'Add to Lists','lists':'All lists','health-today':'Health today','health-checkin':'Check in','health-trends':'Health trends'});
 const NAV_DEFAULT=['home','workouts','meals','health','lists'],NAV_MAP={fitness:'workouts',nutrition:'meals',life:'lists',health:'health'};
 export const STARTER_NAV_LABELS=Object.freeze({home:'Home',workouts:'Fitness',meals:'Nutrition',health:'H&W',lists:'Life'});
@@ -115,7 +115,7 @@ export function recommendStarterLayout(data,raw){
  const nutritionActions=['add-meal',...(p.planning.includes('recipes')?['meal-library']:[]),...(p.planning.includes('groceries')?['add-grocery']:[]),'meal-plan','add-grocery','meal-library'];
  const lifeActions=p.life.includes('lists')&&!p.life.includes('tasks')?['lists','add-item','add-todo','habits']:lifePrimary==='habits'?['habits','add-habit','add-todo','add-item']:['add-todo','habits','add-item','add-habit'];
  const actionPriorities={fitness:['workout','training-plan','history','goals'],nutrition:unique(nutritionActions),life:lifeActions,health:healthPrimary==='checkin'?['health-checkin','health-today','health-trends','goals']:['health-today','health-checkin','health-trends','goals']};
- const visible=weave(focus.map(x=>priorities[x]),6);
+ const visible=['briefing',...weave(focus.map(x=>priorities[x]),6)];
  if(pinnedLists.length&&!visible.includes('pinned'))visible.push('pinned');
  // The week summary is cross-domain; only recommend it if every area is selected.
  if(focus.length===4&&!visible.includes('week')&&visible.length<8)visible.push('week');
