@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,FieldPath,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile} from './setup-schema.mjs?build=6.0.5';
+import {OPTIONS,emptyProfile,normalizeProfile,setupStepIds,scopedProfile,preferenceItems,planSetupChanges,memoryKey,deviceMemoryValue,GENDERS,normalizePrivateProfile,recommendStarterLayout,starterLayoutDefault,STARTER_CARD_LABELS,STARTER_ACTION_LABELS,STARTER_NAV_LABELS,STARTER_LAYOUT_KEYS} from './setup-schema.mjs?build=6.0.28';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"}),auth=getAuth(app),db=getFirestore(app);
 const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
 const definitions=[
@@ -13,7 +13,7 @@ const definitions=[
  {id:'review',name:'Review & finish',description:'Check your choices, then start using Basecamp.',fields:[]}
 ];
 const steps=()=>setupStepIds(profile).map(id=>definitions.find(step=>step.id===id));
-let user=null,uid='',epoch=0,baseline=null,profile=emptyProfile(),step=0,busy=false,memoryBefore=null,memoryAvailable=false,replaceMemory=false,quickBefore=null,quickAvailable=false,quickChoice=false;
+let user=null,uid='',epoch=0,baseline=null,profile=emptyProfile(),step=0,busy=false,memoryBefore=null,memoryAvailable=false,replaceMemory=false,quickBefore=null,quickAvailable=false,quickChoice=false,layoutChoice=null;
 function show(which){for(const id of ['loading','wizard','saved'])$(id).hidden=id!==which;}
 function status(t='',error=false){$('status').textContent=t;$('status').classList.toggle('error',error);}
 function localDay(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map((x,i)=>String(x).padStart(i?2:4,'0')).join('-');}
@@ -70,11 +70,33 @@ function summary(root){
  const changes=['Save your selected preferences to your private planner.'];
  if(Object.values(p.personal).some(v=>v!==null&&v!==''))changes.push('Save your optional private profile (sharing with Intelligence requires separate access).');
  else if(baseline.preferences?.basecampPrivateProfile)changes.push('Clear your optional private profile.');
- if(p.focus.length)changes.push('Prioritize selected navigation tabs.');
+ 
  if(p.units)changes.push('Set measurement units to '+(p.units==='us'?'US Customary':'Metric')+'.');
  if(p.sessions)changes.push('Set the weekly workout goal to '+p.sessions+'.');
  if(plan.added.length)changes.push('Add daily habits: '+plan.added.join(', ')+'.');
  list(root,changes);
+ root.append(el('h2','Your starting dashboard'));
+ const box=el('div','','layout-preview');
+ try{
+  const recommendation=recommendStarterLayout(baseline,p),fresh=starterLayoutDefault(baseline);
+  if(layoutChoice===null)layoutChoice=fresh;
+  box.append(el('p',fresh?'Start with cards and shortcuts for your chosen areas. You can customize everything later.':'Your current layout is kept unless you choose to replace its card visibility, order, shortcuts and navigation.'));
+  const option=check(box,'applyLayout','Use this recommended layout');option.checked=layoutChoice;option.onchange=()=>{layoutChoice=option.checked;};
+  function group(label,values){
+   const g=el('div','','layout-preview-group');g.append(el('h3',label));const chips=el('div','','layout-chips');
+   for(const value of values)chips.append(el('span',value,'layout-chip'));
+   g.append(chips);box.append(g);
+  }
+  group('Home cards',recommendation.visible.map(id=>id==='pinned'&&recommendation.layout.pinnedLists.includes('groceries')?'Pinned lists (Groceries)':STARTER_CARD_LABELS[id]));
+  group('Quick actions',recommendation.actions.map(id=>STARTER_ACTION_LABELS[id]));
+  group('Navigation order',recommendation.navigation.map(id=>STARTER_NAV_LABELS[id]));
+  if(recommendation.healthMetrics.length){
+   const names={steps:'Steps',exerciseMinutes:'Exercise',distanceMiles:'Distance',sleepMinutes:'Sleep',restingHR:'Resting heart rate',hrv:'HRV'};
+   group('H&W starting metrics',recommendation.healthMetrics.map(id=>names[id]));
+  }
+  box.append(el('small','All tabs remain available. Existing logs, lists, workouts, meals and goals are not removed; pinned lists and card styling are preserved.'));
+ }catch(e){layoutChoice=false;box.append(el('p','Your current dashboard will be kept. '+(e.message||'The layout recommendation could not be loaded.')));}
+ root.append(box);
  readDevice();replaceMemory=false;quickChoice=quickBefore==='true';
  if(memoryAvailable||quickAvailable)root.append(el('h2','Intelligence settings'));
  if(memoryAvailable&&plan.items.length){
@@ -103,22 +125,22 @@ function render(){
 }
 function validate(){profile=normalizeProfile(profile);preferenceItems(profile);}
 function equal(a,b){return JSON.stringify(a??null)===JSON.stringify(b??null);}
-function preventStale(next,p){
+function preventStale(next,p,applyLayout){
  if(!equal(next.preferences?.basecampPrivateProfile,baseline.preferences?.basecampPrivateProfile)
  ||!equal(next.preferences?.basecampSetup,baseline.preferences?.basecampSetup)
  ||p.units&&!equal(next.preferences?.measurements,baseline.preferences?.measurements)
  ||p.sessions&&!equal(next.goals?.weeklyWorkouts,baseline.goals?.weeklyWorkouts)
- ||p.focus.length&&!equal(next.alphaStorage?.['basecamp-v6-nav-order'],baseline.alphaStorage?.['basecamp-v6-nav-order']))throw Error('Your setup or settings changed on another device. Reload before saving.');
+ ||applyLayout&&Object.values(STARTER_LAYOUT_KEYS).some(k=>!equal(next.alphaStorage?.[k],baseline.alphaStorage?.[k])))throw Error('Your setup or settings changed on another device. Reload before saving.');
 }
 async function save(){
  if(busy||!uid||!baseline)return;
  let p;try{validate();p=scopedProfile(profile);}catch(e){status(e.message,true);return;}
- const id=uid,ticket=epoch,apply=replaceMemory&&memoryAvailable,priorMemory=memoryBefore,priorQuick=quickBefore,saveQuick=quickAvailable&&(quickChoice!==(quickBefore==='true')),chosenQuick=quickChoice,today=localDay();busy=true;$('next').disabled=$('back').disabled=true;$('skip').hidden=true;status('Saving private setup…');
+ const id=uid,ticket=epoch,apply=replaceMemory&&memoryAvailable,priorMemory=memoryBefore,priorQuick=quickBefore,saveQuick=quickAvailable&&(quickChoice!==(quickBefore==='true')),chosenQuick=quickChoice,applyLayout=layoutChoice===true,today=localDay();busy=true;$('next').disabled=$('back').disabled=true;$('skip').hidden=true;status('Saving private setup…');
  try{
   const plan=await runTransaction(db,async tx=>{
    if(!current(id,ticket))throw Error('Account changed. No setup was intentionally saved.');
-   const ref=plannerRef(id),snap=await tx.get(ref),data=dataValue(snap);preventStale(data,p);
-   const result=planSetupChanges(data,p,today),fields=[];
+   const ref=plannerRef(id),snap=await tx.get(ref),data=dataValue(snap);preventStale(data,p,applyLayout);
+   const result=planSetupChanges(data,p,today,{applyLayout}),fields=[];
    for(const [key,value] of Object.entries(result.updates))fields.push(new FieldPath('data',key),value);
    if(!current(id,ticket))throw Error('Account changed.');
    tx.update(ref,...fields,'updatedAt',serverTimestamp());return result;
@@ -136,16 +158,16 @@ async function save(){
    if((localStorage.getItem(key)==='true')!==chosenQuick)throw Error('Storage error');
    memoryMessage+=chosenQuick?' Auto-save is enabled for clear actions on this device.':' Auto-save is off on this device.';
   }catch{memoryMessage+=' Your auto-save setting could not be changed. Manage it in Intelligence.';}}
-  $('result').textContent='Your preferences are saved.'+(plan.added.length?' Added '+plan.added.length+' starter habit'+(plan.added.length===1?'':'s')+'.':'')+memoryMessage;
+  $('result').textContent='Your preferences are saved.'+(plan.layoutApplied?' Your Home, shortcuts and navigation are personalized.':' Your current layout was kept.')+(plan.added.length?' Added '+plan.added.length+' starter habit'+(plan.added.length===1?'':'s')+'.':'')+memoryMessage;
   baseline={...baseline,...plan.updates};show('saved');
  }catch(e){if(current(id,ticket)){status(e?.code==='permission-denied'?'Setup access was denied. Use your verified invited account and complete the welcome step.':e?.message||'Could not save. Try again.',true);}}
  finally{if(current(id,ticket)){busy=false;$('next').disabled=$('back').disabled=false;$('skip').hidden=false;}}
 }
 $('back').onclick=()=>{if(!busy&&step>0){step--;status();render();window.scrollTo(0,0);}};
 $('next').onclick=()=>{if(busy)return;if(step===steps().length-1){save();return;}try{validate();step++;status();render();window.scrollTo(0,0);}catch(e){status(e.message,true);}};
-$('editAgain').onclick=()=>{step=0;status();render();window.scrollTo(0,0);};
+$('editAgain').onclick=()=>{step=0;layoutChoice=null;status();render();window.scrollTo(0,0);};
 onAuthStateChanged(auth,async u=>{
- const ticket=++epoch;user=u;uid=u?.uid||'';busy=false;baseline=null;profile=emptyProfile();step=0;replaceMemory=false;show('loading');$('returnWelcome').hidden=true;
+ const ticket=++epoch;user=u;uid=u?.uid||'';busy=false;baseline=null;profile=emptyProfile();step=0;replaceMemory=false;layoutChoice=null;show('loading');$('returnWelcome').hidden=true;
  if(!u||u.emailVerified!==true){$('loadingText').textContent='Sign in with your verified invited account from the welcome page first.';$('returnWelcome').hidden=false;return;}
  $('loadingText').textContent='Loading your own planner…';const id=u.uid;
  try{const snap=await getDocFromServer(plannerRef(id));if(!current(id,ticket))return;baseline=dataValue(snap);const saved=baseline.preferences?.basecampSetup;if(saved?.version===1)profile=normalizeProfile(saved.choices);const privateSaved=baseline.preferences?.basecampPrivateProfile;if(privateSaved?.version===1)profile.personal=normalizePrivateProfile(privateSaved);$('account').textContent='Signed in as '+(u.email||'your account');status();render();}
