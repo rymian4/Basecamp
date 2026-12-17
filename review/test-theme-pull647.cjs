@@ -54,3 +54,5 @@ test('successful onboarding launches only selected areas using safe one-time rou
  assert.equal(readLaunchRoute(url('bc-open=https://evil.test')),null);assert.equal(readLaunchRoute(url('bc-open=__proto__')),null);
  for(const path of ['releases/6.0.47/alpha-connected.js','releases/6.0.47/demo-app.js']){const source=fs.readFileSync(path,'utf8');assert.match(source,/readLaunchRoute\(url\)/);assert.match(source,/url.searchParams.delete\('bc-open'\)/)}
 });
+
+test('ordinary pagehide preserves the appearance cache; explicit account exit clears it',()=>{assert.match(connected,/pagehide'[\s\S]*?clear\('',false,true\)/);assert.match(connected,/if\(production&&!preserveShell\)\{setShellTheme\(document,null\);try\{cacheShellTheme\(localStorage,null\)/)});

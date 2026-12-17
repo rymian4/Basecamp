@@ -843,7 +843,7 @@ function start(app,auth,authSdk,{getFirestore,doc,getDocFromServer,onSnapshot,ru
  window.addEventListener('pagehide',()=>{
   away=true;user=null;
   window.BasecampAccess?.bind(null);
-  clear();
+  clear('',false,true); // Preserve the nonpersonal launch palette on ordinary navigation/reload.
  });
  window.addEventListener('pageshow',e=>{
   if(e.persisted){away=false;account(auth.currentUser)}
