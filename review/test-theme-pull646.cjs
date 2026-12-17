@@ -20,12 +20,12 @@ test('theme onboarding changes presentation only, does not touch memory or updat
  assert.equal(applySetupTheme(plan,null),plan);const chosen=applySetupTheme(plan,'midnight');assert.equal(chosen.updates.preferences.theme,'midnight');assert.deepEqual(chosen.items,plan.items);assert.deepEqual(chosen.updates.goals,plan.updates.goals);assert.deepEqual(chosen.updates.preferences.measurements,plan.updates.preferences.measurements);assert.equal(JSON.stringify(plan),before);
  for(const bad of ['red','__proto__',{},false])assert.throws(()=>applySetupTheme(plan,bad));
 });
-test('top elastic gesture offset is bounded, damped and zero for upward motion; fixed nav is excluded',()=>{
- const start=connected.indexOf('function bcPullDistance('),end=connected.indexOf('function bcInstallPull()',start);
- const distance=vm.runInNewContext(connected.slice(start,end)+';bcPullDistance');
- assert.equal(distance(-100),0);assert.equal(distance(0),0);assert.ok(distance(100)>25&&distance(100)<100);assert.equal(distance(99999),96);
- assert.match(connected,/viewport.scrollTop>1/);assert.match(connected,/event.touches.length!==1/);assert.match(connected,/event.preventDefault\(\);body.style.setProperty\('--bc-pull'/);
- assert.match(connected,/data-bc-pulling\]>\.hub-header,html body\[data-bc-pulling\]>#bc-mobile-scroll\{transform:/);
- assert.doesNotMatch(connected,/data-bc-pulling\][^{}]*app-bottom-nav/);
- assert.match(connected,/touch-action|role=slider/);
+test('native top overscroll stays in a single scroller and the fixed nav is outside it',()=>{
+ assert.match(connected,/overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch/);
+ assert.match(connected,/#bc-mobile-scroll>\.hub-header\{position:sticky;top:0/);
+ assert.match(connected,/min-height:calc\(100% - var\(--bc-scroll-header\) \+ 2px\)/);
+ assert.match(connected,/new ResizeObserver\(refresh\)\.observe\(header\)/);
+ assert.match(connected,/\.replace\('<header class="hub-header">','<div id="bc-mobile-scroll"><header class="hub-header">'\)/);
+ assert.match(connected,/\.replace\('<\/main>','<\/main><\/div>'\+nav\[0\]\)/);
+ assert.doesNotMatch(connected.slice(connected.indexOf('function mobileScrollEditor('),connected.indexOf('function releaseSettingsEditor(')),/touchmove|bcPullDistance|data-bc-pulling/);
 });

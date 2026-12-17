@@ -15,81 +15,42 @@ const byId=id=>document.getElementById(id);
 const production=document.body.dataset?.release==='6.0.46';
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 function mobileScrollEditor(editor){
- // The verified release snapshot keeps its original app code and data. Only its
- // layout shell and scroll-coordinate calls change; desktop keeps root scrolling.
+ // One native scroll surface owns the header and page. Sticky headers keep
+ // their resting positions, but the browser can carry the same drag directly
+ // into its top-edge rubber band. Navigation remains a separate flex sibling.
  const nav=editor.match(/<nav id="app-bottom-nav"[\s\S]*?<\/nav>/g);
- if(nav?.length!==1||editor.split('<main class="wrap">').length!==2||editor.split('</main>').length!==2||editor.split('</head>').length!==2)throw Error('Unexpected planner layout');
+ if(nav?.length!==1||editor.split('<header class="hub-header">').length!==2||editor.split('<main class="wrap">').length!==2||editor.split('</main>').length!==2||editor.split('</head>').length!==2)throw Error('Unexpected planner layout');
  const style=`<style id="bc-mobile-scroll-layout">
  #bc-mobile-scroll{display:contents}
  @media(max-width:700px), (pointer:coarse) and (max-height:500px){
   html:root{height:100%;overflow:hidden;overscroll-behavior-y:none;background:var(--hero)}
   html:root body{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior-y:none;background:var(--hero)}
-  html body>.hub-header{position:relative;top:auto;flex:none}
-  html body #bc-mobile-scroll{display:block;flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior-y:none;background:var(--hero);scrollbar-width:none}
+  html body #bc-mobile-scroll{display:block;flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:var(--hero);scrollbar-width:none;--bc-scroll-header:59px;--p521-sticky-top:var(--bc-scroll-header)}
   html body #bc-mobile-scroll::-webkit-scrollbar{display:none}
-  html body #bc-mobile-scroll>main.wrap{width:100%;min-height:calc(100% + 2px);margin:0 auto;padding-bottom:14px;background:var(--page)}
+  html body #bc-mobile-scroll>.hub-header{position:sticky;top:0;z-index:100}
+  html body #bc-mobile-scroll>main.wrap{width:100%;min-height:calc(100% - var(--bc-scroll-header) + 2px);margin:0 auto;padding-bottom:14px;background:var(--page)}
   html body>.app-bottom-nav{position:relative;inset:auto;flex:none;padding:8px 5px 3px;gap:2px;box-shadow:none}
   body:has(#planner-content.locked)>.app-bottom-nav{opacity:.5;pointer-events:none}
-  html body #bc-mobile-scroll{--p521-sticky-top:0px}
-  /* The header and scrolling pane share one elastic top offset. Only these
-     siblings move; the bottom nav and top-level iOS safe area never do. */
-  html body[data-bc-pulling]>.hub-header,html body[data-bc-pulling]>#bc-mobile-scroll{transform:translate3d(0,var(--bc-pull,0px),0);will-change:transform}
-  html body[data-bc-pull-release]>.hub-header,html body[data-bc-pull-release]>#bc-mobile-scroll{transition:transform 180ms cubic-bezier(.2,.75,.35,1)}
-  @media(prefers-reduced-motion:reduce){html body[data-bc-pull-release]>.hub-header,html body[data-bc-pull-release]>#bc-mobile-scroll{transition:none}}
  }
  @media print{html body #bc-mobile-scroll{display:contents;overflow:visible}html body{height:auto;overflow:visible}}
  </style><script>
  function bcScrollViewport(){return matchMedia('(max-width:700px), (pointer:coarse) and (max-height:500px)').matches?document.getElementById('bc-mobile-scroll'):null}
  function bcScrollTo(...args){const viewport=bcScrollViewport();return viewport?viewport.scrollTo(...args):window.scrollTo(...args)}
- function bcScrollY(){const viewport=bcScrollViewport();return viewport?viewport.scrollTop:window.scrollY}
+ function bcScrollY(){const viewport=bcScrollViewport();return viewport?Math.max(0,viewport.scrollTop):window.scrollY}
  function bcScrollX(){const viewport=bcScrollViewport();return viewport?viewport.scrollLeft:window.scrollX}
- function bcPullDistance(delta){return Math.round(Math.min(96,Math.max(0,delta)*.42/(1+Math.max(0,delta)/460)))}
- function bcInstallPull(){
-  const viewport=document.getElementById('bc-mobile-scroll'),header=document.querySelector('body>.hub-header'),body=document.body;
-  if(!viewport||!header||!body)return;
-  let start=null,pulling=false,timer=null;
-  function cleanup(){
-   clearTimeout(timer);body.removeAttribute('data-bc-pulling');body.removeAttribute('data-bc-pull-release');body.style.removeProperty('--bc-pull');
-  }
-  function release(animate=true){
-   start=null;if(!pulling)return;pulling=false;
-   if(!animate){cleanup();return}
-   body.setAttribute('data-bc-pull-release','');body.style.setProperty('--bc-pull','0px');
-   clearTimeout(timer);timer=setTimeout(cleanup,200);
-  }
-  function begin(event){
-   if(!bcScrollViewport()||viewport.scrollTop>1||event.touches.length!==1||document.querySelector('dialog[open]'))return;
-   const target=event.target;
-   if(target?.closest?.('input,textarea,select,[contenteditable=true],[draggable=true],[role=slider],[class*=drag-handle],[class*=grip]'))return;
-   cleanup();pulling=false;const t=event.touches[0];start={x:t.clientX,y:t.clientY,id:t.identifier};
-  }
-  function move(event){
-   if(!start)return;
-   if(event.touches.length!==1||!bcScrollViewport()||document.querySelector('dialog[open]')){release(false);return}
-   const t=event.touches[0];if(t.identifier!==start.id){release(false);return}
-   const dx=t.clientX-start.x,dy=t.clientY-start.y;
-   if(!pulling){
-    if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)||dy< -4||viewport.scrollTop>1){start=null;return}
-    if(dy<5)return;
-    if(!event.cancelable){start=null;return}
-    pulling=true;body.setAttribute('data-bc-pulling','');
-   }
-   if(!event.cancelable){release(false);return}
-   event.preventDefault();body.style.setProperty('--bc-pull',bcPullDistance(dy)+'px');
-  }
-  // Intercept only a single downward drag beginning at the top. Ordinary
-  // vertical scroll, horizontal gestures, long lists and input remain native.
-  for(const target of [viewport,header])target.addEventListener('touchstart',begin,{passive:true});
-  document.addEventListener('touchmove',move,{passive:false});
-  document.addEventListener('touchend',()=>release(),{passive:true});
-  document.addEventListener('touchcancel',()=>release(),{passive:true});
-  window.addEventListener('resize',()=>release(false));window.addEventListener('pagehide',()=>release(false));
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});
+ // Measure the real header, including wrapping and accessibility sizing.
+ // The extra 2px gives even a short dashboard a native scroll boundary.
+ function bcMeasureHeader(){
+  const viewport=document.getElementById('bc-mobile-scroll'),header=viewport?.querySelector('.hub-header');
+  if(!header)return;
+  const refresh=()=>viewport.style.setProperty('--bc-scroll-header',Math.ceil(header.getBoundingClientRect().height)+'px');
+  refresh();if(typeof ResizeObserver==='function')new ResizeObserver(refresh).observe(header);
+  else window.addEventListener('resize',refresh);
  }
- document.addEventListener('DOMContentLoaded',bcInstallPull,{once:true});
+ document.addEventListener('DOMContentLoaded',bcMeasureHeader,{once:true});
  </script>`;
  return editor.replace(nav[0],'')
-  .replace('<main class="wrap">','<div id="bc-mobile-scroll"><main class="wrap">')
+  .replace('<header class="hub-header">','<div id="bc-mobile-scroll"><header class="hub-header">')
   .replace('</main>','</main></div>'+nav[0])
   .replaceAll('#planner-content.locked>.app-bottom-nav','body:has(#planner-content.locked)>.app-bottom-nav')
   .replaceAll('html body #planner-content>.app-bottom-nav','html body>.app-bottom-nav')
@@ -114,7 +75,9 @@ function releaseSettingsEditor(editor,build){
  '#release-sync.app-sync-indicator svg{flex:none;width:21px;height:21px}#release-sync[data-state=connected] svg{color:#16835b}#release-sync[data-state=busy] svg{color:#ad7a2d}#release-sync[data-state=attention] svg{color:#b33946}'+
  '#release-sync .bc-sync-state{margin-left:auto;font-size:12px;font-weight:500;opacity:.8}#release-sync[data-state=connected] .bc-sync-state:before{content:"Synced";}#release-sync[data-state=busy] .bc-sync-state:before{content:"Syncing";}#release-sync[data-state=attention] .bc-sync-state:before{content:"Check sync";}'+
  'body:has(#release-sync[data-state=attention]) #app-settings-toggle{position:relative}body:has(#release-sync[data-state=attention]) #app-settings-toggle:after{content:"";position:absolute;width:8px;height:8px;right:6px;top:6px;border-radius:50%;background:#ffb15b}</style>';
- return editor.replace(sync,'').replace(about,'<section class="v6-settings-group"><h3>About Basecamp</h3>'+row+'<div class="hub-update-controls"><p class="app-build">App build '+build+'</p></div></section>').replace('</head>',css+'</head>');
+ const opener="if(indicator)indicator.onclick=()=>send({type:'sync'});";
+ if(editor.split(opener).length!==2)throw Error('Unexpected sync handoff');
+ return editor.replace(opener,"if(indicator)indicator.onclick=()=>{if(document.getElementById('v6-settings-dialog')?.open)toggleAppSettings();send({type:'sync'})};").replace(sync,'').replace(about,'<section class="v6-settings-group"><h3>About Basecamp</h3>'+row+'<div class="hub-update-controls"><p class="app-build">App build '+build+'</p></div></section>').replace('</head>',css+'</head>');
 }
 function releaseListHeadersEditor(editor){
  // Keep list actions and the existing navigation trail in one native row.

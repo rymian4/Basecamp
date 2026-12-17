@@ -66,7 +66,7 @@ async function main(){
  await ev('document.getElementById("app-settings-toggle").click();document.getElementById("theme-picker").open=true;document.querySelector("[data-theme-choice=forest]").click();document.getElementById("v6-settings-done").click()',executionContextId);
  await until(()=>ev('document.querySelector("meta[name=theme-color]").content==="#183f34"'),'themed parent shell');
  assert.equal(await ev('getComputedStyle(document.getElementById("bc-top-edge")).backgroundColor'),'rgb(24, 63, 52)');
- assert.equal(await ev('getComputedStyle(document.querySelector("body>.hub-header")).backgroundColor',executionContextId),'rgb(24, 63, 52)');
+ assert.equal(await ev('getComputedStyle(document.querySelector("#bc-mobile-scroll>.hub-header")).backgroundColor',executionContextId),'rgb(24, 63, 52)');
  // Sync details must not strand the native Settings dialog behind the host.
  await ev('document.getElementById("app-settings-toggle").click();document.getElementById("release-sync").click()',executionContextId);
  await until(()=>ev('document.getElementById("activity-dialog").open'),'settings opens sync details');
@@ -78,15 +78,17 @@ async function main(){
  await ev('window.guardProbe()');
  await until(()=>ev('window.guardProbeResult!==null'),'home update guard');
  assert.equal(await ev('window.guardProbeResult.ok'),true);
- // The elastic pull translates the header and scroller together, not the nav.
- const gesture=await ev(`(()=>{const v=document.getElementById('bc-mobile-scroll'),h=document.querySelector('body>.hub-header'),n=document.getElementById('app-bottom-nav');v.scrollTop=0;
- const start={h:h.getBoundingClientRect().top,v:v.getBoundingClientRect().top,n:n.getBoundingClientRect().top};
- function fire(type,y){const t=new Touch({identifier:1,target:v,clientX:90,clientY:y});return v.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[t],changedTouches:[t]}))}
- fire('touchstart',160);const canceled=!fire('touchmove',260);
- const result={canceled,header:h.getBoundingClientRect().top-start.h,content:v.getBoundingClientRect().top-start.v,nav:n.getBoundingClientRect().top-start.n,color:getComputedStyle(document.body).backgroundColor};
- fire('touchend',260);return result})()`,executionContextId);
- assert.equal(gesture.canceled,true);assert.ok(gesture.header>25);assert.ok(Math.abs(gesture.header-gesture.content)<1);assert.ok(Math.abs(gesture.nav)<1);assert.equal(gesture.color,'rgb(24, 63, 52)');
- await until(()=>ev('!document.body.hasAttribute("data-bc-pulling")',executionContextId),'elastic pull releases');
+ // The iPhone now uses native scrolling for header and main together.
+ // Chromium cannot reproduce the iOS rubber-band, but can prove a single
+ // shared scroll boundary, sticky header, unchanged nav and the theme canvas.
+ const geometry=await ev(`(()=>{const v=document.getElementById('bc-mobile-scroll'),h=v.querySelector('.hub-header'),m=v.querySelector('main.wrap'),n=document.getElementById('app-bottom-nav');
+ v.scrollTop=0;const start={h:h.getBoundingClientRect().top,m:m.getBoundingClientRect().top,n:n.getBoundingClientRect().top};
+ const original=m.style.minHeight;m.style.minHeight='calc(100% + 300px)';v.scrollTop=120;
+ const result={shared:h.parentElement===v&&m.parentElement===v,separate:n.parentElement===document.body,scroll:v.scrollTop,header:h.getBoundingClientRect().top-start.h,main:m.getBoundingClientRect().top-start.m,nav:n.getBoundingClientRect().top-start.n,color:getComputedStyle(v).backgroundColor,overscroll:getComputedStyle(v).overscrollBehaviorY};
+ v.scrollTop=0;m.style.minHeight=original;result.shortScrollable=v.scrollHeight>v.clientHeight;return result})()`,executionContextId);
+ assert.equal(geometry.shared,true);assert.equal(geometry.separate,true);assert.equal(geometry.scroll,120);
+ assert.ok(Math.abs(geometry.header)<1);assert.ok(Math.abs(geometry.main+120)<1);assert.ok(Math.abs(geometry.nav)<1);
+ assert.equal(geometry.color,'rgb(24, 63, 52)');assert.equal(geometry.overscroll,'contain');assert.equal(geometry.shortScrollable,true);
  assert.equal(await ev('document.getElementById("bc-first-use").querySelector("button.primary")?.textContent',executionContextId),'Add a meal');
  await ev('document.getElementById("bc-first-use").querySelector("button.primary").click()',executionContextId);
  await until(()=>ev('!!document.querySelector("dialog[open]")',executionContextId),'native meal editor opens');
@@ -154,6 +156,6 @@ async function main(){
  await ev('document.querySelector(\'[aria-label="Complete: Demo notification task"]\').click()',executionContextId);
  assert.equal(await ev('document.getElementById("bc-notification-count").hidden',executionContextId),true);
  assert.equal(await ev('document.getElementById("bc-inbox-list").textContent.includes("Demo notification task")',executionContextId),false);
- console.log('PASS: Settings update guard, Home update guard, genuine editor remains protected, real welcome, focus-based setup, local save, sandboxed planner, guided walkthrough and first meal save, persistent notification bell and native task completion on mobile viewport.');
+ console.log('PASS: Settings update guard, Home update guard, genuine editor remains protected, shared native scroll surface, real welcome, focus-based setup, local save, sandboxed planner, guided walkthrough and first meal save, persistent notification bell and native task completion on mobile viewport.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();chrome?.kill();server?.close();setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true})}catch{}},1000)});
