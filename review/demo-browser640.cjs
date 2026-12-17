@@ -3,10 +3,10 @@
 // fixed preview-port target to that origin. No remote auth or AI dependencies.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),{spawn}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'basecamp-demo-test-'));
-let chrome,server,ws;const pending=new Map(),sleep=ms=>new Promise(r=>setTimeout(r,ms));let seq=0;
+let chrome,server,ws;const pending=new Map(),sleep=ms=>new Promise(r=>setTimeout(r,ms));let seq=0,frameSession=null;
 async function until(fn,label){for(let i=0;i<120;i++){try{const value=await fn();if(value)return value}catch{}await sleep(100)}throw Error('Timed out: '+label)}
-function call(method,params={}){return new Promise((resolve,reject)=>{const id=++seq,t=setTimeout(()=>{pending.delete(id);reject(Error(method+' timed out'))},10000);pending.set(id,{resolve:v=>{clearTimeout(t);resolve(v)},reject:e=>{clearTimeout(t);reject(e)}});ws.send(JSON.stringify({id,method,params}))})}
-async function ev(expression,contextId){const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,...(contextId?{contextId}:{})});if(result.exceptionDetails)throw Error(result.exceptionDetails.text+' '+result.exceptionDetails.exception?.description);return result.result.value}
+function call(method,params={},sessionId=null){return new Promise((resolve,reject)=>{const id=++seq,t=setTimeout(()=>{pending.delete(id);reject(Error(method+' timed out'))},10000);pending.set(id,{resolve:v=>{clearTimeout(t);resolve(v)},reject:e=>{clearTimeout(t);reject(e)}});ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}))})}
+async function ev(expression,contextId){const result=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,...(typeof contextId==='number'?{contextId}:{})},contextId==='child'?frameSession:null);if(result.exceptionDetails)throw Error(result.exceptionDetails.text+' '+result.exceptionDetails.exception?.description);return result.result.value}
 async function main(){
  const root=process.cwd(),mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'};
  server=http.createServer((req,res)=>{
@@ -44,14 +44,25 @@ async function main(){
  assert.equal(await ev('sessionStorage.getItem("real-account-sentinel")'),'must stay');
  assert.equal(await ev('document.querySelector("#preview iframe").getAttribute("sandbox")'),'allow-scripts allow-modals allow-forms');
  const tree=await call('Page.getFrameTree'),child=tree.frameTree.childFrames?.[0]?.frame;
- assert.ok(child,'planner iframe exists');
- const {executionContextId}=await call('Page.createIsolatedWorld',{frameId:child.id,worldName:'demo-smoke'});
+ let executionContextId;
+ if(child){({executionContextId}=await call('Page.createIsolatedWorld',{frameId:child.id,worldName:'demo-smoke'}))}
+ else{
+  // An opaque sandbox can receive a separate renderer/DevTools target.
+  const target=await until(async()=>{const r=await call('Target.getTargets');return r.targetInfos.find(x=>x.type==='iframe'&&x.url==='about:srcdoc')||r.targetInfos.find(x=>x.type==='iframe')},'sandboxed iframe target');
+  frameSession=(await call('Target.attachToTarget',{targetId:target.targetId,flatten:true})).sessionId;
+  await call('Runtime.enable',{},frameSession);executionContextId='child';
+ }
  await until(()=>ev('!!document.getElementById("bc-guide-dialog")?.open',executionContextId),'guided walkthrough opens');
  assert.match(await ev('document.getElementById("bc-guide-dialog").textContent',executionContextId),/Your dashboard/);
  await ev('document.getElementById("bc-guide-dialog").close()',executionContextId);
  assert.equal(await ev('document.getElementById("bc-first-use").querySelector("button.primary")?.textContent',executionContextId),'Add a meal');
  await ev('document.getElementById("bc-first-use").querySelector("button.primary").click()',executionContextId);
  await until(()=>ev('!!document.querySelector("dialog[open]")',executionContextId),'native meal editor opens');
- console.log('PASS: real welcome, focus-based setup, local save, sandboxed planner, guided walkthrough and first meal action on mobile viewport.');
+ await ev('document.getElementById("a72-manual-choice").click()',executionContextId);
+ await until(()=>ev('document.getElementById("meal-editor").open',executionContextId),'manual meal editor');
+ await ev('const type=document.getElementById("meal-editor-type");type.selectedIndex=[...type.options].findIndex(x=>x.textContent.toLowerCase()==="lunch");type.dispatchEvent(new Event("change",{bubbles:true}));document.getElementById("meal-editor-value").value="Demo lunch";document.getElementById("a71-save-meal").click()',executionContextId);
+ await until(()=>ev('sessionStorage.getItem("basecamp.sandbox.demo.v1:planner").includes("Demo lunch")'),'native edit saved to isolated session');
+ assert.equal(await ev('sessionStorage.getItem("real-account-sentinel")'),'must stay');
+ console.log('PASS: real welcome, focus-based setup, local save, sandboxed planner, guided walkthrough and first meal save on mobile viewport.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();chrome?.kill();server?.close();setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true})}catch{}},1000)});
