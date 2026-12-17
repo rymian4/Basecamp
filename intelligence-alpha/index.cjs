@@ -1,7 +1,9 @@
 'use strict';
 const { initializeApp } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
 const { getFirestore, FieldPath, FieldValue } = require('firebase-admin/firestore');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret, defineString } = require('firebase-functions/params');
 const { requestSample, ProviderError } = require('./openai-provider.cjs');
 const { authorizedPrompt, reserveQuota, GuardError } = require('./alpha-guard.cjs');
@@ -23,6 +25,7 @@ const {authorizeWorkoutPlan,requestWorkoutPlan}=require('./workout-plan-provider
 const {authorizePlanContextPreview,fieldsFor:workoutContextFields,buildPlanContext,digest:workoutContextDigest,verifyPlanContext}=require('./workout-plan-context.cjs');
 
 const {MEMBERS,inviteList,isOriginalOwner,openBeta}=require('./beta-membership.cjs');
+const {settings:automationSettings,dispatch:dispatchAutomations}=require('./automation-provider.cjs');
 
 initializeApp();
 const apiKey = defineSecret('OPENAI_API_KEY');
@@ -83,6 +86,36 @@ const options = {
   memory: '256MiB'
 };
 const authorizeEmail = () => inviteList(testerEmail.value(),betaEmails.value());
+// Settings and generated drafts are server-only; all client operations are
+// authenticated and scoped to the verified account. No Firestore rules change.
+exports.basecampIntelligenceAutomations=onCall({...options,secrets:[]},async request=>{
+ try{
+  const allow=authorizeEmail();
+  // Check verified membership before reserving the existing review quota.
+  require('./alpha-guard.cjs').authorizedTester(request.auth,allow);
+  await reserveReviewQuota(request.auth);
+  return await automationSettings({db:getFirestore(),auth:request.auth,data:request.data,allow,owner:testerEmail.value()});
+ }catch(error){throw safeError(error);}
+});
+// One common clock; each opted-in account has its own local date, hour,
+// preferences, scopes and idempotent claims. Never touches the legacy sync jobs.
+exports.basecampIntelligenceAutomationTick=onSchedule({
+ region:'us-central1',serviceAccount:options.serviceAccount,secrets:[apiKey],
+ schedule:'*/15 * * * *',timeZone:'UTC',retryCount:0,maxInstances:1,concurrency:1,timeoutSeconds:540,memory:'512MiB'
+},async()=>{
+ const summary=await dispatchAutomations({db:getFirestore(),allow:authorizeEmail(),owner:testerEmail.value(),dependencies:{
+  reserve:reserveGlobalQuota,workout:(payload,extra)=>requestWorkoutPlan(payload,{apiKey:apiKey.value(),...extra}),
+  meal:(payload,extra)=>requestMealPlan(payload,{apiKey:apiKey.value(),...extra}),workoutContext:loadWorkoutPlanContext,mealContext:loadMealPlanContext,
+  // Revalidate the current Auth record; a disabled/deleted account or changed
+  // verified Google identity cannot run merely because prior consent exists.
+  accountCurrent:async auth=>{
+   let record;
+   try{record=await getAuth().getUser(auth.uid);}catch(error){if(error?.code==='auth/user-not-found')return false;throw error;}
+   return record.uid===auth.uid&&!record.disabled&&record.emailVerified===true&&record.email?.toLowerCase()===auth.token.email&&record.providerData.some(p=>p.providerId==='google.com');
+  }
+ }});
+ console.info('Basecamp automation tick',summary); // Aggregate counts only; no user IDs, prompts, or records.
+});
 exports.basecampBetaOpen=onCall({...options,secrets:[]},async request=>{
  try{return await openBeta({db:getFirestore(),auth:request.auth,data:request.data,
   owner:testerEmail.value(),additional:betaEmails.value(),timestamp:()=>FieldValue.serverTimestamp()});}
@@ -278,3 +311,4 @@ exports.basecampIntelligenceActionConfirm=onCall({...options,secrets:[]},async r
   return result;
  }catch(error){throw safeError(error);}
 });
+

@@ -22,7 +22,7 @@ function makeHarness(){
  };
  class HttpsError extends Error{constructor(code,message){super(message);this.code=code;}}
  const localRequire=createRequire(path.join(__dirname,'index.cjs'));
- const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/firestore':{getFirestore:()=>db,FieldPath,FieldValue:{serverTimestamp:()=>'<server timestamp>',delete:()=>'<delete sentinel>'}},'firebase-functions/v2/https':{onCall:(options,fn)=>{calls.push(options);return fn;},HttpsError},'firebase-functions/params':{defineSecret:()=>({value:()=>{throw Error('Action must not access provider secret');}}),defineString:name=>({value:()=>name==='BASECAMP_BETA_TESTER_EMAILS'?'one@example.invalid,two@example.invalid':email})}};
+ const mocks={'firebase-admin/app':{initializeApp(){}},'firebase-admin/auth':{getAuth:()=>({getUser:async()=>{throw Error('Not a scheduled test');}})},'firebase-admin/firestore':{getFirestore:()=>db,FieldPath,FieldValue:{serverTimestamp:()=>'<server timestamp>',delete:()=>'<delete sentinel>'}},'firebase-functions/v2/https':{onCall:(options,fn)=>{calls.push(options);return fn;},HttpsError},'firebase-functions/v2/scheduler':{onSchedule:(_options,fn)=>fn},'firebase-functions/params':{defineSecret:()=>({value:()=>{throw Error('Action must not access provider secret');}}),defineString:name=>({value:()=>name==='BASECAMP_BETA_TESTER_EMAILS'?'one@example.invalid,two@example.invalid':email})}};
  const exports={};const code=fs.readFileSync(path.join(__dirname,'index.cjs'),'utf8');
  // Execute index with fake Admin and Functions modules, using the actual guards/providers.
  new vm.Script('(function(require,exports){'+code+'\n})').runInThisContext()(name=>mocks[name]||localRequire(name),exports);
