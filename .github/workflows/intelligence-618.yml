@@ -1,0 +1,24 @@
+name: Basecamp 6.0.18 Intelligence continuity
+on:
+  push:
+    branches: [beta-intelligence-6.0.18-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release618.cjs review/test-email-auth618.cjs review/test-beta-onboarding.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: '020681cac31b6f5f8758aaefcd1e108e0fea0a31'
+          path: backend-618
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-618/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions618.cjs
+      - run: node --test backend-618/intelligence-alpha/*.test.cjs
