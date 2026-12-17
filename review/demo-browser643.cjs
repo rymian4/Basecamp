@@ -70,6 +70,15 @@ async function main(){
  await until(()=>ev('document.getElementById("demo-ai-dialog").open'),'Intelligence opens independently');
  assert.equal(await ev('document.getElementById("bc-inbox-dialog").open',executionContextId),false);
  await ev('document.getElementById("demo-ai-done").click()');
+ await ev('document.getElementById("app-settings-toggle").click();document.getElementById("bc-daily-intelligence-settings").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-inbox-title").textContent',executionContextId),'Daily Intelligence');
+ assert.equal(await ev('document.getElementById("bc-daily-ai-prefs").hidden',executionContextId),false);
+ assert.equal(await ev('document.getElementById("bc-notice-reminder-prefs").hidden',executionContextId),true);
+ await ev('document.getElementById("bc-inbox-done").click();document.getElementById("bc-notification-bell").click();document.getElementById("bc-inbox-pref-toggle").click()',executionContextId);
+ assert.equal(await ev('document.getElementById("bc-inbox-title").textContent',executionContextId),'Notifications');
+ assert.equal(await ev('document.getElementById("bc-daily-ai-prefs").hidden',executionContextId),true);
+ assert.equal(await ev('document.getElementById("bc-notice-reminder-prefs").hidden',executionContextId),false);
+ await ev('document.getElementById("bc-inbox-done").click()',executionContextId);
  await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:3,mobile:true});
  await until(()=>ev('innerWidth<=320',executionContextId),'narrow phone viewport');
  assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
