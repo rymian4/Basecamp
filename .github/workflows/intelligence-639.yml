@@ -1,0 +1,24 @@
+name: Basecamp 6.0.39 Private beta experience audit
+on:
+  push:
+    branches: [beta-intelligence-6.0.39-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release639.cjs review/test-email-auth639.cjs review/test-beta-onboarding.cjs review/test-guide639.cjs review/test-starter639.cjs review/test-briefing639.cjs review/test-notice-preferences639.cjs review/test-notice-actions639.cjs review/test-home-ai639.cjs review/test-workout-import639.cjs review/test-train-preview639.cjs review/test-notice-snooze639.cjs review/test-adaptive-briefing639.cjs review/test-evening-briefing639.cjs review/test-personal-insights639.cjs review/test-beta-experience639.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-639
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-639/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions639.cjs
+      - run: node --test backend-639/intelligence-alpha/*.test.cjs
