@@ -1,8 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const html=fs.readFileSync('intelligence-6.0.16.html','utf8');
-const code=html.split('<script type="module">')[1].split('</script>')[0].replace(/^import .*;$/gm,'');
-const focusCode=code.split('// DAILY_FOCUS_START')[1].split('let focusSnapshot=null;')[0];
+const html=fs.readFileSync('intelligence-6.1.6.html','utf8');
+const autoReducer=fs.readFileSync('releases/6.1.6/automation-home.js','utf8').replaceAll('export ','');
+const code='const reduceAutomationSnapshot=(()=>{'+autoReducer+';return reduceAutomationSnapshot;})();\n'+html.split('<script type="module">')[1].split('</script>')[0].replace(/^import .*;$/gm,'');
+const focusCode=code.split('// DAILY_FOCUS_START')[1].split('let focusSnapshot=null,')[0];
 const focusBuild=new Function(focusCode+';return buildFocus;')();
 const focusDay='2026-12-16',focusRows={
  fitness:[{label:'Saved workout',value:'Upper body · finished'},{label:'Sets',value:'8/8 checked'}],
@@ -13,8 +14,37 @@ const focusDay='2026-12-16',focusRows={
 const focusFixture=(scopes,date=focusDay)=>scopes.map(scope=>({scope,context:{date,rows:focusRows[scope],limitations:[]}}));
 const focusItems=focusBuild(focusFixture(Object.keys(focusRows)),focusDay);
 assert.equal(focusItems.length,5);assert.equal(focusItems[0].heading,'Workout finished');assert.ok(focusItems[1].detail.includes('2 saved but not logged'));assert.ok(!JSON.stringify(focusItems).includes('1200 kcal'));assert.ok(focusItems[2].detail.includes('5120 steps'));assert.ok(focusItems[3].detail.includes('1 visible pending task'));assert.ok(focusItems[3].detail.includes('Late task <img src=x>'));assert.ok(!JSON.stringify(focusItems).includes('150 lb'));assert.ok(!focusItems[3].question.includes('Late task'));assert.deepEqual(focusBuild(focusFixture(['fitness'],'2026-12-15'),focusDay),[]);
+const upcomingBuild=new Function(focusCode+';return buildUpcoming;')();
+const upcomingStart='2026-12-17',upcomingEnd='2026-12-23';
+const upcomingFixture=(scope,rows)=>({scope,context:{date:upcomingStart,endDate:upcomingEnd,rows}});
+const upcomingItems=upcomingBuild([
+ upcomingFixture('nutrition',[{label:'2026-12-18',value:'Meals: 0 logged / 2 saved | Dinner: Example'},{label:'2026-12-19',value:'Meals: 0 logged / 0 saved'},{label:'2026-12-24',value:'Meals: 0 logged / 9 saved'}]),
+ upcomingFixture('life',[{label:'Done task',value:'Task · 2026-12-18 · done'},{label:'Future task',value:'Task · 2026-12-18 · pending'},{label:'Overdue',value:'Task · 2026-12-15 · pending'},{label:'Habit',value:'Habit · 2026-12-18 · pending'}]),
+ upcomingFixture('fitness',[{label:'2026-12-20',value:'Legs · planned · 0/8 checked'},{label:'2026-12-21',value:'Rest · rest'},{label:'2026-12-22',value:'Old training · finished · 8/8 checked'}]),
+ upcomingFixture('activity',[{label:'2026-12-18',value:'8000 steps'}])
+],upcomingStart,upcomingEnd);
+assert.deepEqual(upcomingItems.map(i=>i.scope),['life','fitness','nutrition']);
+assert.ok(upcomingItems[0].detail.includes('Future task'));assert.ok(!upcomingItems[0].detail.includes('Done task'));assert.ok(!upcomingItems[0].detail.includes('Overdue'));assert.ok(!upcomingItems[0].detail.includes('Habit'));
+assert.ok(upcomingItems[1].detail.includes('Rest'));assert.ok(!upcomingItems[1].detail.includes('Old training'));
+assert.ok(upcomingItems[2].detail.includes('2 saved meals'));assert.ok(!upcomingItems[2].detail.includes('9 saved'));assert.ok(!upcomingItems[2].detail.includes('Dinner'));
+assert.deepEqual(upcomingBuild([upcomingFixture('life',[{label:'Future task',value:'Task · 2026-12-18 · pending'}])],upcomingStart,'2026-12-24'),[]);
 const missing=focusBuild([{scope:'activity',context:{date:focusDay,rows:[{label:'Steps',value:'No reading for this date'}]}}],focusDay);assert.ok(missing[0].detail.includes('do not mean inactivity'));
 const router=code.split('// ROUTER_START')[1].split('// ROUTER_END')[0];
+const coachPlan=new Function(router+';'+focusCode+';return coachingPlan;')();
+const fullCoach=coachPlan({enabled:true,scopes:['profile','fitness','nutrition','activity','life','goals','performance_goals','meal_library','lists','training_library']},'2027-01-03');
+assert.deepEqual(fullCoach.scopes,['fitness','nutrition','activity','life','goals','performance_goals','profile']);
+assert.equal(fullCoach.date,'2026-12-28');assert.equal(fullCoach.endDate,'2027-01-03');assert.ok(fullCoach.question.includes('saved setup preferences'));assert.ok(fullCoach.question.includes('No changes yet'));
+assert.deepEqual(coachPlan({enabled:true,scopes:['goals','profile','performance_goals']},focusDay).scopes,['goals']);
+assert.equal(coachPlan({enabled:true,scopes:['profile','meal_library']},focusDay),null);assert.equal(coachPlan({enabled:false,scopes:['fitness']},focusDay),null);
+const nutritionCoach=coachPlan({enabled:true,scopes:['nutrition','profile','performance_goals']},focusDay);
+assert.deepEqual(nutritionCoach.scopes,['nutrition','profile']);assert.ok(!nutritionCoach.question.includes('fitness'));assert.ok(!nutritionCoach.question.includes('workout draft'));assert.ok(!nutritionCoach.question.includes('to-do or list item'));
+const {buildLookup}=require('./intelligence-alpha/catalog-context.cjs');
+const privatePlanner={preferences:{basecampSetup:{version:1,choices:{location:'gym',focus:['fitness','nutrition'],approach:'vegetarian',fitnessNote:'PRIVATE NOTE',duration:'45'}},basecampPrivateProfile:{version:1,ageYears:30,heightCm:175,weightKg:78,gender:'man'}}};
+const lookupCoach=buildLookup(privatePlanner,'profile',nutritionCoach.date,nutritionCoach.endDate,nutritionCoach.question);
+assert.ok(lookupCoach.rows.some(r=>r.value.includes('vegetarian')));
+assert.ok(!lookupCoach.rows.some(r=>['Age','Height','Profile weight','Self-reported gender','Training location','Typical session (minutes)'].includes(r.label)));
+assert.ok(!JSON.stringify(lookupCoach).includes('PRIVATE NOTE'));
+
 const plan=new Function(router+';return planContext;')();
 const chatRoute=new Function(router+';return conversationRoute;')();
 const handoffGate=new Function(router+';return explicitHandoff;')();
@@ -158,6 +188,7 @@ assert.deepEqual(actionRoute('Unlog carne asada burrito',today),{command:{type:'
 
 
 const order=['fitness','nutrition','activity','life','goals'];
+ for(const [q,scope] of [['What are my saved meals?','meal_library'],['Find chicken in my meal library','meal_library'],['Show me my exercise library','training_library'],['What is on my grocery list?','lists'],['Show my packing list','lists'],['What is my bench press goal?','performance_goals'],['How tall am I?','profile'],['What are my nutrition preferences?','profile']]){assert.equal(chatRoute(q,opts).kind,'context',q);assert.deepEqual(plan(q,opts).scopes,[scope],q);}
 assert.deepEqual(plan('How am I doing today?',opts).scopes,order);
 assert.deepEqual(plan('How many steps today?',opts).scopes,['activity']);
 assert.deepEqual(plan('How do meals and workouts look yesterday?',opts),{scopes:['fitness','nutrition'],date:'2026-12-14',unsupported:false});
@@ -176,6 +207,18 @@ assert.deepEqual(plan('Am I on track with my goals?',opts),{scopes:['fitness','a
 assert.equal(plan('Show my workouts for the last 90 days',opts).unsupported,true);
 assert.equal(chatRoute('What do I need to accomplish before the weekend?',opts).kind,'context');
 assert.equal(chatRoute('What are some good workouts for beginners?',opts).kind,'general');
+const contextOpts={...opts,lane:'context',lastScopes:['fitness'],lastDate:today};
+assert.deepEqual(chatRoute('Tomorrow?',contextOpts),{kind:'context',plan:{scopes:['fitness'],date:'2026-12-16',unsupported:false}});
+assert.deepEqual(chatRoute('Friday?',contextOpts),{kind:'context',plan:{scopes:['fitness'],date:'2026-12-18',endDate:'2026-12-18',unsupported:false}});
+assert.deepEqual(chatRoute('How about last Friday?',contextOpts),{kind:'context',plan:{scopes:['fitness'],date:'2026-12-11',unsupported:false}});
+assert.deepEqual(chatRoute('Compare with yesterday',contextOpts),{kind:'context',plan:{scopes:['fitness'],date:'2026-12-14',endDate:today,unsupported:false}});
+assert.equal(chatRoute('How many meals last week?',opts).kind,'context');
+assert.equal(chatRoute('What is it like to start a business?',contextOpts).kind,'general');
+assert.equal(chatRoute('Tomorrow?',opts).kind,'general');
+assert.equal(chatRoute('Can you explain it?',contextOpts).kind,'context');
+assert.equal(chatRoute('Was that good?',contextOpts).kind,'context');
+assert.equal(chatRoute('How often?',contextOpts).kind,'context');
+assert.equal(chatRoute('What did I do last Monday?',opts).plan.date,'2026-12-07');
 class El{
  constructor(id='',tag='div'){this.id=id;this.tag=tag;this.children=[];this.dataset={};this.hidden=false;this.disabled=false;this.value='';this._text='';this.handlers={};this.validity={valid:true};this.attributes={};this.className='';this.parent=null;this.style={};this._scrollTop=0;this.clientHeight=0;this.scrollHeight=0;this.offsetHeight=0;this.scrolls=[];}
  addEventListener(n,f){this.handlers[n]=f;}append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}this.reflow();}
@@ -192,10 +235,11 @@ class El{
 (async()=>{
  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  const els=Object.fromEntries(ids.map(id=>[id,new El(id)]));
- const choices=order.map(s=>Object.assign(new El(s,'input'),{value:s,checked:false}));
+ const searchScopes=['meal_library','training_library','lists','performance_goals','profile'];
+ const choices=[...order,...searchScopes].map(s=>Object.assign(new El(s,'input'),{value:s,checked:false}));
  const starters=['How am I doing today?','What is my workout today?'].map(s=>{const b=new El('','button');b.textContent=s;return b;});
  const doc={getElementById:id=>{assert.ok(els[id],'Missing '+id);return els[id];},createElement:tag=>new El('',tag),createTextNode:s=>{const e=new El('','#text');e.textContent=s;return e;},querySelectorAll:s=>s==='#scope-choice input'?choices:s==='[data-starter]'?starters:[]};
- let focusFixtureOn=false,focusGate=null;let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
+ let focusFixtureOn=false,focusGate=null,coachHandoffResult=null,coachHandoffGate=null;let listener,requests=[],stale=false,actionFailure='',actionStale=false,estimateFailure=false,planPreviewExists=false,planContextStale=false,mealPlanFilled=false,mealContextStale=false;
  const autoName='basecampIntelligenceAutomations';let autoMockGate=null;
  const baseAuto={timeZone:'America/Denver',workout:{enabled:false,days:[1,2,3,4,5],hour:6,message:'',history:false},meals:{enabled:false,days:[0],hour:17,message:'',weekly:true,mealTypes:['Dinner'],history:false},focus:{enabled:false,hour:7,scopes:[]}};
  let autoMockState={mode:'automations-v1',revision:0,config:baseAuto,runs:{}};
@@ -226,6 +270,8 @@ class El{
   if(n===handoffName){
    assert.deepEqual(Object.keys(payload).sort(),['anchorDate','consent','lane','messages',...(payload.lane==='continuation'?['receipt']:[]),'today']);assert.equal(payload.consent,'conversation-handoff-v1');assert.ok(payload.messages.length>=3);
    const final=payload.messages.at(-1).text;
+   if(payload.messages[0].text.startsWith('Coach me on my last 7 days')&&coachHandoffResult){assert.equal(payload.messages.length,3);assert.equal(payload.anchorDate,payload.today);if(coachHandoffGate)await coachHandoffGate;return {data:{mode:'conversation-handoff',result:coachHandoffResult}};}
+   if(final==='Add those habits')return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'batch_actions',commands:['Stretch','Read'].map(title=>({type:'add_habit',title,date:payload.today,today:payload.today,frequency:'days',interval:1,days:[],time:'',category:'Uncategorized'}))}}}};
    if(final==='Apply the change you just suggested.')return {data:{mode:'conversation-handoff',result:{kind:'action',command:{type:'add_grocery',name:'apples'}}}};
    if(final==='Go with that option')return {data:{mode:'conversation-handoff',result:{kind:'clarify',reason:'replacement'}}};
    if(final==="Let's plan that")return {data:{mode:'conversation-handoff',result:{kind:'workout_plan_request',date:payload.today,mode:'create',request:'Generate a 45-minute push workout with dumbbells'}}};
@@ -262,6 +308,9 @@ class El{
   }
   if(n===intentName){
    assert.deepEqual(Object.keys(payload).sort(),['consent','message','today']);assert.equal(payload.consent,'intent-route-v1');
+   const habit=(title,category='Morning')=>({type:'add_habit',title,date:payload.today,today:payload.today,frequency:'days',interval:1,days:[],time:'',category});
+   if(payload.message==='Create a daily habit to stretch')return {data:{mode:'intent-route',result:{kind:'action',command:habit('Stretch')}}};
+   if(payload.message==='Create a routine with Stretch and Read')return {data:{mode:'intent-route',result:{kind:'action',command:{type:'batch_actions',commands:[habit('Stretch'),habit('Read','Night')]}}}};
    if(payload.message==='Put incline walking in my workout')return {data:{mode:'intent-route',result:{kind:'exercise_draft',draft:{exercise:'Incline walking',section:null,completionMode:null,sets:null,target:null,rest:null,trackingType:null,date:payload.today}}}};
    if(payload.message==='Delete my workouts')return {data:{mode:'intent-route',result:{kind:'unsupported',domain:'fitness'}}};
    if(payload.message==='Please record my dinner: burrito')return {data:{mode:'intent-route',result:{kind:'described_meal',command:{type:'log_described_meal',name:'burrito',mealType:'Dinner',date:payload.today,today:payload.today,nutrition:null,saveToLibrary:false,keepPlanned:false}}}};
@@ -272,11 +321,13 @@ class El{
   }
   if(n===estimateName){if(estimateFailure){estimateFailure=false;throw {code:'functions/unavailable'};}return {data:{mode:'meal-estimate',nutrition:{source:'estimated',calories:850,protein:30,carbs:80,fat:40}}};}
   if(n===actionPreview){
-   const c=payload.command,batch=c.type==='complete_habit_category',summary={type:c.type,title:batch?'Morning habits':c.title||c.name,list:c.list||(c.type==='add_grocery'?'Groceries':c.type.includes('habit')?'Habits':'To-Dos'),detail:c.date||'Other · unchecked'};
+   const wf=payload.command.type==='meal_workflow',ww=payload.command.type==='workout_workflow',c=wf||ww?payload.command.plan:payload.command,batch=c.type==='complete_habit_category',summary={type:c.type,title:batch?'Morning habits':c.title||c.name,list:c.list||(c.type==='add_grocery'?'Groceries':c.type.includes('habit')?'Habits':'To-Dos'),detail:c.date||'Other · unchecked'};
+   if(c.type==='add_habit'){summary.detail='Every day · no notification';summary.rows=[{label:'Starts',value:c.date},{label:'Repeat',value:'Every day'}];}
    if(c.type==='batch_actions'){
-    summary.title=c.commands.length+' changes';summary.list='Basecamp';summary.detail='All or none';summary.actions=c.commands.map(x=>({type:x.type,title:x.name||x.title||x.target||x.exercise,list:x.type==='add_grocery'?'Groceries':x.type==='log_meal'?'Nutrition':x.type==='complete_habit'?'Habits':'To-Dos',detail:'Confirmed target <img src=x>',...(x.type==='log_meal'?{rows:[{label:'Meal',value:x.target}]}:{})}));
+    summary.title=c.commands.length+' changes';summary.list='Basecamp';summary.detail='All or none';summary.actions=c.commands.map(x=>({type:x.type,title:x.name||x.title||x.target||x.exercise,list:x.type==='add_grocery'?'Groceries':x.type==='log_meal'?'Nutrition':x.type.includes('habit')?'Habits':'To-Dos',detail:'Confirmed target <img src=x>',...(x.type==='log_meal'?{rows:[{label:'Meal',value:x.target}]}:{})}));
    }
-   if(c.type==='plan_groceries'){
+   if(c.type==='plan_groceries'||wf){
+    const c=wf?{start:payload.command.plan.date,end:payload.command.plan.end||payload.command.plan.date,exclude:payload.command.exclude}:payload.command;
     summary.title='Groceries from planned meals';summary.list='Groceries';summary.detail=c.start+' – '+c.end;
     summary.coverage={recipes:2,prepared:1,eaten:1};summary.missingMeals=[{name:'Meal <img src=x>',date:c.start,reason:'No usable structured recipe'}];
     summary.groceryRows=[{name:'Rice',category:'Bread & grains',qty:'400 g',kind:c.exclude.includes('rice')?'skip':'add',sources:2,mixed:false,existing:[],matchCount:0},{name:'Beans',category:'Produce',qty:'2 cups',kind:c.exclude.includes('beans')?'skip':'add',sources:1,mixed:false,existing:[],matchCount:0},{name:'Eggs',category:'Dairy & eggs',qty:'2 pieces',kind:'keep',sources:1,mixed:false,existing:[{qty:'6 pieces',checked:true}],matchCount:1}];
@@ -307,18 +358,21 @@ class El{
     summary.exercises=c.exercises.map(e=>({title:e.name,section:e.block==='Warmup'?'Warm-up & mobility':'Main workout',group:e.superset,detail:e.sets+' sets · '+e.reps+' · '+e.rest}));
    }
    if(c.type==='log_described_meal'){summary.title=c.name;summary.list='Nutrition';summary.detail=c.date+' · '+c.mealType+' · add and log as eaten';summary.rows=[{label:'Recorded nutrition',value:c.nutrition?.source==='estimated'?'850 kcal · AI estimate':c.nutrition?.source==='user-provided'?'User-provided values':'Not recorded'}];const name=c.name.toLowerCase();if(['chicken rice bowl from chipotle','rice with chicken','chicken and rice','spicy chicken sandwich and medium fry from chik fil a','homemade turkey pasta','homemade vegetable stew'].includes(name)){summary.mealResolution={kind:name==='chicken and rice'?'saved':'new',matches:name==='rice with chicken'?[{kind:'saved',name:'Chicken and rice',nutrition:'620 kcal · 45 g protein'}]:[],needsDetails:name==='chicken rice bowl from chipotle',canEstimate:name!=='chicken and rice'&&!c.nutrition};if(name.includes('spicy chicken sandwich'))summary.mealResolution.reference={reference:{catalog:'chick-fil-a',url:'https://www.chick-fil-a.com/nutrition-allergens',items:['spicy chicken sandwich','medium fries']},nutrition:{source:'estimated',calories:870,protein:33,carbs:89,fat:42}};}}
+   if(ww){summary.type='workout_workflow';summary.list='Basecamp';summary.actions=payload.command.actions.map(x=>({type:x.type,title:x.title||x.name||x.target,list:x.type.includes('habit')?'Habits':x.type==='add_grocery'?'Groceries':'To-Dos',detail:x.type==='add_task'?x.date+' — no notification':'Exact reviewed target'}));}
+   if(wf){summary.type='meal_workflow';summary.title='Meal plan and groceries';summary.list='Basecamp';summary.task=payload.command.task?{title:payload.command.task.title,date:payload.command.task.date}:null;if(summary.task)summary.rows.push({label:'To-do',value:summary.task.title+' — '+summary.task.date+' (no notification)'});}
    return {data:{mode:'action-review-only',reviewId:'12345678-1234-4234-9234-123456789abc',summary,expiresAt:1234567890}};
   }
   if(n===actionConfirm){if(actionFailure){const code=actionFailure;actionFailure='';throw {code,message:code.endsWith('failed-precondition')?'The target changed after review. Ask again before confirming.':'Unavailable'};}return {data:{mode:'action-committed',replayed:false}};}
-  if(n===previewName&&focusFixtureOn&&!payload.endDate){if(focusGate)await focusGate;return {data:{mode:'context-review-only',date:payload.date,contexts:focusFixture(payload.scopes,payload.date).map(v=>({...v,digest:'a'.repeat(64),context:{...v.context,category:v.scope}}))}};}
-  if(n===previewName)return {data:{mode:'context-review-only',date:payload.date,...(payload.endDate?{endDate:payload.endDate}:{}),contexts:payload.scopes.map(scope=>({scope,digest:String(order.indexOf(scope)+1).repeat(64),context:{category:scope,date:payload.date,...(payload.endDate?{endDate:payload.endDate}:{}),rows:[{label:'Sample',value:'5120 <img src=x>'}],limitations:['Partial day.']}}))}};
+  if(n===previewName&&focusFixtureOn&&payload.endDate){if(focusGate)await focusGate;return {data:{mode:'context-review-only',date:payload.date,endDate:payload.endDate,contexts:payload.scopes.map(scope=>({scope,digest:'a'.repeat(64),context:{date:payload.date,endDate:payload.endDate,category:scope,limitations:[],rows:scope==='life'?[{label:'Upcoming task <img src=x>',value:'Task · '+payload.date+' · pending'}]:scope==='fitness'?[{label:payload.date,value:'Upper body · planned · 0/8 checked'}]:[]} }))}};}
+   if(n===previewName&&focusFixtureOn&&!payload.endDate){if(focusGate)await focusGate;return {data:{mode:'context-review-only',date:payload.date,contexts:focusFixture(payload.scopes,payload.date).map(v=>({...v,digest:'a'.repeat(64),context:{...v.context,category:v.scope}}))}};}
+  if(n===previewName)return {data:{mode:'context-review-only',date:payload.date,...(payload.endDate?{endDate:payload.endDate}:{}),contexts:payload.scopes.map(scope=>({scope,digest:(order.includes(scope)?String(order.indexOf(scope)+1):'a').repeat(64),context:{category:scope,date:payload.date,...(payload.endDate?{endDate:payload.endDate}:{}),rows:[{label:'Sample',value:'5120 <img src=x>'}],limitations:['Partial day.']}}))}};
   if(stale){stale=false;throw {code:'functions/failed-precondition',message:'Your Basecamp records changed after review. Review the updated data before sending.'};}
   return {data:{mode:'live-contextual',text:chatAnswer??'**Sample reply** <img src=x>',...(expandedContext?{historyVersion:'expanded-v1'}:{})}};
  }};
  const deviceStorage=new Map(),storageWrites=[];let storageFailure=false;
  const localStore={getItem:k=>deviceStorage.get(k)??null,setItem:(k,v)=>{if(storageFailure)throw Error('Quota');storageWrites.push(['set',k]);deviceStorage.set(k,v);},removeItem:k=>{if(storageFailure)throw Error('Quota');storageWrites.push(['remove',k]);deviceStorage.delete(k);}};
  const copied=[];let clipboardFails=false;const nav={clipboard:{writeText:async text=>{if(clipboardFails)throw Error('Denied');copied.push(text);}}};
- let returnBack=0;const windowMock={location:{search:'?from=fitness',href:'https://example.test/Basecamp/intelligence-6.0.16.html?from=fitness'},history:{length:2,back:()=>{returnBack++;}},addEventListener:()=>{}};doc.referrer='https://example.test/Basecamp/alpha.html?section=fitness';
+ let returnBack=0;const windowMock={location:{search:'?from=fitness',href:'https://example.test/Basecamp/intelligence-6.1.6.html?from=fitness'},history:{length:2,back:()=>{returnBack++;}},addEventListener:()=>{}};doc.referrer='https://example.test/Basecamp/alpha.html?section=fitness';
  const names=['window','navigator','localStorage','document','initializeApp','getAuth','GoogleAuthProvider','signInWithPopup','signInWithRedirect','getRedirectResult','onAuthStateChanged','signOut','setPersistence','browserSessionPersistence','getFunctions','httpsCallable'];
  const args=[windowMock,nav,localStore,doc,()=>({}),()=>({}),class{},async()=>listener({uid:'test'}),async()=>{},async()=>null,(_a,cb)=>{listener=cb;cb(null)},async()=>listener(null),async()=>{}, {},()=>({}),mock];
  await new (Object.getPrototypeOf(async function(){}).constructor)(...names,code)(...args);
@@ -579,6 +633,8 @@ class El{
  let raw=deviceStorage.get(key);for(const excluded of ['What is my workout today','Added to Groceries','Sample reply','Add eggs','reviewId','digest','consent','action-committed'])assert.ok(!raw.includes(excluded),excluded);
  await selectThread('What is the capital of France?');assert.equal(els['approved-bar'].hidden,true);await click('thread-toggle');await selectThread('Explain progressive overload');
  assert.equal(els['thread-restored-note'].hidden,false);assert.ok(els.log.textContent.includes('Added to Groceries'));assert.equal(els['approved-bar'].hidden,true);assert.equal(els['action-panel'].hidden,true);
+ const restoredWrites=ac().length,restoredModels=models().length,restoredReads=reviews().length;await ask('What did you save?');assert.ok(els.log.textContent.includes('Last confirmed change'));assert.equal(ac().length,restoredWrites);assert.equal(models().length,restoredModels);assert.equal(reviews().length,restoredReads);
+ await ask('Also add milk');assert.equal(ap().at(-1).payload.command.type,'add_grocery');assert.equal(ap().at(-1).payload.command.name,'milk');assert.equal(ac().length,restoredWrites);await click('action-cancel');
  const previousReviews=reviews().length,previousModels=models().length;await ask('What is my workout today?');assert.equal(reviews().length,previousReviews+1);assert.equal(models().length,previousModels);await click('cancel-review');
  // Sign-out clears the session, device opt-in reloads only general text for the same UID.
  await click('sign-out');assert.equal(els['thread-bar'].hidden,true);assert.equal(els.log.children.length,0);assert.equal(els['thread-list'].children.length,0);assert.ok(deviceStorage.has(key));
@@ -617,6 +673,8 @@ class El{
  assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general','fitness']);
  await ask('What is the capital of France?');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general']);
  await ask('What about dinner ideas?');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general','nutrition']);
+ await ask('Tell me more');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general','nutrition']);await ask('Can you explain it?');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general','nutrition']);
+ await ask('Explain a solar eclipse');await ask('Tell me more');assert.deepEqual(general().at(-1).payload.preferences.items.map(m=>m.category),['general']);
  await ask('What is my workout today?');assert.equal(els['context-memory-preview'].hidden,false);await click('approve');assert.deepEqual(models().at(-1).payload.preferences.items.map(m=>m.category),['general','fitness']);
  await ask('Generate a workout for tomorrow');assert.ok(els['plan-memory-text'].textContent.includes('dumbbell'));await click('plan-go');assert.deepEqual(requests.filter(r=>r.name===planName).at(-1).payload.preferences.items.map(m=>m.category),['fitness']);
  els['refine-message'].value='Add a longer warmup';els['refine-message'].handlers.input();await click('refine-submit');assert.deepEqual(refineRequests().at(-1).payload.preferences.items.map(m=>m.category),['fitness']);await click('action-cancel');
@@ -766,17 +824,17 @@ class El{
  await click('sign-in');assert.equal(els['planner-links'].hidden,true);await ask('How am I doing today?');assert.equal(els['planner-links'].hidden,true);await click('approve');
  assert.equal(els['planner-links'].hidden,false);assert.equal(els['planner-multiple'].hidden,false);assert.equal(els['planner-single'].hidden,true);
  const plannerTargets=els['planner-destinations'].children;
- assert.deepEqual(plannerTargets.map(a=>a.href),['train','nutrition','health','life','goals'].map(key=>'./index.html?bc-open='+key+'&build=6.0.16'));
+ assert.deepEqual(plannerTargets.map(a=>a.href),['train','nutrition','health','life','goals'].map(key=>'./index.html?bc-open='+key+'&build=6.1.6'));
  assert.ok(plannerTargets.every(a=>a.target==='_blank'&&a.rel==='noopener noreferrer'));
- await ask('How many steps today?');assert.equal(els['planner-single'].hidden,false);assert.equal(els['planner-single'].href,'./index.html?bc-open=health&build=6.0.16');
+ await ask('How many steps today?');assert.equal(els['planner-single'].hidden,false);assert.equal(els['planner-single'].href,'./index.html?bc-open=health&build=6.1.6');
  await ask('Why is the sky blue?');if(!els['chat-consent'].hidden)await click('chat-enable');assert.equal(els['planner-links'].hidden,true);
  await click('clear');await ask('Add eggs to my grocery list');assert.equal(els['planner-links'].hidden,true);await click('action-confirm');
- assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.0.16');assert.equal(els['planner-single'].textContent,'Open Groceries in Basecamp');
- await ask('Why is that better?');await click('continue-enable');assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.0.16');
+ assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.1.6');assert.equal(els['planner-single'].textContent,'Open Groceries in Basecamp');
+ await ask('Why is that better?');await click('continue-enable');assert.equal(els['planner-single'].href,'./index.html?bc-open=groceries&build=6.1.6');
  await click('clear');await ask('Generate a workout for tomorrow');await click('plan-go');assert.equal(els['planner-links'].hidden,true);
- await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=train&build=6.0.16');
+ await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=train&build=6.1.6');
  await click('clear');await ask('Log my lunch');actionFailure='functions/unavailable';await click('action-confirm');assert.equal(els['planner-links'].hidden,true);await click('action-cancel');
- await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=6.0.16');assert.ok(!els['planner-single'].href.includes('Lunch'));
+ await ask('Log my lunch');await click('action-confirm');assert.equal(els['planner-single'].href,'./index.html?bc-open=nutrition&build=6.1.6');assert.ok(!els['planner-single'].href.includes('Lunch'));
  await click('thread-new');assert.equal(els['planner-links'].hidden,true);await click('thread-toggle');await selectThread('Log my lunch');assert.equal(els['planner-links'].hidden,true); // restored receipts are historical
  // A model response is not a native review or a save receipt.
  await click('clear');chatAnswer='Consider adding apples to your grocery list. Please review the card below to save the change.';const phantomBefore=ac().length;
@@ -812,13 +870,44 @@ class El{
  const focusStart=requests.length;let focusAccess={enabled:true,scopes:['life','fitness']},focusUid='test';
  windowMock.BasecampAccess={read:uid=>uid===focusUid?focusAccess:null,bind:()=>{}};
  listener({uid:'test'});focusFixtureOn=true;assert.equal(requests.length,focusStart);
- assert.equal(els['focus-load'].disabled,false);await click('focus-load');
+ assert.equal(els['focus-launch'].hidden,false);await click('focus-launch');assert.equal(els.workspace.dataset.briefing,'true');
  assert.equal(requests.length,focusStart+1);assert.equal(requests.at(-1).name,previewName);assert.deepEqual(requests.at(-1).payload.scopes,['fitness','life']);assert.equal(els['focus-items'].children.length,2);assert.ok(!els['focus-items'].textContent.includes('8000 steps'));
- const privateTitle=els['focus-items'].children[1].children[1];assert.ok(privateTitle.textContent.includes('<img src=x>'));assert.equal(privateTitle.children.length,0);
- const discussLife=els['focus-items'].children[1].children[2];await discussLife.handlers.click();assert.deepEqual(requests.at(-1).payload.scopes,['life']);assert.equal(requests.at(-1).name,modelName);assert.ok(!JSON.stringify(requests.at(-1).payload).includes('Late task'));
- await click('clear');await click('focus-load');const oldDiscuss=els['focus-items'].children[0].children[2];focusAccess={enabled:true,scopes:['life']};const revokedBefore=requests.length;await oldDiscuss.handlers.click();assert.equal(requests.length,revokedBefore);assert.equal(els['focus-items'].children.length,0);
+ const upcomingStart=requests.length;await click('focus-upcoming');assert.equal(requests.length,upcomingStart+1);assert.deepEqual(requests.at(-1).payload.scopes,['fitness','life']);assert.equal(requests.at(-1).name,previewName);assert.ok(requests.at(-1).payload.endDate>requests.at(-1).payload.date);assert.equal(els['upcoming-items'].children.length,2);assert.ok(els['upcoming-items'].children[0].children[1].textContent.includes('Upcoming task <img src=x>'));assert.equal(els['upcoming-items'].children[0].children[1].children.length,0);
+ assert.equal(els['coaching-options'].hidden,false);assert.ok(els['coaching-scope'].textContent.includes('Fitness'));assert.ok(!els['coaching-scope'].textContent.includes('Nutrition'));
+ const privateTitle=els['focus-items'].children[0].children[1];assert.ok(privateTitle.textContent.includes('<img src=x>'));assert.equal(privateTitle.children.length,0);
+ const discussLife=els['focus-items'].children[0].children[2];await discussLife.handlers.click();assert.deepEqual(requests.at(-1).payload.scopes,['life']);assert.equal(requests.at(-1).name,modelName);assert.ok(!JSON.stringify(requests.at(-1).payload).includes('Late task'));
+ // Explicit coaching does a fresh read and one model call, not an action or estimate.
+ const coachBefore=requests.length,coachWrites=ac().length,coachPreviews=ap().length;
+ chatAnswer='Your next action: create a to-do called Pack gym bag tomorrow.';await click('coaching-start');assert.equal(requests.length,coachBefore+2);assert.equal(requests.at(-2).name,previewName);assert.equal(requests.at(-1).name,modelName);
+ const coached=requests.at(-1).payload;assert.deepEqual(coached.scopes,['fitness','life']);assert.equal((Date.parse(coached.endDate)-Date.parse(coached.date))/86400000,6);assert.equal(coached.messages.length,1);assert.ok(coached.messages[0].text.includes('Coach me on my last 7 days'));assert.equal(ac().length,coachWrites);assert.equal(ap().length,coachPreviews);assert.equal(els['review-flow'].hidden,true);
+ assert.equal(els['coach-action-row'].hidden,false);assert.equal(els['coach-action'].disabled,false);
+ const coachedDate=coached.endDate,tomorrow=new Date(Date.parse(coachedDate+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+ coachHandoffResult={kind:'action',command:{type:'add_task',title:'Pack gym bag',date:tomorrow}};
+ const preCoachAction=requests.length;await click('coach-action');
+ assert.equal(requests.length,preCoachAction+2);assert.equal(requests.at(-2).name,handoffName);assert.equal(requests.at(-2).payload.anchorDate,coachedDate);assert.equal(requests.at(-2).payload.messages.length,3);
+ assert.equal(requests.at(-2).payload.messages.at(-1).text,'Apply the recommended change.');const {authorizeHandoff,parseHandoff}=require('./intelligence-alpha/handoff-provider.cjs');const handoffPayload=requests.at(-2).payload,handoffEmail='fixture@example.invalid',handoffAuth={uid:'test',token:{email:handoffEmail,email_verified:true,firebase:{sign_in_provider:'google.com'}}};const validated=authorizeHandoff(handoffAuth,handoffPayload,handoffEmail,Date.parse(coachedDate+'T18:00:00Z'));assert.deepEqual(parseHandoff(JSON.stringify(coachHandoffResult),validated,Date.parse(coachedDate+'T18:00:00Z')),coachHandoffResult);assert.ok(!JSON.stringify(requests.at(-2).payload).includes('Late task'));
+ assert.equal(requests.at(-1).name,actionPreview);assert.equal(ap().at(-1).payload.command.title,'Pack gym bag');assert.equal(ac().length,coachWrites);assert.equal(els['action-card'].hidden,false);
+ await click('action-cancel');
+ focusAccess={enabled:true,scopes:['fitness','profile','performance_goals','nutrition','lists']};chatAnswer='A useful next step is to plan a 30-minute workout tomorrow.';await ask('Coach me');
+ const personalCoach=requests.at(-1).payload;assert.equal(requests.at(-1).name,modelName);assert.deepEqual(personalCoach.scopes,['fitness','nutrition','performance_goals','profile']);assert.equal(personalCoach.lookup,personalCoach.messages[0].text);assert.ok(personalCoach.lookup.includes('saved setup preferences'));assert.equal(personalCoach.messages.length,1);assert.equal(ac().length,coachWrites);
+ // Natural language handoff follows the recommendation into the normal workout draft.
+ coachHandoffResult={kind:'workout_plan_request',date:tomorrow,mode:'create',request:'Plan a 30-minute workout tomorrow'};await ask("Let's do it");assert.equal(requests.at(-1).name,handoffName);assert.equal(els['plan-panel'].hidden,false);assert.equal(ac().length,coachWrites);await click('plan-cancel');
+ // Unsupported/historical edit cannot reach native preview.
+ await ask('Coach me');coachHandoffResult={kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Bike',date:coached.date}};const oldPreviews=ap().length;await click('coach-action');assert.equal(ap().length,oldPreviews);assert.equal(ac().length,coachWrites);assert.ok(els.log.textContent.includes('Nothing was saved'));
+ // A different domain may not be inferred by the resolver.
+ await ask('Coach me');coachHandoffResult={kind:'action',command:{type:'add_task',title:'Pack gym bag',date:tomorrow}};await click('coach-action');assert.equal(ap().length,oldPreviews);assert.equal(ac().length,coachWrites);
+ // A date-less replacement for tomorrow needs a named date in the reply.
+ chatAnswer='Swap Bench press for Bike.';await ask('Coach me');coachHandoffResult={kind:'action',command:{type:'swap_exercise',exercise:'Bench press',replacement:'Bike',date:tomorrow}};await click('coach-action');assert.equal(ap().length,oldPreviews);
+ // Access revocation during the handoff discards the resolved result.
+ chatAnswer='Plan a workout tomorrow.';await ask('Coach me');coachHandoffResult={kind:'workout_plan_request',date:tomorrow,mode:'create',request:'Plan a workout tomorrow'};let releaseCoachHandoff;coachHandoffGate=new Promise(r=>releaseCoachHandoff=r);const pendingHandoff=click('coach-action');await Promise.resolve();focusAccess={enabled:true,scopes:['nutrition']};releaseCoachHandoff();await pendingHandoff;coachHandoffGate=null;assert.equal(els['plan-panel'].hidden,true);assert.equal(ap().length,oldPreviews);assert.ok(els.feedback.textContent.includes('Nothing was saved'));
+ focusAccess={enabled:true,scopes:['fitness','profile','performance_goals','nutrition','lists']};coachHandoffResult=null;chatAnswer=null;
+ // Revocation between preview and provider must stop the model call.
+ let releaseCoach;focusGate=new Promise(resolve=>releaseCoach=resolve);const coachModels=models().length,coachInFlight=click('coaching-start');await Promise.resolve();focusAccess={enabled:true,scopes:['fitness']};releaseCoach();await coachInFlight;focusGate=null;assert.equal(models().length,coachModels);assert.equal(ac().length,coachWrites);
+ focusAccess={enabled:true,scopes:['life','fitness']};await click('clear');await click('focus-load');const oldDiscuss=els['focus-items'].children[1].children[2];focusAccess={enabled:true,scopes:['life']};const revokedBefore=requests.length;await oldDiscuss.handlers.click();assert.equal(requests.length,revokedBefore);assert.equal(els['focus-items'].children.length,0);
+ // A future-range response cannot survive access revocation.
+ let releaseUpcoming;focusGate=new Promise(resolve=>releaseUpcoming=resolve);const upcomingInFlight=click('focus-upcoming');await Promise.resolve();focusAccess={enabled:true,scopes:[]};releaseUpcoming();await upcomingInFlight;focusGate=null;assert.equal(els['upcoming-items'].children.length,0);focusAccess={enabled:true,scopes:['life']};
  // Account changes discard an in-flight response and cannot reveal the prior account's records.
- let releaseFocus;focusGate=new Promise(resolve=>releaseFocus=resolve);const inFlight=click('focus-load');await Promise.resolve();listener({uid:'other-focus-account'});releaseFocus();await inFlight;focusGate=null;assert.equal(els['focus-items'].children.length,0);assert.equal(els['focus-load'].disabled,true);const noAccess=requests.length;await click('focus-load');assert.equal(requests.length,noAccess);await click('sign-out');assert.equal(els['focus-card'].hidden,true);
+ let releaseFocus;focusGate=new Promise(resolve=>releaseFocus=resolve);const inFlight=click('focus-load');await Promise.resolve();listener({uid:'other-focus-account'});releaseFocus();await inFlight;focusGate=null;assert.equal(els['focus-items'].children.length,0);assert.equal(els['focus-load'].disabled,true);assert.equal(els['upcoming-items'].children.length,0);assert.equal(els['focus-launch'].hidden,true);assert.equal(els['coaching-options'].hidden,true);const noAccess=requests.length;await click('focus-load');await click('focus-upcoming');await click('coaching-start');await ask('Weekly check-in');assert.equal(requests.length,noAccess);await click('sign-out');assert.equal(els['focus-card'].hidden,true);
  // Automation management is explicitly fetched, never automatically accessed at sign-in.
  listener({uid:'test'});const autoBefore=requests.length;assert.equal(els['automation-card'].hidden,false);
  await click('automation-open');assert.equal(requests.length,autoBefore+1);assert.deepEqual(requests.at(-1).payload,{op:'get'});
@@ -839,25 +928,84 @@ class El{
  assert.equal(els['tools-panel'].hidden,true);const toolsCount=requests.length;
  await click('tools-toggle');assert.equal(els['tools-panel'].hidden,false);assert.equal(els['chat-window'].hidden,true);assert.equal(els['composer-area'].hidden,true);assert.equal(requests.length,toolsCount);
  await click('tools-close');assert.equal(els['tools-panel'].hidden,true);assert.equal(els['composer-area'].hidden,false);
- await click('clear');await ask('Add eggs to my grocery list');await click('action-confirm');
- const followBefore=ac().length;await ask('Add milk too');assert.deepEqual(ap().at(-1).payload.command,{type:'add_grocery',name:'milk'});assert.equal(ac().length,followBefore);await click('action-confirm');
+ await click('clear');assert.equal(els['quick-save'].textContent,'Auto-save actions: On');await ask('Add eggs to my grocery list');
+ const followBefore=ac().length;await ask('Add milk too');assert.deepEqual(ap().at(-1).payload.command,{type:'add_grocery',name:'milk'});assert.equal(ac().length,followBefore+1);assert.equal(els['action-panel'].hidden,true);
+ const receiptBefore=requests.length;await ask('What did you just save?');assert.equal(requests.length,receiptBefore);assert.ok(els.log.textContent.includes('Last confirmed change:'));
+ await click('quick-save');await ask('Add butter too');assert.equal(ac().length,followBefore+1);await click('action-confirm');
  await click('clear');const noAnchor=ap().length;await ask('Add milk too');assert.equal(ap().length,noAnchor);assert.ok(els.feedback.textContent.includes('Which list'));
  await click('clear');const chainBefore=ac().length;await ask('Plan dinners for the next 3 days and add the ingredients to my grocery list');
- assert.equal(els['mealplan-panel'].hidden,false);await click('mealplan-go');assert.equal(ap().at(-1).payload.command.type,'plan_weekly_meals');assert.equal(ac().length,chainBefore);await click('action-confirm');
- assert.equal(ac().length,chainBefore+1);assert.equal(ap().at(-1).payload.command.type,'plan_groceries');assert.equal(els['grocery-review'].hidden,false);await click('action-cancel');assert.equal(ac().length,chainBefore+1);
+ assert.equal(els['mealplan-panel'].hidden,false);await click('mealplan-go');assert.equal(ap().at(-1).payload.command.type,'meal_workflow');assert.equal(ac().length,chainBefore);
+ assert.equal(els['grocery-review'].hidden,false);assert.equal(els['mealplan-review'].hidden,false);assert.equal(els['action-confirm'].textContent,'Save all changes');
+ await click('action-confirm');assert.equal(ac().length,chainBefore+1);assert.equal(els['action-panel'].hidden,true);
+ await click('clear');await ask('Plan my dinners for next week, add the ingredients to my grocery list, and remind me to meal prep Sunday');
+ assert.equal(els['mealplan-panel'].hidden,false);await click('mealplan-go');const combinedWorkflow=ap().at(-1).payload.command;assert.equal(combinedWorkflow.type,'meal_workflow');assert.equal(combinedWorkflow.task.title,'Meal prep');assert.equal(new Date(combinedWorkflow.task.date+'T00:00:00Z').getUTCDay(),0);assert.ok(els['action-details'].textContent.includes('no notification'));
+ assert.equal(els['refine-tools'].hidden,false);els['refine-message'].value='Make the dinners simpler';els['refine-message'].handlers.input();await click('refine-submit');
+ assert.equal(refineRequests().at(-1).payload.draft.type,'plan_weekly_meals');assert.equal(refineRequests().at(-1).payload.originalRequest,'Plan my dinners for next week');assert.equal(ap().at(-1).payload.command.type,'meal_workflow');assert.deepEqual(ap().at(-1).payload.command.task,combinedWorkflow.task);assert.equal(ac().length,chainBefore+1);
+ await click('action-cancel');assert.equal(ac().length,chainBefore+1);
+ // New workout generation shares only the workout clause, then presents one review.
+ await click('clear');const trainingBefore=ac().length,question='Plan a workout for tomorrow, add a to-do to pack my gym bag today, and complete my habit Drink water';
+ await ask(question);assert.equal(els['plan-panel'].hidden,false);assert.equal(els['plan-mode'].disabled,true);
+ await click('plan-go');assert.equal(requests.filter(r=>r.name===planName).at(-1).payload.message,'Plan a workout for tomorrow');
+ const training=ap().at(-1).payload.command;assert.equal(training.type,'workout_workflow');assert.deepEqual(training.actions.map(a=>a.type),['add_task','complete_habit']);
+ assert.equal(els['action-plan-exercises'].hidden,false);assert.ok(els['action-details'].textContent.includes('pack my gym bag'));assert.ok(els['action-details'].textContent.includes('Drink water'));assert.equal(els['action-confirm'].textContent,'Save all changes');
+ assert.equal(ac().length,trainingBefore);assert.equal(els['refine-tools'].hidden,false);
+ els['refine-message'].value='Use a stationary bike instead';els['refine-message'].handlers.input();await click('refine-submit');assert.equal(refineRequests().at(-1).payload.draft.type,'plan_workout');assert.equal(refineRequests().at(-1).payload.originalRequest,'Plan a workout for tomorrow');
+ assert.deepEqual(ap().at(-1).payload.command.actions,training.actions);assert.equal(ap().at(-1).payload.command.plan.exercises[0].name,'Easy stationary bike');assert.equal(ac().length,trainingBefore);
+ await click('action-confirm');assert.equal(ac().length,trainingBefore+1);assert.equal(ac().at(-1).payload.command.type,'workout_workflow');assert.ok(els.log.textContent.includes('Saved together'));
+ await ask('Swap exercise Easy stationary bike with Treadmill in that workout');assert.equal(ap().at(-1).payload.command.type,'swap_exercise');assert.equal(ap().at(-1).payload.command.date,training.plan.date);assert.equal(ac().length,trainingBefore+1);await click('action-cancel');
+ await click('clear');await ask('Finish my workout and mark my habit Stretch as not done and add a to-do to stretch tomorrow');assert.equal(ap().at(-1).payload.command.type,'batch_actions');assert.deepEqual(ap().at(-1).payload.command.commands.map(c=>c.type),['finish_workout','miss_habit','add_task']);await click('action-cancel');assert.equal(ac().length,trainingBefore+1);
+ await click('clear');const noPartialWorkout=ap().length;await ask('Plan a workout for tomorrow and delete all my to-dos');assert.equal(els['plan-panel'].hidden,true);assert.equal(ap().length,noPartialWorkout);
+ await click('clear');await ask('Plan a workout for tomorrow and remind me to pack my gym bag today');assert.equal(els['plan-panel'].hidden,false);await click('plan-go');actionFailure='functions/failed-precondition';await click('action-confirm');assert.equal(els['action-panel'].hidden,true);assert.ok(els.feedback.textContent.includes('changed'));
  // First use requests only the needed category, one-time consent never persists, and
  // remembered scope changes dates without another prompt or visible review.
  let pref=null,choice='cancel',asks=[];
  windowMock.BasecampAccess={bind:()=>{},read:uid=>uid==='test'?pref:null,request:async(uid,scopes)=>{assert.equal(uid,'test');asks.push([...scopes]);if(choice==='always')pref={enabled:true,scopes:[...new Set([...(pref?.scopes||[]),...scopes])]};return choice;}};
  await click('clear');const declined=reviews().length;await ask('What is my workout today?');assert.deepEqual(asks.at(-1),['fitness']);assert.equal(reviews().length,declined);assert.equal(els['review-flow'].hidden,true);
  choice='once';const onceBefore=models().length;await ask('What is my workout today?');assert.equal(models().length,onceBefore+1);assert.equal(pref,null);assert.equal(els['review-flow'].hidden,true);
- const onceAgain=asks.length;choice='always';await ask('What is my workout today?');assert.equal(asks.length,onceAgain+1);assert.deepEqual(pref.scopes,['fitness']);assert.equal(els['review-flow'].hidden,true);
- const savedPrompts=asks.length,priorReads=reviews().length,priorAnswers=models().length;await ask('What is my workout for tomorrow?');assert.equal(asks.length,savedPrompts);assert.equal(reviews().length,priorReads+1);assert.equal(models().length,priorAnswers+1);assert.equal(els['review-flow'].hidden,true);
- const tomorrowDate=new Date();tomorrowDate.setDate(tomorrowDate.getDate()+1);const nextDay=[tomorrowDate.getFullYear(),String(tomorrowDate.getMonth()+1).padStart(2,'0'),String(tomorrowDate.getDate()).padStart(2,'0')].join('-');assert.equal(models().at(-1).payload.date,nextDay);
- const staleBefore=models().length;stale=true;await ask('What exercises are in that workout?');assert.equal(asks.length,savedPrompts);assert.equal(models().length,staleBefore+2);assert.equal(els['review-flow'].hidden,true);
+ const onceAgain=asks.length;choice='always';await ask('What is my workout today?');assert.equal(asks.length,onceAgain+1);assert.deepEqual(pref.scopes,['fitness']);assert.equal(els['review-flow'].hidden,true);assert.equal(models().at(-1).payload.messages.length,1);
+ const savedPrompts=asks.length,priorReads=reviews().length,priorAnswers=models().length;const preceding=models().at(-1).payload.messages.at(-1).text;await ask('Tomorrow?');assert.equal(asks.length,savedPrompts);assert.equal(reviews().length,priorReads+1);assert.equal(models().length,priorAnswers+1);assert.equal(els['review-flow'].hidden,true);
+ const tomorrowDate=new Date();tomorrowDate.setDate(tomorrowDate.getDate()+1);const nextDay=[tomorrowDate.getFullYear(),String(tomorrowDate.getMonth()+1).padStart(2,'0'),String(tomorrowDate.getDate()).padStart(2,'0')].join('-');assert.equal(models().at(-1).payload.date,nextDay);assert.equal(models().at(-1).payload.messages[0].text,preceding);assert.equal(models().at(-1).payload.messages.at(-1).text,'Tomorrow?');
+ const staleBefore=models().length;stale=true;await ask('What exercises are in that workout?');assert.equal(asks.length,savedPrompts);assert.equal(models().length,staleBefore+2);assert.equal(els['review-flow'].hidden,true);assert.ok(models().at(-1).payload.messages.length>=3);
  choice='cancel';const otherBefore=models().length;await ask('What meals were planned today?');assert.deepEqual(asks.at(-1),['nutrition']);assert.equal(models().length,otherBefore);assert.equal(els['review-flow'].hidden,true);
  const rangeBefore=reviews().length,rangeAnswers=models().length,rangePrompts=asks.length;await ask('What was my workout last week?');assert.equal(reviews().length,rangeBefore+1);assert.equal(models().length,rangeAnswers+1);assert.equal(asks.length,rangePrompts);assert.equal(els['review-flow'].hidden,true);const range=reviews().at(-1).payload;assert.ok(range.endDate>range.date);assert.equal(models().at(-1).payload.endDate,range.endDate);assert.equal(models().at(-1).payload.date,range.date);await ask('Tell me more about that workout');assert.equal(models().at(-1).payload.endDate,range.endDate);assert.equal(reviews().length,rangeBefore+1);const unsupportedBefore=reviews().length;await ask('Show my workout history for the last 90 days');assert.equal(reviews().length,unsupportedBefore);assert.ok(els.feedback.textContent.includes('31 days'));
+ // Catalog queries require their own grant, use a fresh query-specific preview and preserve remembered access.
+ focusFixtureOn=false;await click('clear');pref={enabled:true,scopes:['nutrition']};choice='cancel';const noCatalog=models().length;await ask('Show my saved meals');assert.deepEqual(asks.at(-1),['meal_library']);assert.equal(models().length,noCatalog);
+ choice='always';await ask('Show my saved meals');assert.equal(models().length,noCatalog+1);assert.deepEqual(models().at(-1).payload.scopes,['meal_library']);assert.equal(models().at(-1).payload.lookup,'Show my saved meals');const catalogReads=reviews().length,catalogPrompts=asks.length;
+ await ask('Find chicken in my meal library');assert.equal(reviews().length,catalogReads+1);assert.equal(asks.length,catalogPrompts);assert.equal(models().at(-1).payload.lookup,'Find chicken in my meal library');assert.equal(els['review-flow'].hidden,true);
+ choice='once';await ask('What is my age?');assert.deepEqual(asks.at(-1),['profile']);assert.equal(models().at(-1).payload.messages.length,1);assert.equal(pref.scopes.includes('profile'),false);
+ await click('clear');choice='always';await ask('What is on my grocery list?');assert.deepEqual(models().at(-1).payload.scopes,['lists']);assert.equal(models().at(-1).payload.lookup,'What is on my grocery list?');
+ // An explicitly allowed receipt can continue without another prompt. A
+ // revoked setting, different account, or unrelated scope cannot reuse it.
+ pref=null;await click('clear');await ask('Log my lunch');await click('action-confirm');
+ const manualReceipt=continuations().length;await ask('Why is that better?');assert.equal(els['continue-consent'].hidden,false);assert.equal(continuations().length,manualReceipt);await click('continue-cancel');
+ pref={enabled:true,scopes:['fitness','nutrition']};
+ await ask('Why is that better?');assert.equal(continuations().length,manualReceipt+1);assert.equal(els['continue-consent'].hidden,true);assert.equal(continuations().at(-1).payload.messages.length,1);
+ pref={enabled:true,scopes:['fitness']};await ask('What about that alternative?');assert.equal(continuations().length,manualReceipt+1);assert.equal(els['continue-consent'].hidden,false);await click('continue-cancel');
+ await click('clear');pref={enabled:true,scopes:['fitness','nutrition']};await ask('What is my workout today?');await ask('What meals are planned for tomorrow?');assert.deepEqual(models().at(-1).payload.scopes,['nutrition']);assert.equal(models().at(-1).payload.messages.length,1);
+ // Same-session context resumes with a new read; remembered access can carry
+ // only the previous bounded same-scope pair. A revoked scope cannot reuse it.
+ await click('clear');pref={enabled:true,scopes:['fitness']};await ask('What is my workout today?');
+ const resumeDate=models().at(-1).payload.date,readsBeforeResume=reviews().length;
+ await click('thread-new');await click('thread-toggle');await selectThread('What is my workout today?');
+ assert.equal(els['approved-bar'].hidden,true);await ask('What about tomorrow?');assert.equal(reviews().length,readsBeforeResume+1);assert.equal(models().at(-1).payload.scopes[0],'fitness');assert.ok(models().at(-1).payload.date>resumeDate);assert.equal(models().at(-1).payload.messages.length,3);
+ await click('thread-new');pref={enabled:true,scopes:[]};choice='cancel';await click('thread-toggle');await selectThread('What is my workout today?');
+ const noResumeRead=reviews().length,noResumeModel=models().length;await ask('What about tomorrow?');assert.equal(reviews().length,noResumeRead);assert.equal(models().length,noResumeModel);assert.deepEqual(asks.at(-1),['fitness']);
+ await click('clear');pref={enabled:true,scopes:['life']};
+ const habitPreviews=ap().length,habitWrites=ac().length;
+ await ask('Create a daily habit to stretch');
+ assert.equal(ap().length,habitPreviews+1);assert.equal(ac().length,habitWrites);
+ assert.equal(ap().at(-1).payload.command.type,'add_habit');assert.doesNotThrow(()=>require('./intelligence-alpha/action-provider.cjs').validateCommand(ap().at(-1).payload.command,Date.parse(ap().at(-1).payload.command.today+'T18:00:00Z')));
+ assert.equal(els['action-confirm'].textContent,'Create habit');
+ await click('action-confirm');assert.equal(ac().length,habitWrites+1);
+ await ask('Create a routine with Stretch and Read');
+ assert.equal(ap().at(-1).payload.command.type,'batch_actions');assert.equal(ac().length,habitWrites+1);
+ assert.equal(els['action-confirm'].textContent,'Create 2 habits');
+ await click('action-confirm');assert.equal(ac().length,habitWrites+2);
+ await click('clear');chatAnswer='Stretch every day and Read every day.';await ask('Suggest a daily routine');const beforeRoutine=ap().length;
+ await ask('Add those habits');assert.equal(ap().length,beforeRoutine+1);assert.equal(ap().at(-1).payload.command.type,'batch_actions');assert.equal(ac().length,habitWrites+2);await click('action-cancel');chatAnswer=null;
  console.log('PASS: per-user scheduled settings, pause, stale account response rejection; daily focus scope, account isolation, no implicit AI calls, read-only summary, and stale access checks; action and conversation regressions; separate threads, controlled scoped preferences, optional suggestions, direct remember, edit, dismiss, deduplication, migration, limits, stale-tab safety and same-lane reply controls, explicit discussion bridging and fresh review after lane changes, chat viewport, safe tables, scroll anchoring, section-aware entry, and scoped planner links.');
 })().catch(e=>{console.error(e);process.exit(1)});
+
+
 
 
