@@ -264,6 +264,7 @@ export function installBriefing(build,normalize,withPreferences,actionFor=notice
  function badgeText(model){const n=count(model);return model.quietNow||!n?'':n>=100?'99+':n+(model.overflow?'+':'')}
  function badge(model){const text=badgeText(model);return text?'<span class="bc-inbox-count">'+text+'</span>':''}
  function updateBell(model){
+  if(typeof document==='undefined')return;
   const button=document.getElementById('bc-notification-bell'),indicator=document.getElementById('bc-notification-count');
   if(!button||!indicator)return;
   const text=badgeText(model);indicator.textContent=text;indicator.hidden=!text;
