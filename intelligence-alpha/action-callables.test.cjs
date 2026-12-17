@@ -470,3 +470,20 @@ test('catalog preview reads only the verified invited UID and rejects stale/cros
  assert.ok(!h.writes.some(r=>r.path===friendPath||r.path===h.plannerPath));
 });
 
+
+test('beta workout workflow uses only member fields, rejects another account, and rolls back on failed commit',async()=>{
+ const h=makeHarness(),one={uid:'one',token:{email:'one@example.invalid',email_verified:true,firebase:{sign_in_provider:'password'}}},two={uid:'two',token:{email:'two@example.invalid',email_verified:true,firebase:{sign_in_provider:'google.com'}}};
+ await h.exports.basecampBetaOpen({auth:one,data:{acknowledged:true}});await h.exports.basecampBetaOpen({auth:two,data:{acknowledged:true}});
+ const path1='users/one/planner/main',path2='users/two/planner/main',day=h.day;
+ const before=structuredClone(h.docs.get(path1)),other=structuredClone(h.docs.get(path2));
+ const command={type:'workout_workflow',plan:{type:'plan_workout',date:day,today:day,title:'New training',mode:'create',exercises:[{name:'Mobility',block:'Warmup',sets:1,reps:'5 min',rest:'-',trackingType:'completion',completionMode:'single',superset:''}]},actions:[{type:'add_task',title:'Pack bag',date:day},{type:'add_grocery',name:'Eggs'}]};
+ const preview=h.exports.basecampIntelligenceActionPreview,confirm=h.exports.basecampIntelligenceActionConfirm;
+ const r=await preview({auth:one,data:{command}}),data={command,reviewId:r.reviewId,confirm:true};
+ assert.equal(r.summary.exercises[0].title,'Mobility');assert.equal(r.summary.actions.length,2);assert.deepEqual(h.docs.get(path1),before);
+ assert.deepEqual(h.reads.filter(r=>r.mask).at(-1),{path:path1,mask:['data.workoutLogs','data.workoutRemovedDates','data.trainingRestDays','data.todoItems','data.groceries']});
+ await assert.rejects(confirm({auth:two,data}),{code:'failed-precondition'});assert.deepEqual(h.docs.get(path2),other);
+ h.db.failCommit=true;await assert.rejects(confirm({auth:one,data}));assert.deepEqual(h.docs.get(path1),before);
+ await confirm({auth:one,data});
+ const saved=h.docs.get(path1).data;assert.equal(saved.workoutLogs[day].title,'New training');assert.equal(Object.values(saved.todoItems)[0].title,'Pack bag');assert.equal(saved.groceries[0].name,'Eggs');assert.deepEqual(h.docs.get(path2),other);assert.equal(h.docs.get(h.plannerPath).data.groceries[0].name,'Milk');
+ assert.equal((await confirm({auth:one,data})).replayed,true);
+});

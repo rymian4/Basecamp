@@ -20,7 +20,8 @@ const CUSTOM_ACTIONS=new Set(['add_custom_item','complete_custom_item']);
 const MAX_HABIT_BATCH=20;
 // Only independent, reversible-by-app additions and check-ins are eligible.
 // All entries use the existing native action validators and review machinery.
-const BATCH_TYPES=Object.freeze(['add_task','complete_task','add_grocery','complete_habit','add_custom_item','complete_custom_item','log_meal','complete_exercise','log_workout_set']);
+const BATCH_TYPES=Object.freeze(['add_task','complete_task','add_grocery','complete_habit','miss_habit','add_custom_item','complete_custom_item','log_meal','complete_exercise','log_workout_set','finish_workout','reopen_workout']);
+const WORKOUT_WORKFLOW_TYPES=new Set(['add_task','complete_task','add_grocery','complete_habit','miss_habit','add_custom_item','complete_custom_item','log_meal']);
 const MAX_BATCH=5;
 function fail(code,message){throw new GuardError(code,message);}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));}
@@ -39,6 +40,11 @@ function cleanLabel(x){
  return x.trim().replace(/\s+/g,' ');
 }
 function validateCommand(command,now=Date.now()){
+ if(plain(command)&&command.type==='workout_workflow'){
+  if(!exact(command,['type','plan','actions'])||!plain(command.plan)||command.plan.type!=='plan_workout'||command.plan.mode!=='create'||!Array.isArray(command.actions)||command.actions.length<1||command.actions.length>MAX_BATCH-1||Array.from(command.actions).some(c=>!plain(c)||!WORKOUT_WORKFLOW_TYPES.has(c.type)))fail('invalid-argument','Combine a new workout with one to four independent to-do, habit, meal or list actions.');
+  const plan=validateCommand(command.plan,now),actions=command.actions.map(c=>validateCommand(c,now));
+  return {type:'workout_workflow',plan,actions};
+ }
  if(plain(command)&&command.type==='meal_workflow'){
   if(!exact(command,['type','plan','exclude','task'])||!plain(command.plan)||!['plan_meals','plan_weekly_meals'].includes(command.plan.type)||command.plan.type==='plan_weekly_meals'&&command.plan.mode!=='fill'||command.task!==null&&(!plain(command.task)||command.task.type!=='add_task'))fail('invalid-argument','Choose a fill-only meal plan, ingredient list and optional dated to-do.');
   const plan=validateCommand(command.plan,now),task=command.task===null?null:validateCommand(command.task,now);
@@ -88,6 +94,7 @@ function recordMap(planner,key){
  return v;
 }
 function fieldsFor(command){
+ if(command.type==='workout_workflow')return [...new Set([command.plan,...command.actions].flatMap(fieldsFor))];
  if(command.type==='meal_workflow')return [...new Set([...fieldsFor(command.plan),'data.groceries',...(command.task?fieldsFor(command.task):[])])];
  if(command.type==='batch_actions')return [...new Set(command.commands.flatMap(fieldsFor))];
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.fieldsFor();
@@ -157,6 +164,7 @@ function customPlan(planner,command,reviewId){
 }
 function buildPlan(planner,command,reviewId){
  if(!plain(planner)||!UUID.test(reviewId))fail('failed-precondition','The saved planner format is not supported. No change was made.');
+ if(command.type==='workout_workflow')return buildWorkoutWorkflow(planner,command,reviewId);
  if(command.type==='meal_workflow')return buildMealWorkflow(planner,command,reviewId);
  if(command.type==='batch_actions')return buildBatchPlan(planner,command,reviewId);
  if(Object.hasOwn(grocery.COMMAND_FIELDS,command.type))return grocery.buildPlan(planner,command,reviewId,{hash,recordMap,cleanLabel});
@@ -212,11 +220,25 @@ function addKey(c){
  return null;
 }
 function overlap(a,b){return a.slice(0,Math.min(a.length,b.length)).every((v,i)=>v===b[i]);}
+function buildWorkoutWorkflow(planner,command,id){
+ const batch=buildBatchPlan(planner,{commands:[command.plan,...command.actions]},id),first=batch.parts[0].summary;
+ return {summary:{...first,type:'workout_workflow',list:'Basecamp',detail:first.detail+' and '+command.actions.length+' other change(s). Save together or cancel together.',actions:batch.summary.actions.slice(1)},parts:batch.parts};
+}
 function buildBatchPlan(planner,command,reviewId){
- const seen=new Set(),paths=[],parts=[];
+ const seen=new Set(),paths=[],parts=[],habitTargets=new Set();
+ // Session state depends on the entire workout; do not combine a finish or
+ // reopen with any other mutation of that same day's session.
+ for(const c of command.commands){
+  if(['finish_workout','reopen_workout'].includes(c.type)&&command.commands.filter(x=>Object.hasOwn(workout.COMMAND_FIELDS,x.type)&&x.date===c.date).length>1)fail('invalid-argument','Finish or reopen a workout separately from its own set or exercise changes.');
+ }
  for(const [i,c] of command.commands.entries()){
   const key=addKey(c);if(key&&seen.has(key))fail('invalid-argument','A combined request contains duplicate or overlapping changes. No change was made.');if(key)seen.add(key);
   const plan=buildPlan(planner,c,childId(reviewId,i));
+  // A pending habit cannot be both complete and missed even when the field
+  // paths differ. Resolve and guard the native occurrence, not only its label.
+  if(HABIT_ACTIONS.has(c.type))for(const target of plan.targets||[]){
+   if(habitTargets.has(target.key))fail('invalid-argument','A combined request has conflicting habit outcomes. No change was made.');habitTargets.add(target.key);
+  }
   // All plans are resolved against the same original snapshot. Do not allow
   // write dependencies or overlapping writes; multiple grocery additions are
   // the sole exception, and are combined into one array write below.
@@ -259,7 +281,7 @@ function confirmPlan(record,reviewId,command,planner,now=Date.now()){
  if(hash(plan)!==record.planHash)fail('failed-precondition','The target changed after review. Ask again before confirming.');
  if(command.type==='plan_groceries'&&!plan.writes.length)fail('failed-precondition','There are no new grocery items to save.');
  const stamp=new Date(now).toISOString();
- const writes=command.type==='batch_actions'?materializeBatch(plan,command,planner,stamp):materialize(plan,command,planner,stamp);
+ const writes=command.type==='workout_workflow'?materializeBatch(plan,{commands:[command.plan,...command.actions]},planner,stamp):command.type==='batch_actions'?materializeBatch(plan,command,planner,stamp):materialize(plan,command,planner,stamp);
  return {writes,record:{...record,status:'committed'},replayed:false};
 }
 function validateMealPlanningSelection(payload,now=Date.now()){return nutrition.validateMealPlanningSelection(payload,now,{validateDate,dateValue});}

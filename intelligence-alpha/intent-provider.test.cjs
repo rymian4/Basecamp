@@ -9,7 +9,7 @@ test('intent batches are bounded, exact, independent and never write',()=>{
  const add={type:'add_grocery',name:'Eggs'},task={type:'add_task',title:'Call dentist',date:today},meal={type:'log_meal',target:'Lunch',date:today};
  const wrap=(...commands)=>({kind:'action',command:{type:'batch_actions',commands}});
  assert.deepEqual(parse(wrap(add,task,meal)).command,{type:'batch_actions',commands:[add,task,{...meal,today}]});
- for(const invalid of [wrap(add),wrap(add,add,add,add,add,add),wrap(add,{...meal,today}),wrap(add,{...add,uid:'other'}),wrap(add,{type:'finish_workout',date:today}),wrap(add,{type:'log_workout_set',exercise:'Bench press',setNumber:null,date:today,actuals:null}),wrap(add,wrap(add,task).command)])assert.throws(()=>parse(invalid),{code:'invalid-intent'});
+ for(const invalid of [wrap(add),wrap(add,add,add,add,add,add),wrap(add,{...meal,today}),wrap(add,{...add,uid:'other'}),wrap(add,{type:'swap_exercise',exercise:'Bench press',replacement:'Push-ups',date:today}),wrap(add,{type:'log_workout_set',exercise:'Bench press',setNumber:null,date:today,actuals:null}),wrap(add,wrap(add,task).command)])assert.throws(()=>parse(invalid),{code:'invalid-intent'});
  const body=buildIntentRequest({message:'Add eggs and log lunch',today});assert.match(body.instructions,/Do not invent, infer or silently drop/);assert.equal(body.store,false);assert.equal(body.tools,undefined);
 });
 test('intent requires owner, exact consent and a valid current date; rejects sensitive input',()=>{
