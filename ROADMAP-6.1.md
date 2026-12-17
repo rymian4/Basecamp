@@ -7,12 +7,13 @@ The 6.1 series is iPhone-first and focused on Home. Build numbers are proposed m
 | 6.1.0 | Existing Home grid foundation: shortcut and widget picker, resizing, synced layouts, guided release announcement |
 | 6.1.1 | Live drag-and-drop and animated reflow, predictable mixed-size placement, edge scrolling and safe cancellation |
 | 6.1.2 | Unified shortcut/widget sizes, flexible mixed placement, including 1×1, 2×1, 2×2, 4×1, 4×2 and flexible full-width cards as appropriate |
-| 6.1.3 | Purpose-built Daily overview, weekly progress and Intelligence widgets; meaningful metrics and actionable priority items |
-| 6.1.4 | Fitness and Nutrition widgets |
-| 6.1.5 | Life and Health & Wellness widgets |
-| 6.1.6 | Per-widget content and appearance preferences; preserve existing customization |
-| 6.1.7 | Widget gallery and direct Home editing experience, onboarding and optional walkthrough refinements |
-| 6.1.8 | Mobile layout, accessibility, persistence, real-device validation and stabilization |
+| 6.1.3 | First-launch Home geometry fix, fixed cell rows for compact widgets |
+| 6.1.4 | Purpose-built Daily overview, weekly progress and Intelligence widgets; meaningful metrics and actionable priority items |
+| 6.1.5 | Fitness and Nutrition widgets |
+| 6.1.6 | Life and Health & Wellness widgets |
+| 6.1.7 | Per-widget content and appearance preferences; preserve existing customization |
+| 6.1.8 | Widget gallery and direct Home editing experience, onboarding and optional walkthrough refinements |
+| 6.1.9 | Mobile layout, accessibility, persistence, real-device validation and stabilization |
 
 ## Design requirements
 

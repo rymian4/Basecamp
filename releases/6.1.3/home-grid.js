@@ -1,0 +1,487 @@
+// Grid metadata lives in the existing account-scoped Home layout record.
+// Retain the 6.1.0 size names so saved tile order and sizes carry forward.
+export function gridSizesFor(id){
+ if(typeof id!=='string')return [];
+ if(id.startsWith('a:'))return ['action','half','square','wide'];
+ if(id==='c:briefing'||id==='c:pinned')return ['full'];
+ if(id.startsWith('c:'))return ['half','square','wide','large','full'];
+ return [];
+}
+export function gridFootprint(size){
+ switch(size){
+  case 'action':return {columns:1,rows:1};
+  case 'half':return {columns:2,rows:1};
+  case 'square':return {columns:2,rows:2};
+  case 'large':return {columns:4,rows:2};
+  default:return {columns:4,rows:1};
+ }
+}
+// Scan an actual four-column cell grid in order. A square reserves two
+// rows, so smaller items that follow can occupy both rows alongside it.
+// Full-width items consume a whole row, without shifting later items ahead
+// of earlier items (visual/read/tab order remains the saved order).
+export function placeGridTiles(tiles){
+ const used=new Set(),slots=[];let cursor=0;
+ for(const tile of tiles){
+  const {columns,rows}=gridFootprint(tile.size);
+  for(let cell=cursor;;cell++){
+   const row=Math.floor(cell/4),column=cell%4;
+   if(column+columns>4)continue;
+   const cells=[];for(let y=0;y<rows;y++)for(let x=0;x<columns;x++)cells.push((row+y)*4+column+x);
+   if(cells.some(n=>used.has(n)))continue;
+   for(const n of cells)used.add(n);
+   slots.push({id:tile.id,row:row+1,column:column+1,columns,rows});
+   cursor=cell+columns;break;
+  }
+ }
+ return slots;
+}
+export function normalizeGrid(raw,cardKeys,actions){
+ if(!Array.isArray(raw))return null;
+ const seen=new Set(),out=[];
+ for(const item of raw.slice(0,100)){
+  if(!item||typeof item.id!=='string'||seen.has(item.id))continue;
+  const type=item.id.slice(0,2),key=item.id.slice(2);
+  if(type==='a:'&&Object.hasOwn(actions,key)){out.push({id:item.id,size:gridSizesFor(item.id).includes(item.size)?item.size:'action'});seen.add(item.id)}
+  else if(type==='c:'&&cardKeys.includes(key)){out.push({id:item.id,size:gridSizesFor(item.id).includes(item.size)?item.size:'full'});seen.add(item.id)}
+ }
+ return out;
+}
+export function reconcileGrid(layout,cardKeys,actions){
+ const visible=[...layout.actions.filter(k=>Object.hasOwn(actions,k)).map(k=>'a:'+k),...layout.order.filter(k=>cardKeys.includes(k)&&!layout.hidden.includes(k)).map(k=>'c:'+k)];
+ const selected=new Set(visible),old=normalizeGrid(layout.grid,cardKeys,actions);
+ // The first visit preserves existing shortcuts, visibility, order, and summarized cards.
+ const defaultTile=id=>({id,size:id.startsWith('a:')?'action':id!=='c:briefing'&&id!=='c:pinned'&&layout.collapsed.includes(id.slice(2))?'wide':'full'});
+ const current=(old||[]).filter(t=>selected.has(t.id)),used=new Set(current.map(t=>t.id));
+ return [...current,...visible.filter(id=>!used.has(id)).map(defaultTile)];
+}
+export function applyGridLayout(layout,draft,cardKeys,actions){
+ const grid=normalizeGrid(draft,cardKeys,actions)||[],chosen=grid.filter(t=>t.id.startsWith('c:')).map(t=>t.id.slice(2));
+ const order=[...chosen,...layout.order.filter(k=>cardKeys.includes(k)&&!chosen.includes(k)),...cardKeys.filter(k=>!layout.order.includes(k)&&!chosen.includes(k))];
+ return {...layout,grid,actions:grid.filter(t=>t.id.startsWith('a:')).map(t=>t.id.slice(2)),order,hidden:cardKeys.filter(k=>!chosen.includes(k))};
+}
+export function moveGridTile(grid,id,target,after=false){
+ if(id===target||!grid.some(t=>t.id===id)||!grid.some(t=>t.id===target))return grid;
+ const next=grid.filter(t=>t.id!==id);next.splice(next.findIndex(t=>t.id===target)+(after?1:0),0,grid.find(t=>t.id===id));return next;
+}
+// Resolve placement from the grid's current layout, not an animated element's
+// visual bounds. Full-width cards use vertical insertion; half/quarter cards
+// use horizontal insertion, including the unoccupied space at a row's end.
+export function gridDropTarget(rects,point,bounds,source){
+ if(!rects.length||!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<bounds.left-16||point.x>bounds.right+16||point.y<bounds.top-48||point.y>bounds.bottom+48)return null;
+ const distance=r=>{const dx=Math.max(r.left-point.x,0,point.x-r.right),dy=Math.max(r.top-point.y,0,point.y-r.bottom);return dx*dx+dy*dy};
+ let target=rects.find(r=>distance(r)===0);
+ if(!target){
+  // A blank cell belongs to its visible row, even if a wide card on
+  // the previous row is geometrically closer. Favor vertical alignment,
+  // then choose the closest horizontal position within that band.
+  const dy=r=>Math.max(r.top-point.y,0,point.y-r.bottom),closest=Math.min(...rects.map(dy));
+  const band=rects.filter(r=>dy(r)===closest);target=band.reduce((best,r)=>distance(r)<distance(best)?r:best,band[0]);
+ }
+ if(target.id===source)return null;
+ const full=target.right-target.left>=.8*(bounds.right-bounds.left),centerX=(target.left+target.right)/2,centerY=(target.top+target.bottom)/2;
+ // When entering from the gap between rows, place on the nearest edge.
+ const after=point.y<target.top?false:point.y>target.bottom?true:full?point.y>=centerY:point.x>=centerX;
+ return {id:target.id,after};
+}
+export function gridEdgeScroll(point,bounds,max=18){
+ if(!Number.isFinite(point.y)||point.x<bounds.left-16||point.x>bounds.right+16)return 0;
+ const edge=Math.min(76,(bounds.bottom-bounds.top)/4);
+ if(edge<=0)return 0;
+ const clamp=n=>Math.max(0,Math.min(1,n));
+ if(point.y<bounds.top+edge)return -max*clamp((bounds.top+edge-point.y)/edge)**2;
+ if(point.y>bounds.bottom-edge)return max*clamp((point.y-bounds.bottom+edge)/edge)**2;
+ return 0;
+}
+// Serialized into the verified, opaque-origin planner alongside its native UI.
+export function installHomeGrid(normalize,reconcile,applyLayout,move,dropTarget,edgeScroll,sizesFor,pack){
+ const $=id=>document.getElementById(id),icons={training:'train',week:'history',todos:'list',meals:'meal',pinned:'list',health:'pulse',overview:'chart',habits:'check',goaltracker:'target',upcoming:'clock',checkin:'sun',recovery:'pulse',consistency:'chart',upcomingTraining:'history',briefing:'sun'};
+ let draft=[],selected='',expanded='',tour=-1,drag=null,original='',galleryMode='all',ignoreClickUntil=0;
+ const animations=new Map();
+ const tiles=()=>reconcile(homeLayout,homeCardKeys,homeActionCatalog);
+ const key=id=>id.slice(2),action=id=>id.startsWith('a:'),label=id=>action(id)?homeActionCatalog[key(id)].label:homeCardNames[key(id)],glyph=id=>homeGlyph(action(id)?homeActionCatalog[key(id)].icon:icons[key(id)]||'chart');
+ const sizeLabel={action:'1 × 1',half:'2 × 1',square:'2 × 2',wide:'4 × 1',large:'4 × 2',full:'Full card'};
+ const selectable=id=>sizesFor(id).length>1;
+ const escape=s=>esc(String(s??''));
+ const summary=k=>k==='pinned'?(homeLayout.pinnedLists.length?homeLayout.pinnedLists.length+' pinned lists':'Pin a list from Life'):b533HomeSummary(k,overviewDay(state,localDate()))||'View details';
+ function shortLabel(id){const names={workout:'Workout','add-item':'Add item','meal-library':'My meals','meal-history':'Meal history',history:'History',meals:'Daily log','add-grocery':'Add grocery','add-todo':'Add to-do','add-habit':'Add habit'};return action(id)?names[key(id)]||label(id):label(id)}
+ function paintPlacement(grid,items,nodes,offset=0){
+  const byId=new Map(nodes.map(n=>[n.dataset.bcTile||n.dataset.tileId,n]));
+  // Explicit tracks are essential when the embedded planner is initially
+  // hidden: auto-sized implicit rows can pick up stale intrinsic heights.
+  // Only a full-detail card may grow its own row. Compact rows always have
+  // the same fixed unit, even before a tab visit or a later data update.
+  const sizes=new Map(items.map(t=>[t.id,t.size])),tracks=Array(offset).fill('auto');
+  for(const slot of pack(items)){
+   for(let row=slot.row+offset-1;row<slot.row+offset-1+slot.rows;row++)tracks[row]=sizes.get(slot.id)==='full'?'minmax(var(--bc-grid-unit),max-content)':'var(--bc-grid-unit)';
+   const node=byId.get(slot.id);if(!node)continue;
+   node.style.gridColumn=slot.column+' / span '+slot.columns;
+   node.style.gridRow=(slot.row+offset)+' / span '+slot.rows;
+   node.dataset.slotRow=String(slot.row);node.dataset.slotColumn=String(slot.column);node.dataset.slotRows=String(slot.rows);node.dataset.slotColumns=String(slot.columns);
+  }
+  grid.style.gridTemplateRows=tracks.join(' ')||'none';
+ }
+ function metric(k){
+  const d=overviewDay(state,localDate()),h=d.habits,w=d.training;
+  if(k==='habits'&&h.total)return {value:h.completed+' / '+h.total,detail:h.remaining+' remaining today',ratio:h.completed/h.total};
+  if(k==='meals'&&d.meals.length)return {value:d.eaten.length+' / '+d.meals.length,detail:'Meals logged today',ratio:d.eaten.length/d.meals.length};
+  if(k==='training'&&w.total)return {value:w.done+' / '+w.total,detail:w.status==='finished'?'Workout finished':'Sets checked today',ratio:w.done/w.total};
+  if(k==='todos'){const n=homeTodoGroups(state,d.date,validHomeTodoView(homeLayout.todoView)).flatMap(g=>g.rows).filter(o=>!o.completed&&!o.missed).length;return {value:String(n),detail:'Remaining · '+homeTodoViews[homeLayout.todoView]}}
+  return null;
+ }
+ function compact(tile,container){
+  const k=key(tile.id),b=document.createElement('button');b.type='button';b.className='bc-grid-compact';b.setAttribute('aria-label','Open '+label(tile.id));
+  const m=metric(k),half=tile.size==='half',summaryText=summary(k),parts=summaryText.split(' · '),title=half?({overview:'Overview',training:'Training',meals:'Meals',habits:'Habits',goaltracker:'Goals',upcomingTraining:'Training plan',consistency:'Consistency',health:'Health & activity',checkin:'Check-in'}[k]||label(tile.id)):label(tile.id);
+  const track=m&&Number.isFinite(m.ratio)&&!half?'<span class="bc-grid-track" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,Math.round(m.ratio*100)))+'%"></i></span>':'';
+  const value=m?'<span class="bc-grid-metric"><strong>'+escape(m.value)+'</strong><small>'+escape(m.detail)+'</small>'+track+'</span>':half?'<span class="bc-grid-value">'+escape(parts[0])+'</span>':'<span class="bc-grid-value bc-grid-summary-lines">'+parts.map(v=>'<span>'+escape(v)+'</span>').join('')+'</span>';
+  b.setAttribute('aria-label','Open '+label(tile.id)+'. '+(m?m.value+' '+m.detail:summaryText));
+  b.innerHTML='<span class="bc-grid-widget-top"><span class="bc-grid-icon">'+glyph(tile.id)+'</span><span class="bc-grid-widget-title">'+escape(title)+'</span><span class="bc-grid-arrow" aria-hidden="true">›</span></span>'+value;
+  b.onclick=()=>{expanded=k;renderHomeDashboard();const el=document.querySelector('[data-bc-tile="c:'+k+'"]');if(el){el.querySelector('.bc-grid-close-detail')?.focus({preventScroll:true});el.scrollIntoView({block:'nearest',behavior:'instant'})}};
+  container.prepend(b);
+ }
+ function apply(root){
+  root.classList.add('bc-command-grid');
+  const all=tiles(),cards=new Map([...root.querySelectorAll(':scope > [data-home-key]')].map(node=>['c:'+node.dataset.homeKey,node])),shortcuts=new Map([...root.querySelectorAll('[data-home-action]')].map(node=>['a:'+node.dataset.homeAction,node]));
+  const nav=root.querySelector(':scope > .home-quick-actions');if(nav)nav.remove();
+  if(!all.some(t=>t.id==='c:'+expanded))expanded='';
+  const placed=[],nodes=[];
+  for(const tile of all){
+   let node=action(tile.id)?shortcuts.get(tile.id):cards.get(tile.id);
+   if(!node&&tile.id==='c:pinned'){
+    node=document.createElement('div');node.className='home-reorder-card';node.innerHTML='<article class="home-card"><div class="home-card-head"><h3>Pinned lists</h3></div><p class="muted">Pin a list from Life to show it here.</p><button type="button" class="home-link">Open lists →</button></article>';node.querySelector('button').onclick=()=>openListsOverview();
+   }
+   if(!node)continue;
+   node.dataset.bcTile=tile.id;node.dataset.bcSize=tile.size;node.classList.add('bc-grid-item');
+   if(action(tile.id)){
+    node.classList.add('bc-grid-shortcut');
+    const caption=node.querySelector('.home-action-content b');if(caption&&tile.size!=='action')caption.textContent=label(tile.id);
+    root.append(node);placed.push(tile);nodes.push(node);continue
+   }
+   const card=node.firstElementChild,k=key(tile.id);
+   if(tile.size!=='full'&&expanded!==k){card.hidden=true;compact(tile,node)}
+   else if(tile.size!=='full'){
+    node.dataset.bcSize='full';const head=card.querySelector(':scope > .home-card-head'),toggle=head?.querySelector('[data-home-collapse]');
+    if(head&&toggle){applyHomeCardCollapse(card,head,toggle,k,false);toggle.hidden=true;head.onclick=null}
+    const close=document.createElement('button');close.type='button';close.className='bc-grid-close-detail';close.textContent='Return to widget';close.onclick=()=>{expanded='';renderHomeDashboard();document.querySelector('[data-bc-tile="c:'+k+'"] .bc-grid-compact')?.focus({preventScroll:true})};node.prepend(close);
+   }
+   root.append(node);placed.push({id:tile.id,size:node.dataset.bcSize});nodes.push(node);
+  }
+  paintPlacement(root,placed,nodes,1);
+  if(!all.length){const empty=document.createElement('button');empty.type='button';empty.className='home-card bc-grid-empty';empty.textContent='Add your first widget or shortcut';empty.onclick=()=>open();root.append(empty)}
+ }
+ function render(focusId='',keepPreview=false){
+  const d=$('bc-home-grid-dialog');if(!d?.open)return;
+  const p=$('bc-grid-preview'),body=$('bc-grid-editor-body'),scroll=body.scrollTop;
+  if(!keepPreview){for(const animation of animations.values())animation.cancel();animations.clear();p.innerHTML=draft.map(t=>'<div class="bc-grid-preview-tile" data-tile-id="'+escape(t.id)+'" data-size="'+t.size+'" data-selected="'+(selected===t.id)+'"><button type="button" class="bc-grid-select-tile" aria-pressed="'+(selected===t.id)+'" aria-label="'+escape(label(t.id)+', '+sizeLabel[t.size]+'. Select to edit.')+'"><span class="bc-grid-preview-icon">'+glyph(t.id)+'</span><strong>'+escape(shortLabel(t.id))+'</strong>'+(t.size!=='action'?'<small>'+escape(sizeLabel[t.size])+'</small>':'')+'</button><button type="button" class="bc-grid-grip" aria-label="Drag '+escape(label(t.id))+' to move" title="Drag to move">⠿</button></div>').join('')||'<p class="bc-grid-preview-empty">Add a widget or shortcut below.</p>';}
+  else for(const node of p.querySelectorAll('[data-tile-id]')){const current=node.dataset.tileId===selected;node.dataset.selected=String(current);node.querySelector('.bc-grid-select-tile')?.setAttribute('aria-pressed',String(current))}
+  paintPlacement(p,draft,previewNodes());
+  const item=draft.find(t=>t.id===selected),panel=$('bc-grid-selection');panel.hidden=!item;
+  if(item){
+   const i=draft.indexOf(item);$('bc-grid-selected-name').textContent=label(item.id);
+   $('bc-grid-sizes').hidden=!selectable(item.id);for(const b of $('bc-grid-sizes').children){b.hidden=!sizesFor(item.id).includes(b.dataset.size);b.setAttribute('aria-pressed',String(b.dataset.size===item.size))}
+   $('bc-grid-prev').disabled=i===0;$('bc-grid-next').disabled=i===draft.length-1;$('bc-grid-card-settings').hidden=action(item.id);
+   $('bc-grid-card-settings').disabled=JSON.stringify(draft)!==original;
+  }
+  const chosen=new Set(draft.map(t=>t.id)),ids=[...Object.keys(homeActionCatalog).map(k=>'a:'+k),...homeCardKeys.map(k=>'c:'+k)].filter(id=>!chosen.has(id)&&(galleryMode==='all'||(galleryMode==='actions')===action(id)));
+  $('bc-grid-gallery').innerHTML=ids.map(id=>'<button type="button" data-add-tile="'+escape(id)+'" aria-label="Add '+escape(label(id))+'"><span class="bc-grid-icon">'+glyph(id)+'</span><span><strong>'+escape(label(id))+'</strong><small>'+ (action(id)?'1×1 to 4×1':selectable(id)?'2×1 to full card':'Full-width card')+'</small></span><span aria-hidden="true">+</span></button>').join('')||'<p class="muted">No more items in this category.</p>';
+  const steps=['Add a widget from the gallery below.','Select a tile and try a size: small, square, wide or full.','Drag a tile by its handle, or use the move buttons.','Tap Save when your layout is ready.'];
+  $('bc-grid-tour').hidden=tour<0;$('bc-grid-tour-text').textContent=steps[tour]||'';
+  body.scrollTop=scroll;
+  if(focusId)[...p.querySelectorAll('[data-tile-id]')].find(b=>b.dataset.tileId===focusId)?.querySelector('.bc-grid-select-tile')?.focus({preventScroll:true});
+ }
+ function select(id){selected=id;render(id,true)}
+ const reduced=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+ const previewNodes=()=>[...$('bc-grid-preview').querySelectorAll(':scope > [data-tile-id]')];
+ // Only move the existing source element: pointer capture, keyboard focus and
+ // the gesture's origin all survive. FLIP animates neighbor tiles into their
+ // new slots, rather than destroying and recreating the preview DOM.
+ function reflow(next,id,animate=true){
+  const p=$('bc-grid-preview'),nodes=previewNodes(),byId=new Map(nodes.map(n=>[n.dataset.tileId,n])),source=byId.get(id);if(!source)return false;
+  const i=next.findIndex(t=>t.id===id),following=next[i+1],sibling=following?byId.get(following.id):null;
+  const before=new Map(nodes.map(n=>[n,n.getBoundingClientRect()]));
+  for(const a of animations.values())a.cancel();animations.clear();
+  if(source.nextElementSibling!==sibling)p.insertBefore(source,sibling);
+  draft=next;paintPlacement(p,draft,previewNodes());
+  if(!animate||reduced())return true;
+  for(const n of nodes){
+   if(!n.isConnected||n===source&&drag?.started)continue;
+   const start=before.get(n),end=n.getBoundingClientRect(),dx=start.left-end.left,dy=start.top-end.top;
+   if((Math.abs(dx)<1&&Math.abs(dy)<1)||typeof n.animate!=='function')continue;
+   const a=n.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],{duration:190,easing:'cubic-bezier(.2,.8,.2,1)'});
+   animations.set(n,a);a.onfinish=a.oncancel=()=>{if(animations.get(n)===a)animations.delete(n)};
+  }return true;
+ }
+ function changed(next){return next.length!==draft.length||next.some((t,i)=>t.id!==draft[i].id)}
+ function announceMove(id){$('bc-grid-live').textContent=label(id)+' moved to position '+(draft.findIndex(t=>t.id===id)+1)}
+ function reorder(id,other,after){
+  const next=move(draft,id,other,after);if(!changed(next)||!reflow(next,id))return;
+  selected=id;if(tour===2)tour=3;render(id,true);announceMove(id);
+ }
+ function add(id){if(drag||draft.some(t=>t.id===id))return;const t=normalize([{id,size:action(id)?'action':selectable(id)?'square':'full'}],homeCardKeys,homeActionCatalog)?.[0];if(!t)return;draft.push(t);selected=id;if(tour===0&&!action(id))tour=1;render(id);$('bc-grid-selection').scrollIntoView({block:'nearest',behavior:'instant'})}
+ function resize(s){if(drag)return;const item=draft.find(t=>t.id===selected);if(!item||!sizesFor(item.id).includes(s))return;item.size=s;if(tour===1)tour=2;render();$('bc-grid-sizes').querySelector('[data-size="'+s+'"]')?.focus({preventScroll:true})}
+ function relative(n){if(drag)return;const i=draft.findIndex(t=>t.id===selected),other=draft[i+n];if(i>=0&&other)reorder(selected,other.id,n>0)}
+ function reset(){
+  if(drag)return;
+  // Restore the original Basecamp defaults, while retaining list pins and content preferences.
+  if(!confirm('Reset the Home layout? Your records and pinned lists will stay.'))return;
+  const defaults=normalizeHomeLayout({pinnedLists:homeLayout.pinnedLists,cardSettings:homeLayout.cardSettings,tones:homeLayout.tones});
+  draft=reconcile(defaults,homeCardKeys,homeActionCatalog);if(homeLayout.pinnedLists.length&&!draft.some(t=>t.id==='c:pinned'))draft.push({id:'c:pinned',size:'full'});selected='';render();
+ }
+ function commit(){
+  if(drag)return;
+  const next=applyLayout(homeLayout,draft,homeCardKeys,homeActionCatalog);
+  if(JSON.stringify(tiles())!==JSON.stringify(draft)){homeLayout=next;try{demoLocal.setItem(homeLayoutKey,JSON.stringify(homeLayout))}catch{}}
+  expanded='';$('bc-home-grid-dialog').close();renderHomeDashboard();document.querySelector('.v6-home-customize')?.focus({preventScroll:true});
+ }
+ function settings(){
+  if(drag||!selected.startsWith('c:')||JSON.stringify(draft)!==original)return;
+  const k=key(selected);$('bc-home-grid-dialog').close();bcLegacyHomeEditor();b5311OpenCard=k;b5311RenderCustomize();
+  const old=$('home-customize-dialog');old.dataset.bcDetail=k;old.querySelector('[data-home-key="'+k+'"]')?.scrollIntoView({block:'nearest'});old.addEventListener('close',()=>delete old.dataset.bcDetail,{once:true});
+ }
+ function open(walkthrough=false){
+  const d=$('bc-home-grid-dialog');if(d.open)return;
+  draft=tiles().map(t=>({...t}));original=JSON.stringify(draft);selected='';tour=walkthrough?0:-1;galleryMode='all';$('bc-grid-filter').value='all';
+  d.showModal();render();$('bc-grid-editor-body').scrollTop=0;$('bc-grid-cancel').focus({preventScroll:true});
+ }
+ function init(){
+  if($('bc-home-grid-dialog'))return;
+  const d=document.createElement('dialog');d.id='bc-home-grid-dialog';d.setAttribute('aria-labelledby','bc-grid-title');
+  d.innerHTML='<header class="bc-grid-editor-head"><div><h2 id="bc-grid-title">Customize Home</h2><small>Your personal command center</small></div><button id="bc-grid-cancel" type="button">Cancel</button><button id="bc-grid-save" type="button" class="primary">Save</button></header><div id="bc-grid-editor-body"><div id="bc-grid-tour" hidden><b>Try the new Home</b><p id="bc-grid-tour-text"></p><button id="bc-grid-tour-skip" type="button">Skip walkthrough</button></div><div class="bc-grid-editor-label"><h3>Your layout</h3><small>Tap to edit · Drag the handle</small></div><div id="bc-grid-preview" aria-label="Home layout preview"></div><section id="bc-grid-selection" hidden aria-label="Selected tile"><div class="bc-grid-editor-label"><h3 id="bc-grid-selected-name"></h3><button id="bc-grid-remove" type="button">Remove</button></div><div id="bc-grid-sizes" aria-label="Tile size"><button data-size="action" aria-label="One by one shortcut" type="button"><span class="bc-size-shape"></span><span>1×1</span></button><button data-size="half" aria-label="Two by one" type="button"><span class="bc-size-shape"></span><span>2×1</span></button><button data-size="square" aria-label="Two by two square" type="button"><span class="bc-size-shape"></span><span>2×2</span></button><button data-size="wide" aria-label="Four by one wide" type="button"><span class="bc-size-shape"></span><span>4×1</span></button><button data-size="large" aria-label="Four by two large" type="button"><span class="bc-size-shape"></span><span>4×2</span></button><button data-size="full" aria-label="Full detailed card" type="button"><span class="bc-size-shape"></span><span>Full card</span></button></div><div class="bc-grid-moves"><button id="bc-grid-prev" type="button">← Move earlier</button><button id="bc-grid-next" type="button">Move later →</button></div><button id="bc-grid-card-settings" type="button">Card preferences</button></section><div class="bc-grid-editor-label"><h3>Add to Home</h3><select id="bc-grid-filter" aria-label="Filter gallery"><option value="all">All</option><option value="actions">Shortcuts</option><option value="widgets">Widgets</option></select></div><div id="bc-grid-gallery"></div><div class="bc-grid-reset"><button id="bc-grid-reset" type="button">Reset layout</button></div><div id="bc-grid-live" role="status" aria-live="polite" class="bc-grid-sr"></div></div>';
+  document.body.append(d);
+  $('bc-grid-cancel').onclick=()=>d.close();$('bc-grid-save').onclick=commit;$('bc-grid-reset').onclick=reset;$('bc-grid-card-settings').onclick=settings;
+  $('bc-grid-tour-skip').onclick=()=>{tour=-1;render()};$('bc-grid-filter').onchange=e=>{galleryMode=e.target.value;render()};
+  $('bc-grid-gallery').onclick=e=>{const b=e.target.closest('[data-add-tile]');if(b)add(b.dataset.addTile)};
+  $('bc-grid-remove').onclick=()=>{if(drag)return;draft=draft.filter(t=>t.id!==selected);selected='';render()};
+  $('bc-grid-sizes').onclick=e=>{const b=e.target.closest('[data-size]');if(b)resize(b.dataset.size)};
+  $('bc-grid-prev').onclick=()=>relative(-1);$('bc-grid-next').onclick=()=>relative(1);
+  const p=$('bc-grid-preview');
+  p.onclick=e=>{if(drag||e.detail!==0&&Date.now()<ignoreClickUntil)return;const b=e.target.closest('[data-tile-id]');if(b)select(b.dataset.tileId)};
+  p.onkeydown=e=>{const b=e.target.closest('[data-tile-id]');if(b&&['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.key)){e.preventDefault();selected=b.dataset.tileId;relative(['ArrowLeft','ArrowUp'].includes(e.key)?-1:1)}};
+  // The fixed ghost follows the touch without consuming layout space.
+  // The source remains a placeholder; its neighbors reflow immediately.
+  const pane=$('bc-grid-editor-body');
+  function naturalRect(node,gridRect){
+   const left=gridRect.left+p.clientLeft+node.offsetLeft,top=gridRect.top+p.clientTop+node.offsetTop;
+   return {id:node.dataset.tileId,left,top,right:left+node.offsetWidth,bottom:top+node.offsetHeight};
+  }
+  function lift(v){
+   const source=v.source,r=source.getBoundingClientRect(),ghost=source.cloneNode(true);
+   v.started=true;v.ghost=ghost;v.anchorX=v.startX-r.left;v.anchorY=v.startY-r.top;
+   ghost.removeAttribute('data-tile-id');ghost.removeAttribute('data-selected');ghost.classList.add('bc-grid-ghost');ghost.setAttribute('aria-hidden','true');ghost.inert=true;
+   for(const button of ghost.querySelectorAll('button'))button.tabIndex=-1;
+   ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';d.append(ghost);
+   source.classList.add('bc-grid-placeholder');d.classList.add('bc-grid-is-dragging');selected=v.id;
+   frame(v,performance.now());v.raf=requestAnimationFrame(t=>tick(v,t));
+  }
+  function frame(v,now,force=false){
+   if(drag!==v||!v.started)return;
+   v.ghost.style.transform='translate3d('+(v.x-v.anchorX)+'px,'+(v.y-v.anchorY)+'px,0) scale(1.025)';
+   const bounds=p.getBoundingClientRect(),clip=pane.getBoundingClientRect();
+   if(v.y<clip.top-8||v.y>clip.bottom+8)return;
+   // Require a little deliberate motion between flips; layout reflow must not
+   // cause a stationary finger to repeatedly swap back and forth.
+   const scroll=pane.scrollTop,delta=Math.hypot(v.x-v.lastX,v.y-v.lastY,scroll-v.lastScroll);
+   if(delta<9||!force&&now-v.lastMove<45)return;
+   const target=dropTarget(previewNodes().map(n=>naturalRect(n,bounds)),{x:v.x,y:v.y},bounds,v.id);
+   if(!target)return;
+   const next=move(draft,v.id,target.id,target.after);if(!changed(next))return;
+   v.lastX=v.x;v.lastY=v.y;v.lastScroll=scroll;v.lastMove=now;
+   reflow(next,v.id);
+  }
+  function tick(v,now){
+   if(drag!==v||!v.started||!d.open)return;
+   const elapsed=Math.min(34,Math.max(0,now-v.lastTick));v.lastTick=now;
+   const speed=edgeScroll({x:v.x,y:v.y},pane.getBoundingClientRect());
+   if(speed){const rect=pane.getBoundingClientRect(),bottom=p.getBoundingClientRect().bottom,limit=Math.min(pane.scrollHeight-pane.clientHeight,pane.scrollTop+Math.max(0,bottom-rect.bottom+18));pane.scrollTop=Math.max(0,Math.min(limit,pane.scrollTop+speed*elapsed/16.667))}
+   frame(v,now);v.raf=requestAnimationFrame(t=>tick(v,t));
+  }
+  function finish(e,apply){
+   if(!drag||e&&drag.pointer!==e.pointerId)return;
+   const v=drag;
+   if(apply&&v.started&&e){v.x=e.clientX;v.y=e.clientY;frame(v,performance.now(),true)}
+   drag=null;cancelAnimationFrame(v.raf||0);v.ghost?.remove();v.source.classList.remove('bc-grid-placeholder');d.classList.remove('bc-grid-is-dragging');
+   try{if(p.hasPointerCapture(v.pointer))p.releasePointerCapture(v.pointer)}catch{}
+   if(v.started){
+    ignoreClickUntil=Date.now()+300;
+    if(!apply){if(changed(v.order))reflow(v.order,v.id);selected=v.previousSelection}
+    else {selected=v.id;if(tour===2&&draft.some((t,i)=>t.id!==v.order[i].id))tour=3;announceMove(v.id)}
+    render(apply?v.id:'',true);
+   }else if(apply)select(v.id);
+  }
+  p.onpointerdown=e=>{
+   const b=e.target.closest('.bc-grid-grip')?.closest('[data-tile-id]');if(!b||drag||e.button!==0||e.isPrimary===false)return;
+   e.preventDefault();ignoreClickUntil=0;
+   drag={id:b.dataset.tileId,source:b,pointer:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,started:false,order:[...draft],previousSelection:selected,lastX:-Infinity,lastY:-Infinity,lastScroll:0,lastMove:-Infinity,lastTick:performance.now(),raf:0};
+   try{p.setPointerCapture(e.pointerId)}catch{}
+  };
+  p.onpointermove=e=>{
+   const v=drag;if(!v||v.pointer!==e.pointerId)return;v.x=e.clientX;v.y=e.clientY;
+   if(!v.started&&Math.hypot(v.x-v.startX,v.y-v.startY)<6)return;
+   e.preventDefault();if(!v.started)lift(v);else frame(v,performance.now());
+  };
+  p.onpointerup=e=>finish(e,true);p.onpointercancel=p.onlostpointercapture=e=>finish(e,false);
+  d.addEventListener('cancel',e=>{if(drag){e.preventDefault();finish(null,false)}});
+  window.addEventListener('blur',()=>{if(drag)finish(null,false)});
+  d.addEventListener('close',()=>{if(drag)finish(null,false);for(const a of animations.values())a.cancel();animations.clear();draft=[];selected='';tour=-1;document.querySelector('.v6-home-customize')?.focus({preventScroll:true})});
+ }
+ return {apply,open(walkthrough=false){init();open(walkthrough)}};
+}
+
+export const HOME_GRID_CSS=String.raw`
+#planner-content #home #home-dashboard.bc-command-grid{--bc-grid-unit:clamp(68px,calc((100vw - 42px)/4),112px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:var(--bc-grid-unit);gap:8px;align-content:start;align-items:stretch;grid-auto-flow:row}
+#planner-content #home #home-dashboard.bc-command-grid>.home-intro{grid-column:1/-1;grid-row:1;min-width:0;align-self:start}
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item{min-width:0;min-height:0;align-self:stretch;margin:0}
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item[data-bc-size=action]{grid-column:span 1}
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item[data-bc-size=half],#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item[data-bc-size=square]{grid-column:span 2}
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item[data-bc-size=wide],#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item[data-bc-size=full]{grid-column:1/-1}
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item>[hidden],#planner-content #home .bc-command-grid .home-drag-handle,#planner-content #home .bc-command-grid .home-collapse-toggle[hidden]{display:none!important}
+#planner-content #home .bc-grid-shortcut{appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:5px;min-width:0;width:100%;height:100%;min-height:44px;box-sizing:border-box;border:1px solid var(--border);border-radius:13px;background:var(--surface);color:var(--ink);padding:7px 3px;box-shadow:0 2px 10px var(--shadow)}
+#planner-content #home .bc-grid-shortcut .home-action-icon{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft,var(--subtle-surface));color:var(--accent)}
+#planner-content #home .bc-grid-shortcut .home-action-icon svg{width:19px;height:19px}
+#planner-content #home .bc-grid-shortcut .home-action-content{width:100%;min-width:0;flex:none;line-height:1.2}
+#planner-content #home .bc-grid-shortcut b{font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+#planner-content #home .bc-grid-compact{box-sizing:border-box;width:100%;height:100%;min-height:44px;display:flex;flex-direction:column;justify-content:space-between;gap:9px;padding:12px;border:1px solid var(--border);border-radius:15px;background:var(--surface);color:var(--ink);text-align:left;box-shadow:0 2px 10px var(--shadow);white-space:normal}
+#planner-content #home [data-bc-size=square] .bc-grid-compact{justify-content:flex-start}
+#planner-content #home [data-bc-size=wide] .bc-grid-compact{flex-direction:row;align-items:center;gap:12px}
+#planner-content #home [data-bc-size=wide] .bc-grid-widget-top{flex:1}
+#planner-content #home [data-bc-size=wide] .bc-grid-value{flex:1;text-align:right;font-size:15px}
+#planner-content #home .bc-grid-widget-top{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
+.bc-grid-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:9px;color:var(--accent);background:var(--subtle-surface)}
+.bc-grid-icon svg{width:20px;height:20px}
+#planner-content #home .bc-grid-widget-title{font-size:12px;line-height:1.25;font-weight:700;overflow-wrap:anywhere;flex:1}
+#planner-content #home .bc-grid-arrow{font-size:20px;color:var(--muted);line-height:1;flex:none}
+#planner-content #home .bc-grid-value{font-size:17px;line-height:1.25;font-weight:730;overflow-wrap:anywhere}
+#planner-content #home .bc-grid-metric{display:grid;gap:5px;min-width:0}
+#planner-content #home .bc-grid-metric strong{font-size:clamp(20px,5vw,28px);font-weight:760;font-variant-numeric:tabular-nums;line-height:1.1}
+#planner-content #home .bc-grid-metric small{font-size:11px;color:var(--muted);line-height:1.25}
+#planner-content #home .bc-grid-track{height:5px;border-radius:8px;background:var(--subtle-surface);overflow:hidden}
+#planner-content #home .bc-grid-track i{display:block;height:100%;background:var(--accent);border-radius:8px}
+#planner-content #home [data-bc-size=wide] .bc-grid-metric{flex:1;text-align:right;min-width:66px}
+#planner-content #home .bc-grid-close-detail{width:100%;min-height:44px;margin:0 0 5px;border:1px solid var(--border);background:var(--subtle-surface);color:var(--ink);border-radius:10px;font-size:13px}
+#planner-content #home .bc-grid-empty{grid-column:1/-1;min-height:75px}
+#bc-home-grid-dialog{box-sizing:border-box;color:var(--ink);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:0;width:min(100% - 18px,540px);max-width:100%;max-height:88dvh;overflow:hidden}
+#bc-home-grid-dialog[open]{display:flex;flex-direction:column}
+#bc-home-grid-dialog::backdrop{background:#101a2b88}
+#bc-home-grid-dialog [hidden]{display:none!important}
+#bc-home-grid-dialog .bc-grid-editor-head{display:flex;align-items:center;gap:6px;padding:13px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex:none}
+#bc-home-grid-dialog .bc-grid-editor-head>div{flex:1;min-width:0}
+#bc-home-grid-dialog h2{font-size:19px;line-height:1.2;margin:0 0 2px;letter-spacing:-.025em}
+#bc-home-grid-dialog small{display:block;font-size:11px;color:var(--muted);line-height:1.3}
+#bc-home-grid-dialog button,#bc-home-grid-dialog select{min-height:44px;box-sizing:border-box;font-size:13px;border-radius:10px}
+#bc-home-grid-dialog button.primary{color:var(--on-accent,#fff);background:var(--accent);font-weight:700}
+#bc-grid-editor-body{overflow:auto;overscroll-behavior:contain;min-height:0;padding:12px 12px 18px;flex:1}
+#bc-home-grid-dialog .bc-grid-editor-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 7px}
+#bc-home-grid-dialog h3{font-size:14px;margin:0;line-height:1.25;min-width:0}
+#bc-grid-preview{--bc-grid-unit:clamp(60px,calc((100vw - 65px)/4),103px);position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:var(--bc-grid-unit);align-content:start;grid-auto-flow:row;align-items:stretch;gap:6px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--page,var(--subtle-surface))}
+#bc-grid-preview .bc-grid-preview-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:4px;padding:6px 3px;border:1px solid var(--border);background:var(--surface);color:var(--ink);position:relative;touch-action:pan-y;white-space:normal;box-shadow:0 1px 4px var(--shadow);overflow-wrap:anywhere}
+#bc-grid-preview .bc-grid-preview-tile[data-selected=true]{outline:2px solid var(--accent);outline-offset:-2px;background:var(--subtle-surface)}
+#bc-grid-preview .bc-grid-placeholder{outline:2px dashed var(--accent);outline-offset:-2px;opacity:.55;background:var(--subtle-surface)}
+#bc-grid-preview .bc-grid-placeholder>*{visibility:hidden}
+#bc-home-grid-dialog .bc-grid-ghost{position:fixed;top:0;left:0;z-index:6;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;background:var(--surface);color:var(--ink);border:2px solid var(--accent);border-radius:12px;box-shadow:0 12px 26px #10203545;will-change:transform;transform-origin:0 0}
+#bc-home-grid-dialog .bc-grid-ghost .bc-grid-select-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;height:100%;padding:5px;background:transparent;color:inherit;border:0;text-align:center;font-size:11px;white-space:normal}
+#bc-home-grid-dialog .bc-grid-ghost .bc-grid-grip{display:none}
+#bc-home-grid-dialog.bc-grid-is-dragging{user-select:none;-webkit-user-select:none}
+#bc-home-grid-dialog.bc-grid-is-dragging .bc-grid-grip{cursor:grabbing}
+#bc-home-grid-dialog.bc-grid-is-dragging .bc-grid-editor-head button{pointer-events:none}
+@media(prefers-reduced-motion:reduce){#bc-home-grid-dialog .bc-grid-ghost{will-change:auto}}
+#bc-grid-preview .bc-grid-preview-tile[data-size=action]{grid-column:span 1;min-height:0}
+#bc-grid-preview .bc-grid-preview-tile[data-size=half],#bc-grid-preview .bc-grid-preview-tile[data-size=square]{grid-column:span 2;min-height:0}
+#bc-grid-preview .bc-grid-preview-tile[data-size=wide],#bc-grid-preview .bc-grid-preview-tile[data-size=large]{grid-column:1/-1;min-height:0;flex-direction:row;gap:8px}
+#bc-grid-preview .bc-grid-preview-tile[data-size=full]{grid-column:1/-1;min-height:100px}
+#bc-grid-preview .bc-grid-select-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;padding:8px 3px 4px;background:transparent;color:inherit;border:0;white-space:normal;min-width:0;touch-action:pan-y}
+#bc-grid-preview [data-size=action] .bc-grid-select-tile{justify-content:flex-end;padding-top:24px}
+#bc-grid-preview :is([data-size=half],[data-size=wide],[data-size=large]) .bc-grid-select-tile{flex-direction:row;gap:8px;padding-right:38px}
+#bc-grid-preview .bc-grid-grip{position:absolute;top:0;right:0;min-width:44px;min-height:44px;border:0;background:transparent;color:var(--muted);font-size:20px;cursor:grab;padding:3px;touch-action:none;user-select:none;-webkit-user-select:none;line-height:1}
+#bc-grid-preview .bc-grid-preview-tile strong{font-size:11px;line-height:1.2;text-align:center}
+.bc-grid-preview-icon{width:22px;height:22px;display:grid;place-items:center;color:var(--accent)}
+.bc-grid-preview-icon svg{width:20px;height:20px}
+.bc-grid-preview-empty{grid-column:1/-1;color:var(--muted);text-align:center;font-size:13px}
+#bc-grid-selection{margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:13px;background:var(--subtle-surface)}
+#bc-grid-selection .bc-grid-editor-label{margin:0 0 7px}
+#bc-grid-selection #bc-grid-remove{color:var(--danger)}
+#bc-grid-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:7px}.bc-grid-moves{display:flex;gap:6px;margin-bottom:7px}
+#bc-grid-sizes button,.bc-grid-moves button{flex:1;min-width:0;padding:6px 3px;white-space:normal}
+#bc-grid-sizes button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on-accent,#fff)}
+#bc-grid-card-settings{width:100%}
+#bc-grid-filter{max-width:48%;height:44px;font-size:16px}
+#bc-grid-gallery{display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#bc-grid-gallery button{display:flex;align-items:center;text-align:left;gap:6px;min-width:0;padding:8px;min-height:65px;background:var(--surface);border:1px solid var(--border);white-space:normal;overflow-wrap:anywhere}
+#bc-grid-gallery button>span:nth-child(2){flex:1;min-width:0}
+#bc-grid-gallery strong{font-size:12px;display:block;line-height:1.25}
+#bc-grid-gallery small{font-size:10px;margin-top:2px}
+#bc-grid-gallery .bc-grid-icon{width:25px;height:25px;flex-basis:25px}
+#bc-grid-gallery .bc-grid-icon svg{width:17px;height:17px}
+.bc-grid-reset{display:flex;justify-content:center;margin-top:12px}
+#bc-grid-tour{padding:12px;background:var(--subtle-surface);border:1px solid var(--accent);border-radius:13px}
+#bc-grid-tour p{font-size:13px;margin:4px 0 6px}
+.bc-grid-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#home-customize-dialog[data-bc-detail] .b5311-shortcuts,#home-customize-dialog[data-bc-detail] .a76-home-displays,#home-customize-dialog[data-bc-detail] .b5311-section,#home-customize-dialog[data-bc-detail] .b5311-available,#home-customize-dialog[data-bc-detail] .b5311-reset,#home-customize-dialog[data-bc-detail] .home-drag-handle,#home-customize-dialog[data-bc-detail] .b5311-row-main>button:not([aria-expanded]){display:none!important}
+`+['training','week','todos','meals','pinned','health','overview','habits','goaltracker','upcoming','checkin','recovery','consistency','upcomingTraining','briefing'].map(k=>'#home-customize-dialog[data-bc-detail="'+k+'"] .b5311-card-row:not([data-home-key="'+k+'"]){display:none!important}').join('')+String.raw`
+@media(max-width:600px){#bc-home-grid-dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-height:min(91dvh,calc(100dvh - env(safe-area-inset-top)));border-radius:20px 20px 0 0}#bc-grid-editor-body{padding-bottom:max(18px,env(safe-area-inset-bottom))}}
+@media(max-width:340px){#bc-grid-gallery{grid-template-columns:1fr}#bc-home-grid-dialog .bc-grid-editor-head{gap:3px;padding-inline:8px}#bc-home-grid-dialog h2{font-size:16px}#planner-content #home [data-bc-size=wide] .bc-grid-compact{flex-direction:column;align-items:stretch}#planner-content #home [data-bc-size=wide] .bc-grid-value{text-align:left}}
+@media(min-width:701px){#planner-content #home #home-dashboard.bc-command-grid{gap:12px}#planner-content #home [data-bc-size=square] .bc-grid-compact{aspect-ratio:auto;min-height:175px}#planner-content #home .bc-grid-shortcut{aspect-ratio:auto;min-height:84px}#planner-content #home .bc-grid-compact{padding:16px}}
+
+/* 6.1.3: a common cell scale for native Home and its editor. */
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-item:not([data-bc-size=full]){min-height:0;min-block-size:0;max-block-size:100%;box-sizing:border-box}
+#planner-content #home #home-dashboard.bc-command-grid>.home-reorder-card.bc-grid-item:not([data-bc-size=full]){display:block;overflow:hidden;border-radius:15px}
+#planner-content #home .bc-grid-compact{min-block-size:0;max-block-size:100%;overflow:hidden}
+#planner-content #home .bc-grid-shortcut[data-bc-size=action]{padding:5px 3px;gap:5px}
+#planner-content #home .bc-grid-shortcut:is([data-bc-size=half],[data-bc-size=wide]){flex-direction:row;justify-content:flex-start;text-align:left;padding:10px;gap:9px}
+#planner-content #home .bc-grid-shortcut:is([data-bc-size=half],[data-bc-size=wide]) .home-action-content{flex:1;width:auto}
+#planner-content #home .bc-grid-shortcut[data-bc-size=half] b{font-size:12px}
+#planner-content #home .bc-grid-shortcut[data-bc-size=wide] b{font-size:15px}
+#planner-content #home .bc-grid-shortcut[data-bc-size=wide] .home-action-icon{width:36px;height:36px}
+#planner-content #home .bc-grid-shortcut[data-bc-size=square]{padding:12px;gap:10px}
+#planner-content #home .bc-grid-shortcut[data-bc-size=square] b{font-size:15px}
+#planner-content #home .bc-grid-shortcut[data-bc-size=square] .home-action-icon{width:48px;height:48px;border-radius:14px}
+#planner-content #home .bc-grid-shortcut[data-bc-size=square] .home-action-icon svg{width:27px;height:27px}
+#planner-content #home :is([data-home-action=add-meal],[data-home-action=meals],[data-home-action=meal-plan],[data-home-action=meal-library],[data-home-action=meal-history],[data-home-action=prep]) .home-action-icon{background:#986326;color:#fff}
+#planner-content #home :is([data-home-action=workout],[data-home-action=history],[data-home-action=training-plan]) .home-action-icon{background:#28664c;color:#fff}
+#planner-content #home :is([data-home-action=add-grocery],[data-home-action=groceries],[data-home-action=habits],[data-home-action=add-habit],[data-home-action=add-item],[data-home-action=lists]) .home-action-icon{background:#23766f;color:#fff}
+#planner-content #home :is([data-home-action=add-todo],[data-home-action=todos]) .home-action-icon{background:#23588e;color:#fff}
+#planner-content #home [data-bc-tile="c:meals"] .bc-grid-icon{background:#986326;color:#fff}
+#planner-content #home :is([data-bc-tile="c:training"],[data-bc-tile="c:upcomingTraining"]) .bc-grid-icon{background:#28664c;color:#fff}
+#planner-content #home :is([data-bc-tile="c:habits"],[data-bc-tile="c:pinned"]) .bc-grid-icon{background:#23766f;color:#fff}
+#planner-content #home [data-bc-tile="c:todos"] .bc-grid-icon{background:#23588e;color:#fff}
+#planner-content #home [data-bc-size=half] .bc-grid-compact{padding:8px 9px;gap:5px;justify-content:center}
+#planner-content #home [data-bc-size=half] .bc-grid-widget-top{gap:4px;width:100%}
+#planner-content #home [data-bc-size=half] .bc-grid-icon{width:22px;height:22px;flex:0 0 22px;border-radius:6px}
+#planner-content #home [data-bc-size=half] .bc-grid-icon svg{width:15px;height:15px}
+#planner-content #home [data-bc-size=half] .bc-grid-widget-title{font-size:11px;line-height:1.15}
+#planner-content #home [data-bc-size=half] .bc-grid-arrow{font-size:15px}
+#planner-content #home [data-bc-size=half] .bc-grid-value{font-size:14px;line-height:1.2}
+#planner-content #home [data-bc-size=half] .bc-grid-metric{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+#planner-content #home [data-bc-size=half] .bc-grid-metric strong{font-size:18px}
+#planner-content #home [data-bc-size=half] .bc-grid-metric small{font-size:10px}
+#planner-content #home [data-bc-size=square] .bc-grid-compact{min-height:44px;aspect-ratio:auto;height:100%;gap:12px;justify-content:flex-start}
+#planner-content #home [data-bc-size=square] :is(.bc-grid-metric,.bc-grid-value){margin-block:auto}
+#planner-content #home [data-bc-size=large] .bc-grid-compact{min-height:44px;height:100%;padding:14px;justify-content:flex-start;gap:10px}
+#planner-content #home [data-bc-size=large] .bc-grid-metric{margin-block:auto;gap:8px}
+#planner-content #home [data-bc-size=large] .bc-grid-metric strong{font-size:clamp(26px,7vw,36px)}
+#planner-content #home [data-bc-size=large] .bc-grid-metric small{font-size:13px}
+#planner-content #home .bc-grid-summary-lines{display:grid;gap:6px}
+#planner-content #home .bc-grid-summary-lines span+span{font-size:13px;line-height:1.3;font-weight:550;color:var(--muted)}
+#planner-content #home [data-bc-size=large] .bc-grid-summary-lines{margin-block:auto;font-size:22px}
+#planner-content #home [data-bc-size=large] .bc-grid-summary-lines span+span{font-size:15px}
+#planner-content #home #home-dashboard.bc-command-grid>.bc-grid-empty{grid-row:2}
+#bc-grid-preview .bc-grid-preview-tile{height:auto;align-self:stretch;min-width:0;min-height:0;box-sizing:border-box}
+#bc-grid-preview .bc-grid-preview-tile:not([data-size=full]){overflow:hidden;max-block-size:100%}
+#bc-grid-preview :is([data-size=half],[data-size=wide]) .bc-grid-select-tile{flex-direction:row;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;padding:6px 30px 6px 4px}
+#bc-grid-preview [data-size=half] .bc-grid-select-tile small{font-size:10px}
+#bc-grid-preview [data-size=large] .bc-grid-select-tile{flex-direction:column}
+#bc-grid-preview .bc-grid-preview-empty{grid-row:1}
+#bc-grid-sizes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:67px;padding:6px 4px;font-size:12px;font-weight:650;white-space:nowrap}
+#bc-grid-sizes .bc-size-shape{display:block;height:16px;width:16px;border:1.5px solid currentColor;border-radius:4px;background:currentColor;opacity:.75}
+#bc-grid-sizes [data-size=half] .bc-size-shape{width:30px;height:14px}
+#bc-grid-sizes [data-size=square] .bc-size-shape{width:26px;height:26px}
+#bc-grid-sizes [data-size=wide] .bc-size-shape{width:50px;height:14px}
+#bc-grid-sizes [data-size=large] .bc-size-shape{width:50px;height:25px}
+#bc-grid-sizes [data-size=full] .bc-size-shape{width:50px;height:30px;background:repeating-linear-gradient(to bottom,currentColor 0 2px,transparent 2px 6px);border-radius:4px}
+@media(max-width:340px){
+ #planner-content #home [data-bc-size=wide] .bc-grid-compact{flex-direction:row;align-items:center}
+ #planner-content #home [data-bc-size=half] .bc-grid-compact{padding:6px}
+ #planner-content #home [data-bc-size=half] .bc-grid-metric{gap:3px}
+ #planner-content #home [data-bc-size=half] .bc-grid-metric strong{font-size:16px}
+ #bc-grid-preview :is([data-size=half],[data-size=wide]) .bc-grid-select-tile{padding-right:23px}
+}
+`;
