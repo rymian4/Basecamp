@@ -1,0 +1,25 @@
+name: Basecamp 6.0.41 Proactive daily Intelligence
+on:
+  push:
+    branches: [beta-intelligence-6.0.41-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release641.cjs review/test-email-auth641.cjs review/test-beta-onboarding.cjs review/test-guide641.cjs review/test-starter641.cjs review/test-briefing641.cjs review/test-notice-preferences641.cjs review/test-notice-actions641.cjs review/test-home-ai641.cjs review/test-workout-import641.cjs review/test-train-preview641.cjs review/test-notice-snooze641.cjs review/test-adaptive-briefing641.cjs review/test-evening-briefing641.cjs review/test-personal-insights641.cjs review/test-beta-experience641.cjs review/test-demo641.cjs review/test-day-pulse641.cjs
+      - run: node review/demo-browser641.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-641
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-641/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions641.cjs
+      - run: node --test backend-641/intelligence-alpha/*.test.cjs
