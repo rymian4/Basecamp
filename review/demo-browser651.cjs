@@ -30,7 +30,7 @@ async function main(){
  const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json(),tab=tabs.find(t=>t.type==='page');ws=new WebSocket(tab.webSocketDebuggerUrl);
  await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true})});
  ws.addEventListener('message',({data})=>{const msg=JSON.parse(data),entry=pending.get(msg.id);if(!entry)return;pending.delete(msg.id);msg.error?entry.reject(Error(msg.error.message)):entry.resolve(msg.result)});
- await call('Page.enable');await call('Runtime.enable');await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:3,mobile:true});
+ await call('Page.enable');await call('Runtime.enable');await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await call('Page.navigate',{url:origin+'/demo.html'});
  await until(()=>ev('!!document.getElementById("login")?.onclick'),'demo welcome');
  await ev('document.getElementById("login").click();document.getElementById("ack").click();document.getElementById("activate").click()');
@@ -138,13 +138,13 @@ async function main(){
  const sheetGeometry=await ev('(()=>{const d=document.getElementById("bc-inbox-dialog"),head=d.querySelector(".bc-inbox-head"),p=document.getElementById("bc-inbox-prefs"),before=head.getBoundingClientRect().top;p.scrollTop=p.scrollHeight;return {headerStable:Math.abs(head.getBoundingClientRect().top-before)<1,dialogOverflow:getComputedStyle(d).overflowY,bodyOverflow:getComputedStyle(p).overflowY,headerAbove:head.getBoundingClientRect().bottom<=p.getBoundingClientRect().top+1}})()',executionContextId);
  assert.deepEqual(sheetGeometry,{headerStable:true,dialogOverflow:'hidden',bodyOverflow:'auto',headerAbove:true});
  await ev('document.getElementById("bc-inbox-done").click()',executionContextId);
- // Resize the actual sandbox frame in CSS pixels. Mid-run CDP DPR changes can
- // incorrectly divide the out-of-process iframe width by DPR (320 / 3 = 107).
- await ev('document.querySelector("#preview iframe").style.width="320px"');
- await until(()=>ev('innerWidth===320',executionContextId),'320px sandbox viewport');
+ // Use CSS-pixel emulation with DPR 1: the out-of-process sandbox may otherwise
+ // receive a second DPR transform when CDP changes device dimensions.
+ await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
+ try{await until(()=>ev('innerWidth>=312&&innerWidth<=320',executionContextId),'320px sandbox viewport')}catch(e){console.error('viewport',await ev('innerWidth',executionContextId),await ev('({width:innerWidth,frame:document.querySelector("#preview iframe").getBoundingClientRect().width})'));throw e;}
  assert.equal(await ev('(()=>{const s=document.querySelector("#alpha-intelligence span");return getComputedStyle(s).display!=="none"&&s.getBoundingClientRect().width>0})()',executionContextId),true);
  try{await until(()=>ev('(()=>{const a=document.querySelector(".hub-brand").getBoundingClientRect(),b=document.getElementById("alpha-intelligence").getBoundingClientRect(),c=document.getElementById("app-settings-toggle").getBoundingClientRect();return a.right<=b.left+1&&c.right<=innerWidth+1})()',executionContextId),'narrow header controls fit')}catch(err){console.error(await ev('(()=>({innerWidth,scrollX,viewport:document.getElementById("bc-mobile-scroll").scrollLeft,rects:[".hub-header",".hub-brand",".hub-header-actions","#alpha-intelligence","#bc-notification-bell","#app-settings-toggle"].map(q=>({q,left:document.querySelector(q).getBoundingClientRect().left,right:document.querySelector(q).getBoundingClientRect().right,width:document.querySelector(q).getBoundingClientRect().width}))}))()',executionContextId));throw err;}
- await ev('document.querySelector("#preview iframe").style.width="100%"');
+ await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await until(()=>ev('innerWidth>=380',executionContextId),'regular phone sandbox viewport');
  // The notification center is in the persistent header, not the Home layout.
  await ev('document.querySelector(\'#app-bottom-nav [data-app-tab="meals"]\').click()',executionContextId);
@@ -174,7 +174,7 @@ async function main(){
  await ev('document.querySelector(".bc-long-review>summary").click()',executionContextId);
  assert.equal(await ev('document.querySelector(".bc-long-review").open',executionContextId),true);
  assert.deepEqual(await ev('Array.from(document.querySelectorAll(".bc-review-bar span"),v=>v.textContent)',executionContextId),['1','0','1','1']);
- await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:3,mobile:true});
+ await call('Emulation.setDeviceMetricsOverride',{width:320,height:700,deviceScaleFactor:1,mobile:true});
  await until(()=>ev('innerWidth<=320',executionContextId),'narrow review viewport');
  assert.equal(await ev('(()=>{const r=document.querySelector(".bc-review-body").getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1})()',executionContextId),true);
  await ev('document.querySelector(".bc-review-row button").click()',executionContextId);
