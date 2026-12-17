@@ -58,7 +58,7 @@ function validateCommand(command,now=Date.now()){
 }
 function authorizePreview(auth,data,email,now=Date.now()){
  authorizedTester(auth,email);
- if(!exact(data,['command']))fail('invalid-argument','Review a supported action first.');
+ if(!exact(data,['command'])&&!(exact(data,['command','menuReferenceVersion'])&&data.menuReferenceVersion===2&&data.command?.type==='log_described_meal'))fail('invalid-argument','Review a supported action first.');
  return validateCommand(data.command,now);
 }
 function authorizeConfirm(auth,data,email,now=Date.now()){

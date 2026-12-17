@@ -93,8 +93,8 @@ test('restaurant reference is preview-only until selected and values remain esti
  assert.equal(ambiguous.summary.mealResolution.needsDetails,true);
 });
 test('described meal defaults to unknown nutrition, keeps combined food, replaces exactly one planned meal with explicit proof',()=>{
- const r=review(described);assert.equal(r.summary.title,described.name);assert.match(r.summary.detail,/replace planned meal and log as eaten/);assert.deepEqual(r.summary.rows[0],{label:'Replace planned',value:'Rice bowl'});assert.ok(r.summary.rows.some(row=>row.value==='Not recorded'));
- assert.deepEqual(confirm(described,template,r).writes,[{path:['data','mealEntries',dinner],value:{name:described.name,notes:'',mealType:'Dinner',status:'eaten'}}]);
+ const r=review(described);assert.equal(r.summary.title,"Wendy's Spicy Chicken Sandwich and Medium Fries");assert.match(r.summary.detail,/replace planned meal and log as eaten/);assert.deepEqual(r.summary.rows[0],{label:'Replace planned',value:'Rice bowl'});assert.ok(r.summary.rows.some(row=>row.value==='Not recorded'));
+ assert.deepEqual(confirm(described,template,r).writes,[{path:['data','mealEntries',dinner],value:{name:"Wendy's Spicy Chicken Sandwich and Medium Fries",notes:'',mealType:'Dinner',status:'eaten'}}]);
  const keep={...described,keepPlanned:true},kr=review(keep);assert.ok(kr.summary.rows.some(row=>row.label==='Existing plan'));assert.equal(confirm(keep,template,kr).writes[0].path.at(-1),today+'|extra-'+id);
  const changed=structuredClone(template);changed.mealEntries[dinner].status='eaten';assert.throws(()=>confirm(described,changed,r),{code:'failed-precondition'});
  const duplicate=structuredClone(template);duplicate.mealEntries[dinner]={name:described.name,status:'eaten',mealType:'Dinner'};assert.throws(()=>review(described,duplicate),{code:'already-exists'});
@@ -114,10 +114,16 @@ test('described meal can add a reusable library copy only with explicit opt-in, 
  const command={...described,mealType:'Breakfast',saveToLibrary:true,nutrition:{source:'user-provided',calories:500,protein:25}},r=review(command),writes=confirm(command,template,r).writes;
  assert.deepEqual(writes.map(w=>w.path),[['data','mealEntries',today+'|extra-'+id],['data','mealLibrary',id]]);
  assert.equal(writes[0].value.status,'eaten');assert.equal(writes[1].value.status,undefined);assert.equal(writes[1].value.macroSource,'user-provided');
- assert.equal(writes[1].value.name,described.name);
+ assert.equal(writes[1].value.name,"Wendy's Spicy Chicken Sandwich and Medium Fries");
  for(const bad of [{...described,nutrition:{source:'label',calories:200}},{...described,nutrition:{source:'estimated',calories:-1}},{...described,nutrition:{source:'estimated',freeText:'bad'}},{...described,nutrition:{source:'estimated'}},{...described,date:'2026-12-16'},{...described,mealType:''},{...described,saveToLibrary:'yes'}])assert.throws(()=>validateCommand(bad,now),{code:'invalid-argument'});
 });
 const dailyRecipe={servings:2,portion:1,ingredients:[{name:'Oats',quantity:1,unit:'cup',category:'Bread & grains'}],instructions:'Cook oats and serve warm.'};
+test('polishes a newly described meal, labels incomplete-order estimates and saves the same display name in the library',()=>{
+ const command={...described,name:'chipotle chicken rice bowl',saveToLibrary:true,nutrition:{source:'estimated',calories:390,protein:30}},r=review(command),writes=confirm(command,template,r).writes;
+ assert.equal(r.summary.title,'Chipotle Chicken Rice Bowl');assert.equal(writes[0].value.name,r.summary.title);assert.equal(writes[1].value.name,r.summary.title);
+ assert.ok(r.summary.rows.some(x=>x.value.includes('unspecified ingredients may change totals')));
+ const already=structuredClone(template);already.mealLibrary.saved={name:'Chipotle Chicken Rice Bowl',calories:390,protein:30};const matched=review({...command,nutrition:null},already);assert.equal(matched.summary.mealResolution.kind,'saved');assert.equal(confirm({...command,nutrition:null},already,matched).writes.length,1);
+});
 const fullDay={type:'plan_meals',date:today,today,meals:['Breakfast','Lunch','Afternoon snack','Dinner','Evening snack'].map(mealType=>({mealType,name:'New '+mealType,recipe:dailyRecipe}))};
 test('daily meal plan fills only empty types, preserves existing planned/logged records, and writes native recipes atomically',()=>{
  const p=structuredClone(template);p.mealEntries[lunch].status='eaten';p.prepMealChecks={[dinner]:'already prepared'};

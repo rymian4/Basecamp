@@ -24,7 +24,13 @@ const DAY_MS=86400000;
 function fail(code,message){throw new GuardError(code,message);}
 function plain(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));}
 const norm=x=>typeof x==='string'?x.trim().replace(/[’‘]/g,"'").replace(/\s+/g,' ').toLocaleLowerCase('en-US'):'';
-const foodNorm=x=>norm(x).replace(/^(?:a|an|the)\s+/,'');
+const brandSpelling=x=>x.replace(/\bch(?:ick|ik)[ -]*fil[ -]*a\b/gi,'Chick-fil-A').replace(/\bchipotle\b/gi,'Chipotle').replace(/\bin[ -]+(?:n|and)[ -]+out\b/gi,'In-N-Out').replace(/\bpanda[ -]+express\b/gi,'Panda Express').replace(/\bshake[ -]+shack\b/gi,'Shake Shack').replace(/\bpanera\b/gi,'Panera');
+const foodNorm=x=>norm(brandSpelling(typeof x==='string'?x:'')).replace(/^(?:a|an|the)\s+/,'');
+function polishedMealName(name){
+ // Preserve quantities, spelling, custom mixed-case terms, and ingredients; only tidy presentation.
+ const words=name.replace(/^(?:a|an|the)\s+/i,'').trim().split(' ');
+ return brandSpelling(words.map((w,i)=>i>0&&/^(?:and|or|with|from|at|of|in|on|the|a|an)$/i.test(w)?w.toLowerCase():w.charAt(0).toUpperCase()+w.slice(1)).join(' '));
+}
 function label(value,max=240){
  if(typeof value!=='string'||!value.trim()||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)||hasObviousSensitiveContent(value)||/https?:\/\/|\b(?:\d[ -]?){13,19}\b/i.test(value))fail('invalid-argument','Use a short meal or saved-meal name without links, credentials or contact details.');
  return value.trim().replace(/\s+/g,' ');
@@ -223,7 +229,7 @@ function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
   writeMode='log existing planned meal';
  }else{
   if(matches.length===1){const [id,source]=matches[0];const saved=copySavedMeal(source,command.mealType);base={...saved.record,status:'eaten'};sourceRecord={id,hash:hash(source)};}
-  else base={name:command.name,notes:'',mealType:command.mealType,status:'eaten'};
+  else base={name:polishedMealName(command.name),notes:'',mealType:command.mealType,status:'eaten'};
   writeMode=replace?'replace planned meal and log as eaten':'add and log as eaten';
  }
  const result=withNutrition(base,command.nutrition);
@@ -240,7 +246,7 @@ function describedMealPlan(planner,command,reviewId,{hash,recordMap}){
  if(!target&&planned.length)rows.push({label:'Existing plan',value:planned.length+' other planned meal'+(planned.length===1?' stays':'s stay')+' unchanged.'});
  if(matched)rows.push({label:'Existing meal',value:'This matches a planned meal; it will be logged rather than duplicated.'});
  rows.push(...summarizeNutrition(result));
- if(command.nutrition)rows.push({label:'Nutrition values',value:matchesReference(command.nutrition,reference)?reference.reference.name+' published US menu reference (standard portions, listed items only; actual portions may vary; checked '+reference.reference.checkedAt+').':command.nutrition.source==='estimated'?'AI estimate; not a verified restaurant label. Blank fields stay unknown.':'User-provided; blank fields stay unknown.'});
+ if(command.nutrition)rows.push({label:'Nutrition values',value:matchesReference(command.nutrition,reference)?reference.reference.name+' published US menu reference (standard portions, listed items only; actual portions may vary; checked '+reference.reference.checkedAt+').':command.nutrition.source==='estimated'?'AI estimate; not a verified restaurant label. '+(mealResolution.needsDetails?'Approximate standard portions of named foods only; unspecified ingredients may change totals. ':'')+'Blank fields stay unknown.':'User-provided; blank fields stay unknown.'});
  else if(sourceRecord)rows.push({label:'Source',value:'Exact saved library match; its recorded nutrition is copied.'});
  else if(!matched&&matches.length>1)rows.push({label:'Source',value:'Multiple saved meals match. No library nutrition is copied.'});
  const writes=matched&&!command.nutrition?[{path:['data','mealEntries',key,'status'],operation:'value',value:'eaten'}]:[{path:['data','mealEntries',key],operation:'value',value:result}];

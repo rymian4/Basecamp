@@ -206,9 +206,9 @@ exports.basecampIntelligenceMealEstimate=onCall(options,async request=>{
   const description=authorizeEstimate(request.auth,request.data,authorizeEmail());
   const known=menuNutrition(description);
   if(known){await reserveReviewQuota(request.auth);return {mode:'meal-estimate',...known};}
-  if(needsMenuDetails(description))throw new GuardError('failed-precondition','Add the restaurant order size and ingredients before estimating nutrition.');
+  if(needsMenuDetails(description)&&request.data.consent!=='meal-estimate-v2')throw new GuardError('failed-precondition','Add the restaurant order size and ingredients before estimating nutrition.');
   await reserveGlobalQuota(request.auth);
-  return await requestMealEstimate(description,{apiKey:apiKey.value()});
+  return await requestMealEstimate(description,{apiKey:apiKey.value(),allowApproximate:request.data.consent==='meal-estimate-v2'});
  }catch(error){throw safeError(error);}
 });
 
@@ -294,7 +294,11 @@ exports.basecampIntelligenceActionPreview=onCall({...options,secrets:[]},async r
   if(!snapshot.exists)throw new GuardError('failed-precondition','No synchronized Basecamp planner was found for this account.');
   const prepared=createReview(command,snapshot.data()?.data||{});
   await review.set(prepared.record);
-  return {mode:'action-review-only',reviewId:prepared.record.reviewId,summary:prepared.summary,expiresAt:prepared.record.expiresAt};
+  let summary=prepared.summary;
+  const catalog=summary.mealResolution?.reference?.reference?.catalog;
+  // Installed 6.0.11 clients only recognize the original two reference sources.
+  if(catalog&&!['chick-fil-a','chipotle'].includes(catalog)&&request.data.menuReferenceVersion!==2){const {reference,...rest}=summary.mealResolution;summary={...summary,mealResolution:rest};}
+  return {mode:'action-review-only',reviewId:prepared.record.reviewId,summary,expiresAt:prepared.record.expiresAt};
  }catch(error){throw safeError(error);}
 });
 exports.basecampIntelligenceActionConfirm=onCall({...options,secrets:[]},async request=>{

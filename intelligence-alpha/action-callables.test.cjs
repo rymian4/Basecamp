@@ -164,7 +164,7 @@ test('described food replaces planned slot only after review, optionally saves c
  const command={type:'log_described_meal',name:"Wendy's sandwich and medium fries",mealType:'Dinner',date:day,today:day,nutrition:{source:'estimated',calories:900,protein:30},saveToLibrary:true,keepPlanned:false};
  const r=await h.preview({command});assert.equal(h.docs.get(h.plannerPath).data.mealEntries[key].name,'Old dinner');assert.ok(r.summary.rows.some(row=>row.label==='Replace planned'));
  const payload={command,reviewId:r.reviewId,confirm:true};h.db.failCommit=true;const before=structuredClone(h.docs.get(h.plannerPath));await assert.rejects(h.confirm(payload));assert.deepEqual(h.docs.get(h.plannerPath),before);
- await h.confirm(payload);assert.equal((await h.confirm(payload)).replayed,true);const after=h.docs.get(h.plannerPath).data;assert.equal(after.mealEntries[key].status,'eaten');assert.equal(after.mealEntries[key].name,command.name);assert.equal(after.mealLibrary[r.reviewId].status,undefined);
+ await h.confirm(payload);assert.equal((await h.confirm(payload)).replayed,true);const after=h.docs.get(h.plannerPath).data;assert.equal(after.mealEntries[key].status,'eaten');assert.equal(after.mealEntries[key].name,"Wendy's Sandwich and Medium Fries");assert.equal(after.mealLibrary[r.reviewId].status,undefined);
  const undo={type:'unlog_meal',target:command.name,date:day,today:day},ur=await h.preview({command:undo});await h.confirm({command:undo,reviewId:ur.reviewId,confirm:true});
  assert.equal(h.docs.get(h.plannerPath).data.mealEntries[key].status,'planned');assert.deepEqual(h.writes.filter(x=>x.path===h.plannerPath).map(x=>x.field),[['data','mealEntries',key],['data','mealLibrary',r.reviewId],['data','mealEntries',key,'status']]);
 });
@@ -188,6 +188,18 @@ test('published restaurant reference uses bounded review quota without a model s
  const missing=makeHarness();
  await assert.rejects(missing.exports.basecampIntelligenceMealEstimate({auth,data:{description:'chicken rice bowl from Chipotle',consent:'meal-estimate-v1'}}),{code:'failed-precondition'});
  assert.equal(missing.reads.length,0);assert.equal(missing.writes.length,0);
+});
+test('v2 incomplete-order estimates are consented, and new restaurant previews remain compatible with old clients',async()=>{
+ const h=makeHarness(),day=h.day,p=h.docs.get(h.plannerPath).data;p.mealEntries={};p.mealLibrary={};
+ const command={type:'log_described_meal',name:'single shackburger and fries from shake shack',mealType:'Dinner',date:day,today:day,nutrition:null,saveToLibrary:false,keepPlanned:false};
+ await assert.rejects(h.preview({command,menuReferenceVersion:3}),{code:'invalid-argument'});
+ await assert.rejects(h.preview({command,menuReferenceVersion:2,uid:'other'}),{code:'invalid-argument'});
+ const legacy=await h.preview({command});assert.equal(legacy.summary.mealResolution.reference,undefined);
+ const current=await h.preview({command,menuReferenceVersion:2});assert.equal(current.summary.mealResolution.reference.reference.catalog,'shake-shack');assert.equal(current.summary.title,'Single Shackburger and Fries from Shake Shack');
+ assert.deepEqual(h.docs.get(h.plannerPath).data.mealEntries,{});
+ const missing=makeHarness();await assert.rejects(missing.exports.basecampIntelligenceMealEstimate({auth,data:{description:'Chipotle chicken rice bowl',consent:'meal-estimate-v2'}}),{code:'unavailable'});
+ // The mocked provider secret fails only after quota reservation; no planner data is read.
+ assert.equal(missing.reads.some(r=>JSON.stringify(r).includes('/planner/')),false);
 });
 
 test('intent callable requires consent and reserves only global provider quota; never accesses planner',async()=>{

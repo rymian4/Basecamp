@@ -20,3 +20,14 @@ test('Chipotle references sum only explicit standard ingredients',()=>{
  assert.deepEqual(meal.nutrition,{source:'estimated',calories:630,protein:50,carbs:63,fat:20.5});
  assert.deepEqual(meal.reference.items,['chicken','white rice','black beans','cheese']);
 });
+test('expanded US menu references require exact items, counts, portion types and explicit sides',()=>{
+ for(const [input,brand,calories] of [
+  ['8 ct nuggets and small fries from Chick-fil-A','chick-fil-a',570],
+  ['double double and fries from In-N-Out','in-n-out',970],
+  ['Panda Express bowl with orange chicken and fried rice','panda-express',1170],
+  ['cup of broccoli cheddar soup and half grilled cheese from Panera Bread','panera',680],
+  ['bowl mac and cheese from Panera','panera',980],
+  ['single ShackBurger and regular fries from Shake Shack','shake-shack',970]
+ ]){const r=menuNutrition(input);assert.equal(r.reference.catalog,brand,input);assert.equal(r.nutrition.calories,calories,input);}
+ for(const input of ['nuggets from Chick-fil-A','Panda Express plate with orange chicken and fried rice','Panda Express bowl with orange chicken','double-double animal style from In-N-Out','broccoli cheddar soup from Panera','shackburger from Shake Shack','single ShackBurger with extra cheese from Shake Shack','double-double from In-N-Out and Panera grilled cheese'])assert.equal(menuNutrition(input),null,input);
+});

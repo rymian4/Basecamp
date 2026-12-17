@@ -17,3 +17,13 @@ test('mock provider estimate returns validated totals only, never a planner writ
  let payload;const result=await requestMealEstimate(food,{apiKey:'dummy',fetchImpl:async(_url,options)=>{payload=JSON.parse(options.body);return {ok:true,json:async()=>({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:'{"calories":900,"protein":30,"carbs":90,"fat":40}'}]}]})};}});
  assert.deepEqual(JSON.parse(payload.input),{mealDescription:food});assert.deepEqual(result,{mode:'meal-estimate',nutrition:{source:'estimated',calories:900,protein:30,carbs:90,fat:40}});
 });
+test('v2 consent allows approximate named foods without claiming verified menu values',async()=>{
+ const description='Chipotle chicken rice bowl';
+ assert.equal(authorizeEstimate(auth,{description,consent:'meal-estimate-v2'},email),description);
+ assert.throws(()=>authorizeEstimate(auth,{description,consent:'meal-estimate-v2',uid:'someone-else'},email));
+ const request=buildEstimateRequest(description,undefined,true);
+ assert.match(request.instructions,/typical serving of only the named foods/);assert.match(request.instructions,/Do not assume other toppings/);
+ assert.deepEqual(JSON.parse(request.input),{mealDescription:description});assert.equal(request.store,false);
+ assert.match(buildEstimateRequest(description).instructions,/return null rather than fabricate/);
+});
+
