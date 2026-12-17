@@ -1,0 +1,25 @@
+name: Basecamp 6.0.42 Persistent actionable notifications
+on:
+  push:
+    branches: [beta-intelligence-6.0.42-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release642.cjs review/test-email-auth642.cjs review/test-beta-onboarding.cjs review/test-guide642.cjs review/test-starter642.cjs review/test-briefing642.cjs review/test-notice-preferences642.cjs review/test-notice-actions642.cjs review/test-home-ai642.cjs review/test-workout-import642.cjs review/test-train-preview642.cjs review/test-notice-snooze642.cjs review/test-adaptive-briefing642.cjs review/test-evening-briefing642.cjs review/test-personal-insights642.cjs review/test-beta-experience642.cjs review/test-demo642.cjs review/test-day-pulse642.cjs review/test-notification-center642.cjs
+      - run: node review/demo-browser642.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-642
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-642/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions642.cjs
+      - run: node --test backend-642/intelligence-alpha/*.test.cjs
