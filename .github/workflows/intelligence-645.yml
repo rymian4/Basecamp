@@ -1,0 +1,25 @@
+name: Basecamp 6.0.45 Theme onboarding and elastic iPhone header
+on:
+  push:
+    branches: [beta-intelligence-6.0.45-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release645.cjs review/test-email-auth645.cjs review/test-beta-onboarding.cjs review/test-guide645.cjs review/test-starter645.cjs review/test-briefing645.cjs review/test-notice-preferences645.cjs review/test-notice-actions645.cjs review/test-home-ai645.cjs review/test-workout-import645.cjs review/test-train-preview645.cjs review/test-notice-snooze645.cjs review/test-adaptive-briefing645.cjs review/test-evening-briefing645.cjs review/test-personal-insights645.cjs review/test-beta-experience645.cjs review/test-demo645.cjs review/test-day-pulse645.cjs review/test-notification-center645.cjs review/test-contextual-launch645.cjs review/test-automation-enablement645.cjs review/test-theme-pull645.cjs
+      - run: node review/demo-browser645.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-645
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-645/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions645.cjs
+      - run: node --test backend-645/intelligence-alpha/*.test.cjs
