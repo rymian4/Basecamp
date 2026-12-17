@@ -1,0 +1,579 @@
+// Keep the 11.2 recovery key so a reload never strands an existing tab draft.
+// Alpha 11.4. Separate tab session, live reads, explicit review and transactional saves.
+import {FRAME_PERMISSIONS,extractSnapshot,sandboxPage} from './alpha-sandbox.js';
+import {createAlphaSheet} from './alpha-sheet.js';
+import {mergePlanner} from './alpha-merge.js';
+import {installUpdates} from './release-update.js';
+import {unprotectedRestDates,protectRestDates,readPlanner,validateEdit,equal,describeChanges,proposedPlanner,syncPlanner,draftText,recoverDraft} from './alpha-sync.js';
+const CONFIG={apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"};
+const byId=id=>document.getElementById(id);
+const production=document.body.dataset?.release==='6.0.9';
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+async function releaseEditor(text){
+ const {editor}=JSON.parse(text);
+ if(typeof editor!=='string')throw Error();
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(editor));
+ if([...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('')!==document.body.dataset.editorHash)throw Error();
+ return editor;
+}
+function status(message='',error=false){
+ byId('status').textContent=message;
+ byId('status').classList.toggle('error',error);
+}
+function start(app,auth,{onAuthStateChanged,signInWithPopup,signInWithRedirect,GoogleAuthProvider,signOut},{getFirestore,doc,getDocFromServer,onSnapshot,runTransaction,serverTimestamp}){
+ let user=null,active=null,busy=false,away=false;
+ const eligible=u=>!!(u?.uid&&u.emailVerified&&u.providerData?.some(p=>p.providerId==='google.com'));
+ const review=byId('changes');
+ const storage=()=>production?window.localStorage:window.sessionStorage;
+ const recoveryKey=uid=>(production?'basecamp.pending.v6:basecamp-app-beta:':'basecamp.alpha.draft.11.2:')+encodeURIComponent(uid);
+ function readDraft(uid){try{return storage().getItem(recoveryKey(uid))}catch{return null}}
+ function legacyPending(uid){
+  if(!production)return false;
+  try{return !!storage().getItem('fitness-hub-pending-v1:'+uid)}catch{return true}
+ }
+ function forget(uid){try{storage().removeItem(recoveryKey(uid))}catch{}}
+ function discardOwned(r){
+  if(!r.uncertain&&(!production||r.journal===readDraft(r.uid)))forget(r.uid);
+ }
+ function remember(r){
+  let text=draftText(r.uid,r.base,r.desired);
+  // A second tap can undo an edit while the first commit is awaiting its
+  // acknowledgement. Keep the reversal recoverable if the first write lands.
+  if(production&&r.inFlight&&r.inFlight!==r.desired){
+   const after=draftText(r.uid,r.inFlight,r.desired);
+   if(after)text=JSON.stringify({pending:1,before:text,after});
+  }
+  r.noStorage=false;
+  if(production&&readDraft(r.uid)!==r.journal){
+   r.noStorage=true;r.hold=true;r.warning='A second tab has a recovery draft. Review this tab before continuing.';return;
+  }
+  if(!text){forget(r.uid);r.journal=null;return}
+  try{
+   storage().setItem(recoveryKey(r.uid),text);
+   if(readDraft(r.uid)!==text)throw Error();
+   r.journal=text;
+  }catch{if(!production)forget(r.uid);r.noStorage=true}
+ }
+ function restore(text,uid,cloud){
+  if(production&&text){
+   const saved=JSON.parse(text);
+   if(saved?.pending===1&&typeof saved.after==='string'&&typeof saved.before==='string'){
+    const after=recoverDraft(saved.after,uid,cloud);
+    if(!after.conflict)return after;
+    if(saved.before)return recoverDraft(saved.before,uid,cloud);
+    return after;
+   }
+  }
+  return recoverDraft(text,uid,cloud);
+ }
+ function dirty(r){return r.invalid||!equal(r.base,r.desired)}
+ function canLeave(){
+  if(active?.saving)return false;
+  if(active?.uncertain)return true;
+  return !active?.ready||!dirty(active)||confirm(production?'Discard your unsaved edits on this device?':'Discard unsaved Alpha edits in this tab? Your live planner will stay unchanged.');
+ }
+ function problem(error){
+  const code=String(error?.code||'').replace(/^firestore\//,'');
+  switch(code){
+   case 'conflict':return 'The same records changed elsewhere. Your draft is still here. Keep a copy before reloading, then reapply the conflicting edits.';
+   case 'missing':return 'The cloud planner is missing. Alpha cannot overwrite or recreate it.';
+   case 'planner-size':return 'This planner is too large to save safely. Reduce the changes or keep a copy.';
+   case 'planner-invalid':return 'This edit has an unsupported format. Undo the last change or reload your planner.';
+   case 'permission-denied':case 'unauthenticated':return 'Save was refused. Check your account. You can keep a copy of your edits.';
+   case 'stale':return 'Your edits changed. Review them again before saving.';
+   default:return 'Couldn’t confirm the save. Your draft is still here. Check your connection and try again.';
+  }
+ }
+ const details=byId('activity-dialog');
+ async function canUpdate(){
+  const r=active;
+  const settled=()=>r?.ready&&current(r)&&!r.saving&&!r.broken&&!r.incoming&&!dirty(r)&&!r.offline&&!!r.remote&&!review.open&&!byId('chat-sheet').open;
+  if(!settled()||r.guard)return 'Finish syncing your planner before leaving.';
+  const ready=await new Promise(resolve=>{
+   const id=r.guardId=(r.guardId||0)+1;
+   const timeout=setTimeout(()=>r.guard?.(false),1800);
+   r.guard=ok=>{clearTimeout(timeout);r.guard=null;resolve(ok)};
+   try{r.port.postMessage({type:'guard',id})}catch{r.guard(false)}
+  });
+  if(!ready||!settled())return 'Finish editing or stop your workout timer first.';
+  return true;
+ }
+ if(production){
+  installUpdates({win:window,doc:document,build:'6.0.9',canUpdate});
+  byId('beta-tools').onclick=async event=>{
+   event.preventDefault();
+   const note=await canUpdate();
+   if(!details.open)return;
+   if(note===true)window.location.assign('./beta.html');
+   else byId('account-note').textContent=note;
+  };
+  byId('preferences-tools').onclick=async event=>{
+   event.preventDefault();
+   const note=await canUpdate();
+   if(!details.open)return;
+   if(note===true)window.location.assign('./setup.html');
+   else byId('account-note').textContent=note;
+  };
+  byId('manage-session').onclick=async()=>{
+   const note=await canUpdate();
+   if(!details.open)return;
+   if(note!==true){byId('account-note').textContent=note;return}
+   details.close();clear('Planner closed.');
+  };
+  byId('planner-backup').onclick=()=>{
+   const r=active;
+   if(!r?.ready||!current(r)||!details.open||!r.remote)return;
+   download({format:'basecamp-6.0.0',data:r.remote},'basecamp-saved-');
+  };
+ }
+ function renderDetails(r){
+  const data=r.remote;
+  const stamp=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))?Date.parse(value):0;
+  const pretty=time=>new Date(time).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  const day=value=>new Date(value+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const validDate=key=>/^\d{4}-\d{2}-\d{2}$/.test(key)&&stamp(key);
+  const records=Object.entries(data?.workoutImportReceipts||{}).filter(([key,item])=>validDate(key)&&stamp(item?.appliedAt)).sort((a,b)=>stamp(b[1].appliedAt)-stamp(a[1].appliedAt));
+  const health=stamp(data?.healthSnapshot?.exportedAt);
+  byId('activity-live').textContent=!data?'No verified cloud copy available.':r.offline?'Connection interrupted. Showing the last saved data.':r.incoming||!equal(r.base,data)?'Cloud updates are waiting to display.':dirty(r)?'Connected. Your planner edits are waiting for review.':'Connected to your saved planner.';
+  byId('activity-workout').textContent=records.length?pretty(stamp(records[0][1].appliedAt))+' · For '+day(records[0][0]):'No import receipt available';
+  byId('activity-health').textContent=health?pretty(health):'No dated export available';
+  const overlap=Object.keys(data?.trainingRestDays||{}).filter(key=>validDate(key)&&data.workoutLogs?.[key]?.importSource==='chatgpt'&&!data.workoutRemovedDates?.[key]).sort().at(-1);
+  const dates=unprotectedRestDates(data,today());
+  const rest=byId('protect-rest');
+  rest.hidden=!dates.length;
+  rest.disabled=!!(dirty(r)||r.saving||r.incoming||r.offline);
+  rest.textContent='Protect '+dates.length+' planned rest day'+(dates.length===1?'':'s');
+  byId('rest-note').hidden=!dates.length;
+  byId('rest-note').textContent=dates.length?'Older rest days still allow automatic workouts. Protect these dates to pause delivery for '+dates.map(day).join(', ')+'.':'';
+  byId('activity-warning').hidden=!overlap;
+  byId('activity-warning').textContent=overlap?'An automatic workout arrived on a planned rest day ('+day(overlap)+'). Check that date in Fitness.':'';
+ }
+ byId('protect-rest').onclick=async()=>{
+  const r=active;
+  if(!r?.ready||r.broken||!current(r)||!details.open||r.saving||dirty(r)||r.incoming||r.offline||!r.remote)return;
+  r.saving=true;toolbar(r);
+  try{
+   const result=await protectRestDates({db:r.db,ref:r.ref,runTransaction,serverTimestamp,current:()=>current(r),base:r.remote,today:today()});
+   if(!current(r))return;
+   byId('rest-feedback').textContent=result.protectedDates.length?'Automatic delivery paused for saved rest days.':'Schedule already changed. Check your latest plan.';
+   await readAfterConfirmation(r);
+  }catch{if(current(r))byId('rest-feedback').textContent='Couldn’t verify rest days. Check your connection and try again.'}
+  finally{if(current(r)){r.saving=false;toolbar(r);refresh(r)}}
+ };
+ byId('sync-details').onclick=()=>{
+  if(!active?.ready||!current(active)||details.open)return;
+  if(production){byId('signed-account').textContent=user.email||'Signed in';byId('account-note').textContent=''}
+  byId('rest-feedback').textContent='';
+  renderDetails(active);details.showModal();
+ };
+ byId('activity-done').onclick=()=>details.close();
+ function toolbar(r){
+  if(details.open)renderDetails(r);
+  const state=byId('sync-state'),changed=dirty(r),different=!equal(r.remote,r.base);
+  state.textContent=r.saving?'Saving…':r.broken?'Editor stopped · Reload':r.invalid?r.warning:!r.remote?'Check cloud connection':
+   r.noStorage?'Unsaved · Keep tab open':changed?(r.warning?'Check draft':different?'Unsaved · Cloud updated':'Unsaved changes'):
+   different?(r.incoming?'Updating…':'Updates available'):r.offline?'Offline':r.saved?'Saved to Basecamp':'Alpha 11.4 · My data';
+  const needsRest=unprotectedRestDates(r.remote,today()).length>0;
+  if(!changed&&!r.saving&&!r.broken&&needsRest&&!r.offline)state.textContent='Review rest days';
+  if(production){
+   const theme=r.desired?.preferences?.theme;
+   document.body.dataset.plannerTheme=['slate','ocean','indigo','clay','forest','midnight'].includes(theme)?theme:'slate';
+   if(r.ready&&!changed&&!different&&!r.offline&&!r.broken&&r.remote&&!needsRest&&!r.saving)state.textContent='Synced';
+   if(changed&&!r.invalid&&!r.broken&&!r.saving&&!r.noStorage)state.textContent=r.hold?'Review changes':r.offline?'Offline · Pending':'Saving…';
+   const attention=!!(needsRest||r.offline||r.invalid||r.broken||r.noStorage||!r.remote||r.hold&&changed);
+   document.body.toggleAttribute('data-attention',attention);
+   const visual=attention?'attention':r.saving||changed||different?'busy':'connected';
+   if(!r.broken&&visual!==(r.icon||'connected')){
+    r.icon=visual;
+    try{r.port.postMessage({type:'status',state:visual})}catch{}
+   }
+  }
+  state.toggleAttribute('data-warning',!!(r.invalid||r.broken||r.noStorage||r.warning||r.offline));
+  byId('review').hidden=!changed||r.broken||r.invalid||production&&!r.hold&&!r.noStorage&&!r.offline;
+  for(const id of ['refresh','close','review','save','back-edit','backup'])byId(id).disabled=!!r.saving;
+  byId('review').disabled=!!r.saving||!!r.incoming;
+  chat.annotate(r);
+  schedule(r);
+  byId('save').textContent=r.saving?'Saving…':'Save to Basecamp';
+ }
+ // Autosave only new edits in production. Recovery, rejected edits and
+ // conflicts always wait for an explicit review. Never write on boot.
+ function schedule(r){
+  if(!production||!r.ready||r.invalid||r.broken||r.saving||r.hold||r.incoming||r.offline||r.warning||!r.remote||!dirty(r)||review.open||r.queued)return;
+  r.queued=setTimeout(()=>{
+   r.queued=null;
+   if(!current(r)||r.invalid||r.broken||r.saving||r.hold||r.incoming||r.offline||r.warning||!r.remote||!dirty(r)||review.open)return;
+   save(r,false);
+  },450);
+ }
+ const chat=createAlphaSheet({win:window,doc:document,origin:location.origin,current,dirty,
+  onSaved:readAfterConfirmation,onReturn:refresh});
+ // Until the editor acknowledges a new view, its original baseline remains
+ // authoritative. A late reply must never replace more recent input.
+ function refresh(r){
+  if(!current(r)||!r.ready||r.broken||r.invalid||r.saving||r.incoming||review.open||!r.remote||r.offline)return;
+  clearTimeout(r.retry);
+  if(equal(r.remote,r.base))return;
+  let data=r.remote;
+  if(dirty(r)){
+   try{
+    data=mergePlanner(r.remote,r.base,r.desired);
+    validateEdit(r.remote,data);
+   }catch(error){
+    r.warning=problem(error);r.hold=true;toolbar(r);return;
+   }
+  }
+  const id=++r.sequence;
+  r.incoming={id,revision:r.revision,base:r.remote,data};
+  toolbar(r);
+  try{r.port.postMessage({type:'refresh',revision:r.revision,id,data})}
+  catch{fail(r)}
+ }
+ function refreshReply(r,msg){
+  const pending=r.incoming;
+  if(!pending||pending.id!==msg.id)return;
+  r.incoming=null;
+  if(msg.type==='applied'){
+   if(pending.revision!==r.revision)return fail(r);
+   r.base=pending.base;
+   r.desired=r.initial=r.opened=pending.data;
+   r.warning='';r.saved=false;r.attempts=0;
+   remember(r);
+   toolbar(r);
+   refresh(r);
+  }else{
+   toolbar(r);
+   // Editors, swipes and timers may temporarily block a redraw. The frame
+   // sends 'idle' when available. A capped backoff also covers timer expiry.
+   const delay=Math.min(15000,750*2**Math.min(5,r.attempts++));
+   r.retry=setTimeout(()=>{if(current(r)&&!document.hidden)refresh(r)},delay);
+  }
+ }
+ function receiveCloud(r,snap){
+  if(!current(r)||snap.metadata?.hasPendingWrites)return;
+  r.offline=!!snap.metadata?.fromCache;
+  if(!r.offline){
+   r.cloudVersion++;
+   try{r.remote=readPlanner(snap)}
+   catch{r.remote=null}
+  }
+  toolbar(r);refresh(r);
+ }
+ async function readAfterConfirmation(r){
+  if(!current(r)||!r.ready)return;
+  const version=r.cloudVersion,ticket=++r.readTicket;
+  try{
+   const snapshot=await getDocFromServer(r.ref);
+   if(current(r)&&ticket===r.readTicket&&version===r.cloudVersion)receiveCloud(r,snapshot);
+  }catch{
+   if(current(r)&&version===r.cloudVersion&&ticket===r.readTicket){r.offline=true;toolbar(r)}
+  }
+ }
+ function watch(r){
+  if(!onSnapshot)return;
+  r.stop=onSnapshot(r.ref,{includeMetadataChanges:true},snap=>receiveCloud(r,snap),()=>{
+   if(current(r)){r.offline=true;toolbar(r)}
+  });
+ }
+ review.addEventListener('close',()=>{if(active?.ready)refresh(active)});
+ window.addEventListener('online',()=>{if(active?.ready)readAfterConfirmation(active)});
+ document.addEventListener?.('visibilitychange',()=>{
+  if(document.hidden||!active?.ready)return;
+  if(active.offline)readAfterConfirmation(active);else refresh(active);
+ });
+ byId('forget').onclick=()=>{
+  if(active||!user||!confirm('Discard this tab’s unsaved draft?'))return;
+  forget(user.uid);display();status();
+ };
+ byId('review').onclick=()=>{
+  const r=active;
+  if(!r?.ready||r.invalid||r.broken||r.saving||r.incoming||!current(r)||!dirty(r)||review.open)return;
+  r.reviewed=r.desired;
+  byId('review-account').textContent=user.email||'Signed-in account';
+  byId('review-info').textContent=equal(r.remote,r.base)?'These updates will appear in your live planner on all devices.':
+   'Your planner changed elsewhere. Independent edits will be combined. Conflicting changes will stop the save.';
+  if(Object.keys(r.desired.trainingRestDays||{}).some(d=>!r.base.trainingRestDays?.[d])){
+   byId('review-info').textContent+=' Automatic delivery will pause on new rest days.';
+  }
+  const list=byId('change-list');list.replaceChildren();
+  for(const [title,detail] of describeChanges(r.base,r.desired)){
+   const li=document.createElement('li'),note=document.createElement('span');
+   li.textContent=title;note.textContent=detail;li.appendChild(note);list.appendChild(li);
+  }
+  byId('problem').textContent=r.warning||(r.noStorage?'Draft recovery is unavailable. Keep this tab open until you save.':'');
+  review.showModal();
+ };
+ byId('backup').onclick=()=>{
+  const r=active;
+  if(!r?.reviewed||!review.open||r.saving||!current(r))return;
+  download({format:production?'basecamp-6.0.0-draft':'basecamp-alpha-11.4-draft',data:r.reviewed},'basecamp-draft-');
+ };
+ function download(value,prefix){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=prefix+today()+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+ }
+ review.addEventListener('cancel',e=>{if(active?.saving)e.preventDefault()});
+ byId('back-edit').onclick=()=>{if(!active?.saving)review.close()};
+ byId('save').onclick=()=>save(active,true);
+ async function save(r,manual){
+  if(!r?.ready||!current(r)||r.invalid||r.broken||r.saving||r.incoming||!dirty(r))return;
+  if(manual&&(!review.open||r.reviewed!==r.desired))return;
+  if(legacyPending(r.uid)){
+   r.hold=true;r.warning='Finish syncing in Classic before saving.';byId('problem').textContent=r.warning;toolbar(r);return;
+  }
+  const desired=r.desired,cloudVersion=r.cloudVersion;
+  r.inFlight=desired;r.saving=true;toolbar(r);byId('problem').textContent='';
+  try{
+   const result=await syncPlanner({db:r.db,ref:r.ref,runTransaction,serverTimestamp,
+    base:r.base,desired,current:()=>current(r)&&!r.broken&&(!manual||r.reviewed===desired)});
+   if(!current(r))return;
+   // A listener may have observed a later commit during this save. Verify
+   // again before rendering if the transaction and listener disagree.
+   r.inFlight=null;r.base=desired;r.saved=true;r.warning='';r.reviewed=null;r.hold=false;
+   if(!equal(r.desired,desired)){
+    try{r.desired=proposedPlanner(r.opened,r.initial,r.desired,r.base)}
+    catch{r.invalid=true;r.warning='Check this edit before leaving.'}
+   }
+   if(r.cloudVersion!==cloudVersion&&!equal(r.remote,result.planner)){
+    r.remote=result.planner;readAfterConfirmation(r);
+   }else r.remote=result.planner;
+   remember(r);if(review.open)review.close();
+  }catch(err){
+   if(!current(r))return;
+   if(production&&r.inFlight!==r.desired&&r.journal&&!r.noStorage){
+    // A timeout after tx.update can obscure a successful commit. Keep both
+    // comparison points until a fresh server read resolves the outcome.
+    r.uncertain=true;r.hold=true;r.inFlight=null;fail(r);return;
+   }
+   r.inFlight=null;r.hold=true;r.warning=problem(err);if(production)remember(r);
+   byId('problem').textContent=r.warning;byId('problem').scrollIntoView({block:'nearest'});
+   if(!r.reviewed)review.close();
+  }finally{
+   if(current(r)){r.saving=false;toolbar(r);refresh(r)}
+  }
+ };
+
+ function display(){
+  const viewing=!!active?.ready;
+  document.body.classList.toggle('viewing',viewing);
+  for(const id of ['brand','back','landing'])byId(id).hidden=viewing;
+  for(const id of ['preview','toolbar'])byId(id).hidden=!viewing;
+  byId('login').hidden=!!user;
+  byId('login').disabled=busy;
+  byId('logout').hidden=!user;
+  byId('logout').disabled=busy;
+  byId('account').hidden=!user;
+  byId('account').textContent=user?.email||'';
+  byId('load').hidden=!eligible(user)||!!active;
+  byId('load').disabled=busy;
+  byId('cancel').hidden=!active;
+  const restore=!!(eligible(user)&&readDraft(user.uid));
+  byId('recovery').hidden=!restore||!!active;
+  byId('load').textContent=restore?'Resume unsaved changes':'Open Basecamp';
+  if(production){byId('first-visit').hidden=viewing||!!active;byId('bc-access-open').hidden=true;}
+  if(viewing)toolbar(active);
+ }
+ function clear(message='',error=false){
+  const old=active;
+  active=null;
+  if(production)delete document.body.dataset.plannerTheme;
+  if(old){
+   chat.reset();clearTimeout(old.retry);clearTimeout(old.queued);old.stop?.();
+   old.guard?.(false);
+   if(details.open)details.close();
+   if(production)byId('signed-account').textContent='';
+   for(const id of ['rest-feedback','rest-note','activity-workout','activity-health','activity-live','activity-warning','review-account','problem'])byId(id).textContent='';
+   byId('change-list').replaceChildren();
+   if(review.open)review.close();
+   clearTimeout(old.timer);
+   old.abort.abort();
+   old.port?.close();
+   old.frame?.remove();
+   old.copy=null;
+  }
+  status(message,error);
+  display();
+ }
+ function account(next){
+  if(away)return;
+  if(!production&&user&&user.uid!==next?.uid)forget(user.uid);
+  user=next;
+  window.BasecampAccess?.bind(user?.uid);
+  clear(user&&!eligible(user)?'Please sign out and choose a verified Google account.':'',!!user&&!eligible(user));
+  if(production&&eligible(user))load();
+ }
+ function current(request){
+  if(away||active!==request)return false;
+  if(auth.currentUser!==user||request.uid!==user?.uid||!eligible(user)){account(auth.currentUser);return false}
+  return true;
+ }
+ function fail(request,message){
+  if(!current(request))return;
+  if(request.ready){
+   chat.reset();clearTimeout(request.retry);request.broken=true;request.frame.inert=true;request.reviewed=null;
+   if(review.open&&!request.saving)review.close();
+   toolbar(request);return;
+  }
+  clear(message||'Couldn’t open this copy. Reload the planner or resume your draft.',true);
+ }
+ // Accept a single port from this specific opaque-origin frame. No other
+ // window, message or subsequent navigation gets the planner.
+ window.addEventListener('message',e=>{
+  chat.message(e);
+  const request=active;
+  if(!request?.copy||!request.frame?.contentWindow||request.port||e.data!=='basecamp:preview-port'||e.source!==request.frame.contentWindow||
+     e.origin!=='null'||e.ports?.length!==1||!current(request))return;
+  const port=request.port=e.ports[0];
+  port.onmessageerror=()=>fail(request);
+  port.onmessage=event=>{
+   if(!current(request))return;
+   const msg=event.data;
+   if(request.ready&&!request.broken&&msg&&typeof msg==='object'){
+    if(msg.type==='sync'&&Object.keys(msg).length===1){
+     byId('sync-details').onclick();return;
+    }
+    if(msg.type==='can-leave'){
+     if(request.guard&&msg.id===request.guardId)request.guard(msg.ok===true);
+     return;
+    }
+    if(msg.type==='intelligence'){
+     if(!review.open)chat.open(request,msg);
+     return;
+    }
+    if(msg.type==='access'){
+     if(!review.open&&!request.saving&&Object.keys(msg).length===1){
+      Promise.resolve(window.BasecampAccess?.edit?.(request.uid)).then(()=>{
+       if(current(request))request.port.postMessage({type:'focus'});
+      });
+     }
+     return;
+    }
+    if(msg.type==='idle'){refresh(request);return}
+    if(msg.type==='applied'||msg.type==='deferred'){refreshReply(request,msg);return}
+   }
+   if(msg?.type==='edit'&&request.ready&&!request.broken){
+    clearTimeout(request.queued);request.queued=null;request.revision++;
+    request.reviewed=null;
+    if(review.open&&!request.saving)review.close();
+    try{
+     request.desired=proposedPlanner(request.opened,request.initial,msg.data,request.base);
+     request.invalid=false;request.saved=false;request.warning='';
+     remember(request);
+    }catch(e){request.invalid=true;request.warning=problem(e)}
+    toolbar(request);refresh(request);return;
+   }
+   if(request.ready||msg?.type!=='ready'||!equal(msg.data,request.opened))return fail(request);
+   clearTimeout(request.timer);
+   request.initial=msg.data;
+   request.ready=true;
+   if(request.resume)remember(request);
+   display();watch(request);
+   if(production){
+    const routes=new URLSearchParams(location.search).getAll('bc-open');
+    if(routes.length===1&&['train','nutrition','groceries','tasks','habits','life','health','goals','home'].includes(routes[0]))
+     request.port.postMessage({type:'navigate',destination:routes[0]});
+   }
+   request.frame.focus();
+  };
+  try{port.postMessage(request.copy);request.copy=null}catch{fail(request)}
+ });
+ async function load(){
+  if((busy&&!production)||away||!eligible(user)||auth.currentUser!==user||active)return;
+  if(legacyPending(user.uid)){
+   status('Open Classic to finish syncing pending changes on this device. Then return here to load your planner.',true);return;
+  }
+  const request=active={uid:user.uid,abort:new AbortController(),revision:0,sequence:0,cloudVersion:0,readTicket:0,attempts:0};
+  request.timer=setTimeout(()=>fail(request,'The planner took too long. Check your connection and try again.'),30000);
+  display();
+  status(production?'Opening your Basecamp…':'Preparing the preview…');
+  try{
+   const response=await fetch(production?'./planner-6.0.9.json':'./alpha.html?build=11.4',{cache:'no-store',credentials:'omit',redirect:'error',signal:request.abort.signal});
+   if(!response.ok)throw Error();
+   const html=production?await releaseEditor(await response.text()):await extractSnapshot(await response.text());
+   if(!current(request))return;
+   const frame=request.frame=document.createElement('iframe');
+   frame.title=production?'Basecamp planner':'Basecamp Alpha planner';
+   frame.referrerPolicy='no-referrer';
+   frame.setAttribute('sandbox',FRAME_PERMISSIONS);
+   frame.srcdoc=production?html:sandboxPage(html,location.origin);
+   status('Loading your account…');
+   request.db=getFirestore(app);
+   request.ref=doc(request.db,'users',request.uid,'planner','main');
+   const snapshot=await getDocFromServer(request.ref);
+   if(!current(request))return;
+   if(!snapshot.exists())return fail(request,production?'This account hasn’t finished setup. Tap Set up your invited account below.':'No saved planner was found for this account. Check which Google account you used in Basecamp.');
+   const cloud=readPlanner(snapshot),draft=readDraft(request.uid);
+   const {base,desired,conflict}=restore(draft,request.uid,cloud);
+   request.journal=draft;request.hold=!!draft&&!equal(base,desired);
+   request.base=base;request.desired=desired;request.remote=cloud;
+   request.copy=request.opened=desired;
+   request.resume=!!draft;request.warning=conflict?problem({code:'conflict'}):'';
+   byId('preview').appendChild(frame);
+  }catch(error){
+   if(production&&String(error?.code||'').endsWith('permission-denied'))return fail(request,'This account is not ready or access is unavailable. Check your invitation from Set up your invited account below.');
+   fail(request,readDraft(request.uid)?'Couldn’t load the saved planner with this draft. Check your connection and try again.':request.frame?'Couldn’t open your Basecamp. Check your connection and Google account, then try again.':'Couldn’t verify this build. Reload the app and try again.');
+  }
+ }
+ byId('load').onclick=load;
+ byId('refresh').onclick=()=>{
+  if(!active?.ready||!canLeave())return;
+  discardOwned(active);clear();return load();
+ };
+ byId('cancel').onclick=byId('close').onclick=()=>{
+  if(!canLeave())return;
+  if(active?.ready)discardOwned(active);
+  clear('Planner closed.');
+  byId('load').focus();
+ };
+ byId('login').onclick=async()=>{
+  if(busy||user||away)return;
+  busy=true;display();status('Waiting for Google…');
+  try{
+   const provider=new GoogleAuthProvider();
+   provider.setCustomParameters({prompt:'select_account'});
+   try{await signInWithPopup(auth,provider)}
+   catch(error){
+    if(!production||error?.code!=='auth/popup-blocked')throw error;
+    await signInWithRedirect(auth,provider);
+   }
+  }catch{status('Sign-in didn’t finish. Allow pop-ups in this browser and try again.',true)}
+  finally{busy=false;display()}
+ };
+ byId('logout').onclick=async()=>{
+  if(busy||!user||away||!canLeave())return;
+  busy=true;
+  if(active?.ready)discardOwned(active);
+  clear('Signing out…');
+  window.BasecampAccess?.bind(null);
+  try{await signOut(auth)}
+  catch{account(auth.currentUser);status('Sign-out didn’t finish. Please try again.',true)}
+  finally{busy=false;display()}
+ };
+ window.addEventListener('beforeunload',e=>{
+  if(active?.ready&&!active.uncertain&&(dirty(active)||active.saving)){e.preventDefault();e.returnValue=''}
+ });
+ window.addEventListener('pagehide',()=>{
+  away=true;user=null;
+  window.BasecampAccess?.bind(null);
+  clear();
+ });
+ window.addEventListener('pageshow',e=>{
+  if(e.persisted){away=false;account(auth.currentUser)}
+ });
+ onAuthStateChanged(auth,account,()=>{account(null);status('Can’t verify sign-in. Reload this page and try again.',true)});
+}
+async function initialize(){
+ try{
+  const [{initializeApp},authSdk,dbSdk]=await Promise.all([
+   import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+   import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+   import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
+  ]);
+  const app=production?initializeApp(CONFIG):initializeApp(CONFIG,'basecamp-planner-preview-11');
+  const auth=production?authSdk.getAuth(app):authSdk.initializeAuth(app,{persistence:authSdk.browserSessionPersistence,popupRedirectResolver:authSdk.browserPopupRedirectResolver});
+  if(production)try{await authSdk.getRedirectResult(auth)}catch{status('Sign-in didn’t finish. Try again.',true)}
+  start(app,auth,authSdk,dbSdk);
+ }catch{status('Sign-in is unavailable. Check your connection and reload this page.',true)}
+}
+initialize();
