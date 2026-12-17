@@ -1,0 +1,24 @@
+name: Basecamp 6.0.37 Evening recap and tomorrow outlook
+on:
+  push:
+    branches: [beta-intelligence-6.0.37-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release637.cjs review/test-email-auth637.cjs review/test-beta-onboarding.cjs review/test-guide637.cjs review/test-starter637.cjs review/test-briefing637.cjs review/test-notice-preferences637.cjs review/test-notice-actions637.cjs review/test-home-ai637.cjs review/test-workout-import637.cjs review/test-train-preview637.cjs review/test-notice-snooze637.cjs review/test-adaptive-briefing637.cjs review/test-evening-briefing637.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-637
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-637/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions637.cjs
+      - run: node --test backend-637/intelligence-alpha/*.test.cjs
