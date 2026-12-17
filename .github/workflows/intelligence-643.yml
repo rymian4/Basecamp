@@ -1,0 +1,25 @@
+name: Basecamp 6.0.43 Distinct Intelligence and context-aware actions
+on:
+  push:
+    branches: [beta-intelligence-6.0.43-ui]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-release643.cjs review/test-email-auth643.cjs review/test-beta-onboarding.cjs review/test-guide643.cjs review/test-starter643.cjs review/test-briefing643.cjs review/test-notice-preferences643.cjs review/test-notice-actions643.cjs review/test-home-ai643.cjs review/test-workout-import643.cjs review/test-train-preview643.cjs review/test-notice-snooze643.cjs review/test-adaptive-briefing643.cjs review/test-evening-briefing643.cjs review/test-personal-insights643.cjs review/test-beta-experience643.cjs review/test-demo643.cjs review/test-day-pulse643.cjs review/test-notification-center643.cjs review/test-contextual-launch643.cjs
+      - run: node review/demo-browser643.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'fd06c0b99c91906f32828962545139c33d910854'
+          path: backend-643
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-643/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions643.cjs
+      - run: node --test backend-643/intelligence-alpha/*.test.cjs
