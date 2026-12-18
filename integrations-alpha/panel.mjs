@@ -34,7 +34,7 @@ export function mountIntegrationPanel({doc,service,profile,onSwitch,onCalendar=(
   }
   if(def.kind==='calendar'){const calendars=button('Manage calendars',()=>{dialog.close();onCalendar()});calendars.dataset.calendars=id;actions.append(calendars)}
   card.append(actions);
-  if(id==='calendar'){const link=elem('a','alpha-probe-link','Private Apple Calendar test');link.href='./apple-probe.html';card.append(link)}
+  if(id==='calendar'){const link=elem('a','alpha-probe-link','Manage private Apple Calendar');link.href='./apple-sync.html';card.append(link)}
   return card
  }
  function render(){

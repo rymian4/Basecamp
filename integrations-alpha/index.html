@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#243447">
 
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>Basecamp · Integrations Alpha 12.2</title>
+<title>Basecamp · Integrations Alpha 12.2.1</title>
 
 
 
@@ -186,7 +186,7 @@ body.demo.viewing>header{display:flex!important;justify-content:space-between;pa
 #demo-ai-dialog .demo-destinations{display:flex;gap:7px;flex-wrap:wrap}
 </style></head>
 <body class="demo viewing" data-demo="true" data-release="6.1.10" data-editor-hash="11ee082381568a2134fa772bf9365f1033b0806e9eb0a4b39018f8aebb1741ff">
-<header><div id="demo-banner"><strong>Alpha 12.2 <small>· Test only</small></strong><button id="alpha-open" type="button">Connections</button><a href="../">Exit</a></div></header>
+<header><div id="demo-banner"><strong>Alpha 12.2.1 <small>· Test only</small></strong><button id="alpha-open" type="button">Connections</button><a href="../">Exit</a></div></header>
 <div id="bc-top-edge" data-native-theme="slate" class="bc-native-edge" aria-hidden="true"></div><p id="demo-status" role="status">Opening your Alpha test planner…</p><div id="preview" hidden></div>
 <dialog id="activity-dialog"><h2>Alpha test details</h2><p>This is an isolated Alpha test profile. Changes stay in this browser tab and never reach your real Basecamp account.</p><p id="demo-save" role="status">Ready</p><button type="button" id="demo-personalize">Test profile settings</button><button type="button" id="demo-reset-details">Reset this test profile</button><footer><button type="button" class="primary" id="demo-done">Done</button></footer></dialog>
 <dialog id="demo-ai-dialog" aria-labelledby="demo-ai-title"><h2 id="demo-ai-title">Intelligence</h2><p>Alpha preview · No AI service is contacted. Explore the kinds of questions and actions available in the real app.</p>
@@ -211,7 +211,7 @@ body.demo.viewing>header{display:flex!important;justify-content:space-between;pa
  <div class="alpha-sheet-head"><h2 id="cal-title">Calendars</h2><button id="cal-done" type="button">Done</button></div>
  <div class="alpha-sheet-body">
   <p class="alpha-notice">Sample calendars and local snapshots stay in this sandbox. The separate owner-only Apple test can read private calendars once the backend is available.</p>
-  <a class="alpha-probe-link" href="./apple-probe.html">Open private Apple Calendar test</a><div class="cal-actions"><button type="button" id="cal-connect">Connections</button><button type="button" class="alpha-primary" id="cal-import-open">Import .ics file</button></div>
+  <a class="alpha-probe-link" href="./apple-sync.html">Manage private Apple Calendar connection</a><div class="cal-actions"><button type="button" id="cal-connect">Connections</button><button type="button" class="alpha-primary" id="cal-import-open">Import .ics file</button></div>
   <section id="cal-import" hidden aria-labelledby="cal-import-title">
    <h3 id="cal-import-title">Import calendar snapshot</h3><p>Export one calendar from Apple Calendar on a Mac (File → Export → Export), then select its .ics file. Do not make a private calendar public. Imports stay in memory until reload or profile switch.</p>
    <label for="cal-file">Calendar file</label><input id="cal-file" type="file" accept=".ics,text/calendar">

@@ -1,0 +1,7 @@
+.connected-mark{font-size:13px;font-weight:700;color:#21654f;background:#e7f4ee;border-radius:20px;padding:4px 9px;white-space:nowrap}
+#sync-status{font-weight:650;color:#1f527f;padding:0 3px;overflow-wrap:anywhere}
+#sync-retry,#sync-clear,#sync-disconnect{margin-top:12px}
+.actions{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1 1 125px}.actions .primary{width:auto}
+button.danger{color:#9b3543;border-color:#e4bbc1}.confirm{margin-top:10px;border-radius:10px;background:#fff4f5;padding:10px}
+.sync-source{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #e1e7ef}.sync-source label{display:flex;align-items:center;gap:8px;margin:0;flex:1;min-width:0;overflow-wrap:anywhere;min-height:44px}.sync-source input{width:20px;height:20px;accent-color:#245c9c;flex:none}.sync-source select{min-height:44px;max-width:100px;border:1px solid #c2d1e4;border-radius:8px;background:white;color:#1d2b3b;font:inherit;font-size:14px;padding:5px}
+.event{display:flex;align-items:flex-start;gap:9px}.event-dot{width:9px;height:9px;border-radius:50%;flex:none;margin-top:7px}.event-info{min-width:0;flex:1}
