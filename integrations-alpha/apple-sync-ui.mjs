@@ -6,12 +6,12 @@ function validate(s){
  if(s?.available!==true||!['12.2.1','12.2.2'].includes(s.version)||s.mode!==mode||s.provider!=='apple'||typeof s.connected!=='boolean'||typeof s.cleanupPending!=='boolean'||typeof s.revision!=='string'||!/^(0|[1-9][0-9]{0,15})$/.test(s.revision)||!Array.isArray(s.calendars)||s.calendars.length>60||!s.calendars.every(c=>idOk(c?.id)&&c.provider==='apple'&&typeof c.name==='string'&&c.name.length<=100)||!Array.isArray(s.selected)||s.selected.length>3||!s.selected.every(c=>s.calendars.some(x=>x.id===c.id)&&Object.hasOwn(palette,c.color)))throw Error('Unsupported status');
  return s
 }
-export function mountAppleSync({doc,auth,call,initiallyVisible=true}){
+export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=()=>{},onInvalidate=()=>{},onRevoke=()=>{}}){
  const by=id=>doc.getElementById('sync-'+id),node=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
  let user=null,state=null,busy=false,generation=0,confirm=false,active=initiallyVisible,snapshot=null;
  const tell=s=>{by('status').textContent=s};
- const clearEvents=()=>{snapshot=null;by('events').replaceChildren();by('updated').textContent='';by('warnings').textContent='';by('warnings').hidden=true};
- const clearPrivate=()=>{state=null;confirm=false;by('capabilities').hidden=true;by('apple-email').value='';by('apple-password').value='';by('consent').checked=false;by('login-email').value='';by('login-password').value='';by('sources').replaceChildren();if(by('manage'))by('manage').open=false;clearEvents()};
+ const clearEvents=(preserveSummary=false)=>{if(!preserveSummary)onInvalidate();snapshot=null;by('events').replaceChildren();by('updated').textContent='';by('warnings').textContent='';by('warnings').hidden=true};
+ const clearPrivate=(preserveSummary=false)=>{state=null;confirm=false;by('capabilities').hidden=true;by('apple-email').value='';by('apple-password').value='';by('consent').checked=false;by('login-email').value='';by('login-password').value='';by('sources').replaceChildren();if(by('manage'))by('manage').open=false;clearEvents(preserveSummary)};
  const selection=()=>[...by('sources').querySelectorAll('input:checked')].map(x=>({id:x.value,color:x.closest('.sync-source').querySelector('select').value}));
  function controls(){
   by('auth').hidden=!active||!!user;by('owner').hidden=!active||!user;by('credentials').hidden=!active||!state||state.connected||state.cleanupPending;
@@ -49,7 +49,7 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true}){
    return {...source,selected:true,color:palette[chosen.color],mode:'private-test',events:s.events}
   });
   clearEvents();snapshot={sources,refreshedAt:Date.now()};
-  renderAgenda();
+  renderAgenda();onSnapshot(snapshot);
   const notices=[];if(state.version==='12.2.1')notices.push('Calendar backend update pending; recurring events are not expanded yet.');else if(limited)notices.push('Apple returned a limited calendar read.');if(recurring)notices.push(recurring+' recurring '+(recurring===1?'entry':'entries')+' could not be expanded.');if(unsupported)notices.push(unsupported+' unsupported '+(unsupported===1?'entry':'entries')+' omitted.');by('warnings').textContent=notices.join(' ');by('warnings').hidden=!notices.length;
  }
  function renderAgenda(){
@@ -73,11 +73,11 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true}){
  }
  function refreshPayload(){const payload={op:'refresh',revision:state.revision};if(state.version==='12.2.2'){try{const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;if(timeZone)payload.timeZone=timeZone}catch{}}return payload}
  async function run(payload,{auto=false,message='Checking connection…'}={}){
-  if(busy||!user||!active)return;const ver=++generation;busy=true;controls();tell(message);
+  if(busy||!user||!active)return;const ver=++generation;busy=true;onInvalidate();if(payload.op==='disconnect')onRevoke();controls();tell(message);
   try{
    const response=await call(payload);if(ver!==generation)return;
    if(payload.op==='refresh'){render(response);tell('Calendars refreshed.');return}
-   clearEvents();show(response,payload.op);
+   clearEvents();show(response,payload.op);if(!state.connected)onRevoke();
    tell(state.cleanupPending?'Connection cleanup needed.':state.connected?(state.selected.length?'Calendars saved.':'Connected. Choose calendars to display.'):(payload.op==='disconnect'?'Disconnected. Revoke the dedicated password in your Apple Account.':'Owner verified. Ready to connect.'));
    if(auto&&state.connected&&state.selected.length){busy=false;controls();await run(refreshPayload(),{message:'Refreshing calendars…'})}
   }catch(e){
@@ -90,10 +90,10 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true}){
   }finally{if(ver===generation){busy=false;controls()}}
  }
  function status(){if(!user||busy||!active)return;clearPrivate();void run({op:'status'},{auto:true})}
- function authChange(next){generation++;user=next;busy=false;clearPrivate();by('login-password').value='';by('account').textContent=user&&active?'Signed in as '+(user.email||'Basecamp owner'):'';controls();if(!active)return;if(user)status();else tell('Sign in to check the private connection.')}
+ function authChange(next){onRevoke();generation++;user=next;busy=false;clearPrivate();by('login-password').value='';by('account').textContent=user&&active?'Signed in as '+(user.email||'Basecamp owner'):'';controls();if(!active)return;if(user)status();else tell('Sign in to check the private connection.')}
  by('google').onclick=async()=>{if(!active||busy)return;busy=true;controls();try{await auth.google()}catch{tell('Google sign-in did not complete.')}finally{if(!user){busy=false;controls()}}};
  by('login-form').onsubmit=async e=>{e.preventDefault();if(busy||!active)return;const address=by('login-email').value,password=by('login-password').value;by('login-password').value='';busy=true;controls();try{await auth.email(address,password)}catch{tell('Basecamp sign-in did not complete.')}finally{if(!user){busy=false;controls()}}};
- by('signout').onclick=async()=>{generation++;clearPrivate();controls();try{await auth.signout()}catch{tell('Sign-out did not complete. Close this page to discard the session.')}};
+ by('signout').onclick=async()=>{onRevoke();generation++;clearPrivate();controls();try{await auth.signout()}catch{tell('Sign-out did not complete. Close this page to discard the session.')}};
  by('retry').onclick=status;by('consent').onchange=controls;if(by('range'))by('range').onchange=renderAgenda;
  by('connect-form').onsubmit=e=>{e.preventDefault();if(!state||state.connected||busy||!by('consent').checked)return;const email=by('apple-email').value.trim(),password=by('apple-password').value;by('apple-password').value='';if(!/^[a-z]{4}(?:-[a-z]{4}){3}$/i.test(password)){tell('Use the Apple-generated app-specific password.');return}by('apple-email').value='';by('consent').checked=false;void run({op:'connect',revision:state.revision,email,password,consent:true},{message:'Verifying and saving your connection…'})};
  by('save').onclick=()=>void run({op:'select',revision:state.revision,selected:selection()},{auto:true,message:'Saving calendar selection…'});
@@ -102,7 +102,7 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true}){
  by('disconnect').onclick=()=>{confirm=true;controls()};by('cancel').onclick=()=>{confirm=false;controls()};
  const disconnect=()=>void run({op:'disconnect',revision:state.revision,confirmed:true},{message:'Removing stored connection…'});
  by('confirm-disconnect').onclick=disconnect;by('cleanup-retry').onclick=()=>{if(state.connected){if(by('manage'))by('manage').open=true;confirm=true;controls();by('confirm').scrollIntoView({block:'center'})}else disconnect()};
- by('clear').onclick=()=>{clearEvents();tell('Events cleared. Connection remains saved.')};
+ by('clear').onclick=()=>{onRevoke();clearEvents();tell('Events cleared. Connection remains saved.')};
  auth.observe(authChange);
- return {leave(){active=false;generation++;clearPrivate();busy=false;by('account').textContent='';if(by('calendar-count'))by('calendar-count').textContent='';tell('Calendar view closed.');controls()},restore(){if(active)return;active=true;by('account').textContent=user?'Signed in as '+(user.email||'Basecamp owner'):'';controls();if(user)status();else tell('Sign in to check the private connection.')}}
+ return {leave(){active=false;generation++;clearPrivate(true);busy=false;by('account').textContent='';if(by('calendar-count'))by('calendar-count').textContent='';tell('Calendar view closed.');controls()},restore(){if(active)return;active=true;by('account').textContent=user?'Signed in as '+(user.email||'Basecamp owner'):'';controls();if(user)status();else tell('Sign in to check the private connection.')}}
 }

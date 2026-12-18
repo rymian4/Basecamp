@@ -1,12 +1,12 @@
 import {agenda,dayKey,parseCalendarSnapshot} from './calendars.mjs';
-import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.3';
+import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.4';
 const friendlyDay=day=>new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 const friendlyTime=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
-export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{}}){
+export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{},onSummary=()=>{}}){
  const by=id=>doc.getElementById(id),dialog=by('alpha-calendars'),importPanel=by('cal-import'),file=by('cal-file'),name=by('cal-name'),preview=by('cal-preview'),confirm=by('cal-import-confirm'),feedback=by('cal-feedback');
  const el=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
  const tell=(s='')=>{feedback.textContent=s};
- const live=createLiveCalendarFrame({doc,win:doc.defaultView,host:by('cal-live-host')});
+ const live=createLiveCalendarFrame({doc,win:doc.defaultView,host:by('cal-live-host'),onSummary});
  let view='live';
  function setView(next){
   view=next==='samples'?'samples':'live';const showLive=view==='live';dialog.querySelector('.alpha-sheet-body').scrollTop=0;

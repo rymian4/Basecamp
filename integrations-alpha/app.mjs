@@ -1,22 +1,37 @@
+import {calendarAnswer,validateCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs';
 import {releaseEditor} from '../releases/6.1.10/alpha-connected.js';
 import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';
 import {mountReleaseNotes} from '../releases/6.1.10/release-notes.js';
 import {readPlanner,equal,proposedPlanner} from '../releases/6.1.10/alpha-sync.js';
 import {encodePlanner} from '../releases/6.1.10/alpha-codec.js';
-import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.2.3';
+import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.2.4';
 import {createAlphaSession} from './store.mjs';
-import {mountIntegrationPanel} from './panel.mjs?v=12.2.3';
+import {mountIntegrationPanel} from './panel.mjs?v=12.2.4';
 import {createCalendarStore} from './calendars.mjs';
-import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.3';
+import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.4';
 import {readGuideState,dismissGuide,setShellTheme,GUIDE_IDS,readLaunchRoute} from '../releases/6.1.10/guide.js';
 import {readNotices,saveNotices,readSnoozes,setNoticeSnooze} from '../releases/6.1.10/briefing.js';
 const by=id=>document.getElementById(id),DEMO_UID=activeProfile(sessionStorage),demo=createAlphaSession(sessionStorage,DEMO_UID);
 const connections=createConnectionService({storage:sessionStorage,profile:DEMO_UID});
 const calendarStore=createCalendarStore({profile:DEMO_UID,device:demo.device,connections});
 const integrations=mountIntegrationPanel({doc:document,service:connections,profile:DEMO_UID,onCalendar:(view)=>calendars.open(view),onSwitch:id=>{selectProfile(sessionStorage,id);location.reload()},onClose:()=>post({type:'focus'})});
-const calendars=mountCalendarPanel({doc:document,store:calendarStore,onConnections:()=>integrations.open(),onClose:()=>post({type:'focus'})});
+const calendars=mountCalendarPanel({doc:document,store:calendarStore,onConnections:()=>integrations.open(),onClose:()=>post({type:'focus'}),onSummary:setCalendarSummary});
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-let frame,port,planner,ready=false,failed=false;
+let frame,port,planner,ready=false,failed=false,calendarSummary=null,calendarExpiry=null,answerKind='';
+function setCalendarSummary(value){
+ clearTimeout(calendarExpiry);calendarSummary=null;
+ try{calendarSummary=validateCalendarSummary(value)}catch{}
+ const s=calendarSummary;
+ post({type:'alpha-calendar-home',summary:s?.home?{at:s.at,day:s.day,...s.home}:null});
+ if(answerKind.startsWith('calendar')){by('demo-answer').textContent=calendarAnswer(s,answerKind);by('demo-answer').hidden=false}
+ if(s)calendarExpiry=setTimeout(()=>setCalendarSummary(null),Math.max(0,Math.min(s.at+SUMMARY_TTL-Date.now(),new Date(new Date().setHours(24,0,0,0)).valueOf()-Date.now())));
+}
+window.addEventListener('pagehide',()=>{setCalendarSummary(null);by('demo-answer').textContent='';by('demo-answer').hidden=true;answerKind=''});
+document.addEventListener('visibilitychange',()=>{if(calendarSummary){try{validateCalendarSummary(calendarSummary)}catch{setCalendarSummary(null)}}});
+by('demo-ai-dialog').addEventListener('close',()=>{by('demo-answer').textContent='';by('demo-answer').hidden=true;answerKind=''});
+function openCalendarFrom(id){by(id).close();calendars.open()}
+by('demo-ai-calendar').onclick=()=>openCalendarFrom('demo-ai-dialog');
+by('demo-access-calendar').onclick=()=>openCalendarFrom('demo-access-dialog');
 const releaseNotes=mountReleaseNotes(document,{build:'6.1.10',onClose:()=>post({type:'focus'}),onTour:()=>post({type:'home-grid-tour'})});
 const saveStatus=t=>{by('demo-save').textContent=t};
 function fail(t='The Alpha test planner could not open. Reload or reset this test profile in Alpha test details.'){failed=true;ready=false;frame?.remove();port?.close();by('preview').hidden=true;by('demo-status').hidden=false;by('demo-status').textContent=t;}
@@ -24,11 +39,12 @@ function reset(){if(confirm('Reset this Alpha test profile and its test connecti
 by('demo-reset-details').onclick=reset;by('alpha-open').onclick=()=>integrations.open();
 by('demo-done').onclick=()=>by('activity-dialog').close();
 by('demo-personalize').onclick=()=>{by('activity-dialog').close();integrations.open()};
-by('demo-ai-done').onclick=()=>{by('demo-ai-dialog').close();port?.postMessage({type:'focus'})};
+by('demo-ai-done').onclick=()=>{by('demo-ai-dialog').close();by('demo-answer').textContent='';by('demo-answer').hidden=true;answerKind='';port?.postMessage({type:'focus'})};
 for(const b of document.querySelectorAll('[data-destination]'))b.onclick=()=>{by('demo-ai-dialog').close();port?.postMessage({type:'navigate',destination:b.dataset.destination})};
 for(const b of document.querySelectorAll('[data-prompt]'))b.onclick=()=>{
  const answer=by('demo-answer'),kind=b.dataset.prompt,log=planner?.workoutLogs?.[localDay()];
- answer.textContent=kind==='train'?(log?.title?'Your demo workout today is '+log.title+'. Open Train to view it.':'There is no workout planned today. Open Train to create a template or choose one.'):kind==='tasks'?(Object.values(planner?.todoItems||{}).some(x=>x?.type==='task')?'You have tasks in your demo planner. Open Tasks to review your current list.':'Your demo has no to-dos yet. Open Tasks to add your first one.'):'Open Nutrition to log a meal, create a reusable meal or build a grocery list.';
+ answerKind=kind;
+ answer.textContent=kind.startsWith('calendar')?calendarAnswer(calendarSummary,kind):kind==='train'?(log?.title?'Your demo workout today is '+log.title+'. Open Train to view it.':'There is no workout planned today. Open Train to create a template or choose one.'):kind==='tasks'?(Object.values(planner?.todoItems||{}).some(x=>x?.type==='task')?'You have tasks in your demo planner. Open Tasks to review your current list.':'Your demo has no to-dos yet. Open Tasks to add your first one.'):'Open Nutrition to log a meal, create a reusable meal or build a grocery list.';
  answer.hidden=false;
 };
 const choices=[['fitness','Fitness'],['nutrition','Nutrition'],['activity','Activity'],['life','Tasks & habits'],['goals','Goals'],['profile','Profile & setup']];
@@ -49,7 +65,7 @@ window.addEventListener('message',event=>{
  port.onmessage=({data:msg})=>{
   if(failed)return;
   if(!ready){if(msg?.type!=='ready'||!equal(msg.data,planner))return fail();ready=true;by('demo-status').hidden=true;by('preview').hidden=false;setShellTheme(document,planner.preferences?.theme||'slate');
-   const url=new URL(location.href),start=url.searchParams.get('bc-guide')==='1';const route=readLaunchRoute(url);if(route)post({type:'navigate',destination:route});post({type:'guide-init',dismissed:readGuideState(demo.device,DEMO_UID),start});syncNotices();syncAutomation();post({type:'status',state:'connected'});if(start||url.searchParams.has('bc-open')){url.searchParams.delete('bc-guide');url.searchParams.delete('bc-open');try{history.replaceState(null,'',url.href)}catch{}}return;}
+   const url=new URL(location.href),start=url.searchParams.get('bc-guide')==='1';const route=readLaunchRoute(url);if(route)post({type:'navigate',destination:route});post({type:'guide-init',dismissed:readGuideState(demo.device,DEMO_UID),start});syncNotices();syncAutomation();setCalendarSummary(calendarSummary);post({type:'status',state:'connected'});if(start||url.searchParams.has('bc-open')){url.searchParams.delete('bc-guide');url.searchParams.delete('bc-open');try{history.replaceState(null,'',url.href)}catch{}}return;}
   if(!msg||typeof msg!=='object')return;
   if(msg.type==='edit'){
    try{const next=proposedPlanner(planner,planner,msg.data,planner);demo.save(encodePlanner(next));planner=next;setShellTheme(document,planner.preferences?.theme||'slate');saveStatus('Alpha test changes saved locally.');post({type:'status',state:'connected'});}
@@ -76,7 +92,7 @@ async function open(){
  try{const data=demo.read()||demo.start();planner=readPlanner({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
   const response=await fetch('../planner-6.1.10.json',{credentials:'omit',redirect:'error'});if(!response.ok)throw Error();
   const html=addIntegrationSettings(await releaseEditor(await response.text()));
-  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.3 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
+  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.4 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
   setTimeout(()=>{if(!ready&&!failed)fail()},25000);
  }catch{fail()}
 }

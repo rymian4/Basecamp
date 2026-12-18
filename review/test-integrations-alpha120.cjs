@@ -53,7 +53,7 @@ test('verified production planner composes alpha-only settings and sandbox boots
  const {releaseEditor}=await import('../releases/6.1.10/alpha-connected.js');
  const base=await releaseEditor(fs.readFileSync('planner-6.1.10.json','utf8')),html=m.addIntegrationSettings(base);
  assert.equal((html.match(/id="bc-integrations-alpha"/g)||[]).length,1);assert.doesNotMatch(base,/bc-integrations-alpha/);
- assert.match(html,/Alpha 12\.2\.3 · 6\.1\.10 base/);assert.match(html,/send\(\{type:"integrations-open"\}\)/);
+ assert.match(html,/Alpha 12\.2\.4 · 6\.1\.10 base/);assert.match(html,/send\(\{type:"integrations-open"\}\)/);
  const source=html.match(/<script id="private-source" type="text\/plain">([\s\S]*?)<\/script>/)[1];assert.doesNotThrow(()=>new vm.Script(source));
  const boot=html.match(/<\/script><script>(\(\(\)=>\{\s*const channel=[\s\S]*?)<\/script>/)[1];assert.doesNotThrow(()=>new vm.Script(boot));
  const shell=fs.readFileSync('integrations-alpha/index.html','utf8');assert.match(shell,/data-demo="true"/);assert.match(shell,/connect-src 'self'/);assert.match(shell,/noindex,nofollow/);
