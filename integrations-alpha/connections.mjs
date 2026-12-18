@@ -1,6 +1,6 @@
 import {installCalendarHome} from './calendar-home.mjs?v=12.2.9';
-// Alpha 12.3.1 sandbox only. No credentials, authorization URLs, or live API calls.
-export const ALPHA_VERSION='12.3.1';
+// Alpha 12.3.3 sandbox only. No credentials, authorization URLs, or live API calls.
+export const ALPHA_VERSION='12.3.3';
 export const MODE='mock';
 export const PROFILES=Object.freeze(['sample-a','sample-b']);
 const PREFIX='basecamp.sandbox.integrations.v12:';
@@ -83,6 +83,6 @@ export function addIntegrationSettings(html){
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-integrations-alpha").onclick=()=>{if(document.getElementById("v6-settings-dialog").open)toggleAppSettings();send({type:"integrations-open"})};');
  once('<div id="v6-life-modules">','<div id="v6-life-modules"><div class="home-card bc-life-calendar-card" id="bc-alpha-calendar-card"><div class="home-card-head"><h3>Calendar &amp; schedule</h3><button type="button" class="home-link" id="bc-alpha-calendar-open" aria-haspopup="dialog">Open calendar →</button></div><div data-bc-cal-life><p class="muted">Open Calendars to connect or enable your seven-day agenda.</p></div></div>');
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-alpha-calendar-open").onclick=()=>send({type:"calendar-open"});');
- once('App build 6.1.10','Alpha 12.3.1 · 6.1.10 base');
+ once('App build 6.1.10','Alpha 12.3.3 · 6.1.10 base');
  return installCalendarHome(html)
 }
