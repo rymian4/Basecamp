@@ -14,5 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm --prefix integrations-probe-backend install --ignore-scripts --no-fund --no-audit
+      - run: npm --prefix integrations-probe-backend audit --omit=dev --audit-level=moderate
       - run: npm --prefix integrations-probe-backend test
+      - run: node -e 'const f=require("./integrations-probe-backend/index.cjs"); if(typeof f.basecampAppleCalendarProbe!=="function") process.exit(1)'
       - run: node --check integrations-probe-backend/index.cjs
