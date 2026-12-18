@@ -35,3 +35,11 @@ test('mocked sign-in, store and product lookup, unknown values, and stale respon
  delay=true;$('product-form').fire('submit');await tick();await $('signout').onclick();release(data);await tick();
  assert.equal($('results').hidden,true);assert.equal($('products').textContent,'');assert.equal($('tools').hidden,true);
 });
+test('diagnostic hotfix shows safe provider errors but never arbitrary raw details',async()=>{
+ const {catalogErrorMessage}=await import('../integrations-alpha/kroger-catalog-ui.mjs');
+ const safe='Kroger rejected the API authorization. Check app credentials, environment, and registered APIs.';
+ assert.equal(catalogErrorMessage({code:'functions/unavailable',message:safe}),safe);
+ assert.equal(catalogErrorMessage({code:'functions/unavailable',message:'Kroger rejected the request (400).'}),'Kroger rejected the request (400).');
+ for(const message of ['raw provider token abc123','Kroger rejected the request (400). secret=abc123','https://api.kroger.com/private?token=abc123'])assert.doesNotMatch(catalogErrorMessage({code:'functions/unavailable',message}),/abc123/);
+ assert.doesNotMatch(catalogErrorMessage({code:'functions/permission-denied',message:safe}),/API authorization/);
+});
