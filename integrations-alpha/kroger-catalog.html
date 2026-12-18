@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#173756">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://basecamp-app-beta.firebaseapp.com https://us-central1-basecamp-app-beta.cloudfunctions.net; frame-src https://basecamp-app-beta.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Basecamp · Kroger catalog Alpha</title><link rel="stylesheet" href="./apple-probe.css"><link rel="stylesheet" href="./kroger-catalog.css?v=12.3.1"></head>
+<body><header><a href="./">‹ Integrations Alpha</a><strong>Basecamp</strong></header>
+<main>
+ <h1>King Soopers &amp; Kroger</h1><p class="intro">Groceries · Live catalog test</p>
+ <section class="notice"><strong>Read-only catalog</strong><p>Find stores and check reported product prices, availability and aisles. No retailer sign-in, grocery list edits, cart or purchases.</p></section>
+ <section id="catalog-auth" class="card"><h2>Sign in to Basecamp</h2><p>Use the verified owner account for this private Alpha.</p>
+  <button id="catalog-google" class="primary" type="button" disabled>Continue with Google</button>
+  <details><summary>Continue with email</summary><form id="catalog-email-form"><label for="catalog-email">Basecamp email</label><input id="catalog-email" type="email" autocomplete="username" required maxlength="254"><label for="catalog-password">Basecamp password</label><input id="catalog-password" type="password" autocomplete="current-password" required><button id="catalog-login" class="primary" type="submit" disabled>Sign in</button></form></details>
+ </section>
+ <section id="catalog-owner" class="card" hidden><div class="row"><div><h2>Private catalog access</h2><p id="catalog-account"></p></div><button id="catalog-signout" type="button">Sign out</button></div></section>
+ <section id="catalog-tools" hidden>
+  <section class="card">
+   <h2>Preferred store</h2><p>Enter a ZIP code to send a store search to Kroger.</p>
+   <form id="catalog-store-form"><label for="catalog-zip">ZIP code</label><input id="catalog-zip" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" required placeholder="5-digit ZIP"><button type="submit" id="catalog-find" class="primary">Find stores</button></form>
+   <div id="catalog-store-choice" hidden><label for="catalog-store">Store</label><select id="catalog-store"></select><p id="catalog-store-address" class="catalog-address"></p></div>
+  </section>
+  <section id="catalog-search-card" class="card" hidden><h2>Search groceries</h2><form id="catalog-product-form"><label for="catalog-term">Product</label><input id="catalog-term" type="search" minlength="2" maxlength="80" required placeholder="e.g. cinnamon toast crunch"><button id="catalog-search" class="primary" type="submit">Search this store</button></form></section>
+ </section>
+ <p id="catalog-status" role="status" aria-live="polite">Initializing secure test sign-in…</p>
+ <section id="catalog-results" class="card" hidden><div class="row"><h2>Products</h2><button id="catalog-clear" type="button">Clear</button></div><p id="catalog-read-at"></p><div id="catalog-products"></div><p class="foot">Prices and inventory are store-specific snapshots, not guarantees. Unreported fields are unknown. No purchase or cart action is available.</p></section>
+</main><script type="module" src="./kroger-catalog-app.mjs?v=12.3.1"></script></body></html>
