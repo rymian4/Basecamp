@@ -129,10 +129,10 @@ async function main(){
  await ev('document.getElementById("alpha-intelligence").click()',ctx);await until(()=>ev('document.getElementById("demo-ai-dialog").open'),'Intelligence opens after clear');
  await selector('[data-prompt="calendar-today"]');assert.match(await ev('document.getElementById("demo-answer").textContent'),/Calendar access is off/);await click('demo-ai-done');
  await ev('document.querySelector(".v6-home-customize").click()',ctx);
- await ev(`document.querySelector('[data-tile-id="c:calendar"] .bc-grid-select-tile').click();document.querySelector("[data-size=wide]").click();document.getElementById("bc-grid-save").click()`,ctx);
+ await ev(`document.querySelector('[data-tile-id="c:calendar"] .bc-grid-select-tile').click();document.querySelector("#bc-grid-sizes [data-size=wide]").click();document.getElementById("bc-grid-save").click()`,ctx);
  await until(()=>ev(tile+'?.dataset.bcSize==="wide"',ctx),'calendar widget resizes');
  assert.equal(await ev('sessionStorage.getItem("prod-sentinel")'),'untouched');
- console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, no data in opaque planner or storage, suspend and stale-response invalidation, sample isolation.');
+ console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, independent calendar permissions, Home gallery/resize/shortcut, local Intelligence, no titles in opaque planner or storage, suspend and stale-response invalidation, sample isolation.');
 
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();chrome?.kill();server?.close();setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true})}catch{}},1000)});
