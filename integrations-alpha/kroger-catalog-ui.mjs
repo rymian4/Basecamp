@@ -1,10 +1,29 @@
+// Surface only fixed, sanitized backend messages for provider troubleshooting.
+// Never expose arbitrary Firebase/provider response text, credentials or tokens.
+const PRIVATE_MESSAGE='Sign in with the verified Basecamp owner account.';
+const SAFE_PROVIDER_ERRORS=new Set([
+ 'Kroger application credentials are missing or invalid.',
+ 'Kroger rejected the API authorization. Check app credentials, environment, and registered APIs.',
+ 'Kroger API limit reached. Try again later.',
+ 'Kroger is temporarily unavailable.',
+ 'Kroger response exceeded the test limit.',
+ 'Kroger returned an unreadable response.',
+ 'Kroger returned invalid or incomplete JSON.',
+ 'Kroger request failed or timed out. No account or cart was changed.',
+ 'Kroger returned an invalid application token.',
+ 'Unexpected Kroger store response.',
+ 'Unexpected Kroger product response.'
+]);
+export function catalogErrorMessage(e){
+ if(e?.code==='functions/unavailable'&&typeof e.message==='string'&&(SAFE_PROVIDER_ERRORS.has(e.message)||/^Kroger rejected the request \([1-5][0-9]{2}\)\.$/.test(e.message)))return e.message;
+ return ({'functions/permission-denied':PRIVATE_MESSAGE,'functions/unauthenticated':PRIVATE_MESSAGE,'functions/resource-exhausted':'Catalog test limit reached. Try again later.','functions/invalid-argument':'Check the store or product search and try again.','functions/unavailable':'Kroger catalog is currently unavailable. Try again or check backend configuration.'})[e?.code]||'Unable to complete the catalog test. Try again.';
+}
 export function mountCatalog({doc,auth,call}){
  const $=id=>doc.getElementById('catalog-'+id),node=(tag,text,cls)=>{const el=doc.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el};
  let epoch=0,request=0,user=null,allowed=false,busy=false,stores=[],selected=null;
  const status=message=>{$('status').textContent=message};
- const privateMessage='Sign in with the verified Basecamp owner account.';
  // Never render provider raw messages, credentials, URLs or HTML.
- const failMessage=e=>({'functions/permission-denied':privateMessage,'functions/unauthenticated':privateMessage,'functions/resource-exhausted':'Catalog test limit reached. Try again later.','functions/invalid-argument':'Check the store or product search and try again.','functions/unavailable':'Kroger catalog is currently unavailable. Try again or check backend configuration.'})[e?.code]||'Unable to complete the catalog test. Try again.';
+ const failMessage=catalogErrorMessage;
  function clearProducts(){ $('products').replaceChildren();$('read-at').textContent='';$('results').hidden=true; }
  function clearStores(){stores=[];selected=null;$('store').replaceChildren();$('store-address').textContent='';$('store-choice').hidden=true;$('search-card').hidden=true;clearProducts();}
  function controls(){const enabled=allowed&&!busy;$('find').disabled=!enabled;$('zip').disabled=!enabled;$('store').disabled=!enabled;$('search').disabled=!enabled||!selected;$('term').disabled=!enabled||!selected;}
