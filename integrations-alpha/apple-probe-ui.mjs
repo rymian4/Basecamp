@@ -1,11 +1,18 @@
 import {agenda,dayKey} from './calendars.mjs';
-const safeError=e=>{
+export const safeError=(e,operation='availability')=>{
+ const detail=e?.details,stages=['event-read','calendar-discovery'],reasons=['network-or-timeout','provider-denied','provider-http','unsupported-response'];
+ if(stages.includes(detail?.stage)&&reasons.includes(detail?.reason)){
+  const step=detail.stage==='event-read'?'Apple event read':'Apple calendar discovery';
+  const explanation={'network-or-timeout':'could not reach Apple in time','provider-denied':'Apple denied the request','provider-http':'Apple returned an unexpected response','unsupported-response':'Apple returned an incomplete or unsupported response'}[detail.reason];
+  const status=Number.isInteger(detail.status)&&detail.status>=100&&detail.status<=599?' (HTTP '+detail.status+')':'';
+  return step+' failed: '+explanation+status+'. Try again or share this status.'
+ }
  const code=String(e?.code||'');
  if(code.endsWith('permission-denied')||code.endsWith('unauthenticated'))return 'Access denied or Apple rejected the credentials. Verify your Basecamp owner account and app-specific password.';
  if(code.endsWith('invalid-argument'))return 'Check your Apple Account email, app-specific password and selected calendars.';
  if(code.endsWith('resource-exhausted'))return 'Test limit reached. Wait before trying again or select fewer calendars.';
  if(code.endsWith('failed-precondition'))return 'The test is not configured or the calendar list changed. Check availability or discover again.';
- return 'The private test did not respond. The endpoint may not be deployed yet, or Apple may be temporarily unavailable.';
+ return operation==='read'?'Calendar discovery succeeded, but the selected event read did not complete. Try again or share this status.':'The private test did not respond. The endpoint may not be deployed yet, or Apple may be temporarily unavailable.';
 };
 function validCalendarList(value){
  return Array.isArray(value)&&value.length<=60&&new Set(value.map(s=>s?.id)).size===value.length&&value.every(s=>s&&typeof s.id==='string'&&/^[a-f0-9]{64}$/.test(s.id)&&typeof s.name==='string'&&s.name.length<=100&&s.provider==='apple');
@@ -83,7 +90,7 @@ export function mountAppleProbe({doc,auth,call}){
     if(!data.calendars.length){tell('No calendar collections were found.');return}
     renderSelection(data.calendars);tell(data.calendars.length+' calendars found. Choose which to read.');
    }else{renderResults(data);tell('Selected events loaded. Apple credential discarded.')}
-  }catch(e){if(ver===revision)tell(safeError(e))}
+  }catch(e){if(ver===revision)tell(safeError(e,op))}
   finally{if(ver===revision){busy=false;controls()}}
  };
  auth.observe(authChange);

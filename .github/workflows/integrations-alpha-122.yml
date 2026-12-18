@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test review/test-*6110.cjs review/test-beta-onboarding.cjs review/test-integrations-alpha12*.cjs
+      - run: node --test review/test-*6110.cjs review/test-beta-onboarding.cjs review/test-integrations-alpha12*.cjs review/test-apple-probe122.cjs
       - run: node review/integrations-browser121.cjs
       - run: node review/apple-probe-browser122.cjs
       - run: node review/demo-browser6110.cjs
