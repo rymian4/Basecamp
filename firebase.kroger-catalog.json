@@ -1,0 +1,1 @@
+{"functions":[{"source":"integrations-kroger-probe","codebase":"basecamp-kroger-catalog","runtime":"nodejs22","ignore":["node_modules",".git","firebase-debug*.log","*.test.cjs","README.md","cli.cjs"]}]}
