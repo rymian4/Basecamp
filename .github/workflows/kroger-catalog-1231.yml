@@ -1,0 +1,17 @@
+name: Kroger private catalog Alpha 12.3.1
+on:
+  push:
+    branches: [alpha-12.3-kroger-catalog-probe]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test integrations-kroger-probe/*.test.cjs review/test-kroger-catalog-ui.cjs
+      - run: node --check integrations-kroger-probe/index.cjs
+      - run: bash -n integrations-kroger-probe/deploy-owner-catalog.sh
