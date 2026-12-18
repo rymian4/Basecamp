@@ -1,4 +1,4 @@
-name: Alpha 12.2.1 isolated Apple sync backend
+name: Alpha 12.2.2 isolated Apple sync backend
 on:
   push:
     branches: [alpha-12.2-apple-backend]
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: for f in dav.cjs snapshot.mjs guard.cjs; do cmp integrations-probe-backend/$f integrations-sync-backend/$f; done
+      - run: cmp integrations-probe-backend/guard.cjs integrations-sync-backend/guard.cjs
       - run: npm --prefix integrations-sync-backend ci --ignore-scripts --no-fund --no-audit
       - run: npm --prefix integrations-sync-backend audit --omit=dev --audit-level=moderate
       - run: npm --prefix integrations-sync-backend test

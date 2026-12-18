@@ -1,7 +1,7 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const {verifyOwner,requestData,createLimiter,GateError}=require('./guard.cjs');
-const VERSION='12.2.1',MODE='persistent-owner-alpha';
+const VERSION='12.2.2',CONSENT_VERSION='12.2.1',MODE='persistent-owner-alpha';
 const PALETTE=['blue','teal','gold','purple','red'];
 const fail=(code,message)=>{throw new GateError(code,message)};
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
@@ -16,7 +16,7 @@ function validateStored(s,ownerUid){
  if(s==null)return null;
  if(!record(s)||s.schema!==1||s.ownerUid!==ownerUid||s.provider!=='apple'||typeof s.connected!=='boolean'||typeof s.connectionId!=='string')fail('failed-precondition','Stored connection does not match this owner.');
  if(!s.connected)return s;
- if(s.consentVersion!==VERSION||!validCalendars(s.calendars)||!validSelected(s.selected,s.calendars))fail('failed-precondition','Stored connection is invalid.');
+ if(s.consentVersion!==CONSENT_VERSION||!validCalendars(s.calendars)||!validSelected(s.selected,s.calendars))fail('failed-precondition','Stored connection is invalid.');
  requestData({op:'discover',email:s.email,password:s.password,consent:true});
  return s
 }
@@ -29,6 +29,9 @@ function parse(data){
  }
  if(data.op==='select'&&exact(data,['op','revision','selected'])&&Array.isArray(data.selected)&&data.selected.length<=3)return data;
  if(['refresh','rediscover'].includes(data.op)&&exact(data,['op','revision']))return data;
+ if(data.op==='refresh'&&exact(data,['op','revision','timeZone'])&&typeof data.timeZone==='string'&&data.timeZone.length<=100&&/^[A-Za-z0-9_+\/-]+$/.test(data.timeZone)){
+  try{const timeZone=new Intl.DateTimeFormat('en',{timeZone:data.timeZone}).resolvedOptions().timeZone;return {op:data.op,revision:data.revision,timeZone}}catch{fail('invalid-argument','Choose a valid viewer timezone.')}
+ }
  if(data.op==='disconnect'&&exact(data,['op','revision','confirmed'])&&data.confirmed===true)return data;
  fail('invalid-argument','Choose a valid connection action.')
 }
@@ -50,7 +53,7 @@ function makeSync({ownerUid,lookup,store,adapter,clock=()=>Date.now(),limit=crea
    if(await store.cleanupPending(s.revision))fail('failed-precondition','Remove the previous connection before connecting again.');
    limit();const {email,password}=data,calendars=await adapter.listCalendars({email,password});
    if(!validCalendars(calendars)||!calendars.length)fail('failed-precondition','No supported Apple calendars were discovered.');
-   return save({schema:1,ownerUid:uid.trim(),provider:'apple',connectionId:randomUUID(),connected:true,consentVersion:VERSION,email,password,calendars,selected:[],connectedAt:new Date(clock()).toISOString()})
+   return save({schema:1,ownerUid:uid.trim(),provider:'apple',connectionId:randomUUID(),connected:true,consentVersion:CONSENT_VERSION,email,password,calendars,selected:[],connectedAt:new Date(clock()).toISOString()})
   }
   if(!credentials)fail('failed-precondition','Connect Apple Calendar first.');
   if(data.op==='select'){
@@ -63,7 +66,7 @@ function makeSync({ownerUid,lookup,store,adapter,clock=()=>Date.now(),limit=crea
    return save({...r,calendars,selected:r.selected.filter(c=>calendars.some(x=>x.id===c.id))})
   }
   if(!r.selected.length)fail('failed-precondition','Select calendars before refreshing.');
-  limit();const result=await adapter.readCalendars({...credentials,calendarIds:r.selected.map(x=>x.id)});
+  limit();const result=await adapter.readCalendars({...credentials,calendarIds:r.selected.map(x=>x.id),...(data.timeZone?{timeZone:data.timeZone}:{})});
   if((await store.meta()).revision!==s.revision)fail('aborted','Connection changed. Check its current status before trying again.');
   // The adapter only returns sanitized event data from selected sources.
   return {mode:MODE,revision:s.revision,sources:result.sources,range:result.range}

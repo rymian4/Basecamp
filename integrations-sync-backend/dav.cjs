@@ -102,20 +102,27 @@ function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
  async function listCalendars({email,password}){
   const signal=AbortSignal.timeout(30000);return (await discover(credentials(email,password),signal)).map(publicSource)
  }
- async function readCalendars({email,password,calendarIds}){
-  const auth=credentials(email,password),signal=AbortSignal.timeout(42000),sources=await discover(auth,signal);
+ async function readCalendars({email,password,calendarIds,timeZone}){
+  const auth=credentials(email,password),signal=AbortSignal.timeout(60000),sources=await discover(auth,signal);
   const selected=calendarIds.map(id=>sources.find(x=>x.id===id));if(selected.some(s=>!s))throw new ProbeError('failed-precondition','Calendar list changed. Discover calendars again.');
   const now=new Date(clock());if(!Number.isFinite(now.valueOf()))throw invalidResponse();
   const start=new Date(now);start.setUTCHours(0,0,0,0);start.setUTCDate(start.getUTCDate()-1);
   const end=new Date(start);end.setUTCDate(end.getUTCDate()+9);
   const stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
   // RFC 4791: calendar-query is in the CalDAV namespace, not DAV.
-  const report=xml('C:calendar-query','<D:prop><D:getetag/><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="'+stamp(start)+'" end="'+stamp(end)+'"/></C:comp-filter></C:comp-filter></C:filter>');
+  const bounds='start="'+stamp(start)+'" end="'+stamp(end)+'"';
+  const report=expanded=>xml('C:calendar-query','<D:prop><D:getetag/>'+(expanded?'<C:calendar-data><C:expand '+bounds+'/></C:calendar-data>':'<C:calendar-data/>')+'</D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range '+bounds+'/></C:comp-filter></C:comp-filter></C:filter>');
   const {parseCalendarSnapshot}=await import('./snapshot.mjs');
   const result=[];let total=0;
   // Fetch only selected collections. No PUT, POST, DELETE, scheduling, or edits.
   for(const source of selected){
-   const r=await request('REPORT',source.url,report,1,auth,signal);
+   let r,expanded=true;
+   try{r=await request('REPORT',source.url,report(true),1,auth,signal)}catch(error){
+    // Only explicit unsupported-query responses warrant one ordinary read retry.
+    // Never retry auth denial, timeout, invalid redirects, or malformed data.
+    if(error?.details?.reason!=='provider-http'||![400,422,501].includes(error.details.status))throw error;
+    expanded=false;r=await request('REPORT',source.url,report(false),1,auth,signal)
+   }
    const warnings={recurring:0,unsupported:0,cancelled:0,duplicate:0};const events=[];const seen=new Set();
    for(const item of children(r.tree,DAV,'response')){
     const data=prop(item,CAL,'calendar-data')?.text;if(!data)continue;
@@ -123,12 +130,12 @@ function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
     if(!remoteHref){warnings.unsupported++;continue}
     const resource=opaqueId(appleURL(remoteHref,r.url));if(seen.has(resource)){warnings.duplicate++;continue}seen.add(resource);
     try{
-     const parsed=parseCalendarSnapshot(data);
+     const parsed=parseCalendarSnapshot(data,{expanded,timeZone,range:{start:start.valueOf(),end:end.valueOf()}});
      for(const k of Object.keys(warnings))warnings[k]+=parsed.warnings[k];
      for(const e of parsed.events){events.push({...e,id:resource+':'+e.id});if(++total>600)throw new ProbeError('resource-exhausted','Too many events for this initial test. Select fewer calendars.')}
     }catch(e){if(e instanceof ProbeError)throw e;warnings.unsupported++}
    }
-   result.push({...publicSource(source),events,warnings})
+   result.push({...publicSource(source),events,warnings,expansion:expanded?'requested':'ordinary-read'})
   }
   return {sources:result,range:{start:start.toISOString(),end:end.toISOString()},mode:'one-time-read'}
  }

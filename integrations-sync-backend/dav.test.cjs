@@ -28,8 +28,8 @@ test('reads only selected calendar, bounded query and sanitized event data',asyn
  const event=['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:private-uid','DTSTART;VALUE=DATE:20261217','SUMMARY:Birthday','DESCRIPTION:Sensitive details','URL:https://private.example','END:VEVENT','END:VCALENDAR'].join('\n');
  const recurrence=['BEGIN:VCALENDAR','BEGIN:VEVENT','UID:recurring','DTSTART;VALUE=DATE:20261217','RRULE:FREQ=YEARLY','SUMMARY:Recurring birthday','END:VEVENT','END:VCALENDAR'].join('\n');
  f=fake([...fixtures,mult(row('/calendars/1/personal/evt.ics','<c:calendar-data><![CDATA['+event+']]></c:calendar-data>'),row('/calendars/1/personal/rec.ics','<c:calendar-data><![CDATA['+recurrence+']]></c:calendar-data>'))]);a=createAppleAdapter({fetcher:f.fetcher,clock:()=>Date.parse('2026-12-17T22:00:00Z')});
- const data=await a.readCalendars({...cred,calendarIds:[list[0].id]});assert.equal(data.sources.length,1);assert.equal(data.sources[0].events[0].title,'Birthday');assert.equal(data.sources[0].warnings.recurring,1);assert.doesNotMatch(JSON.stringify(data),/private-uid|Sensitive details|private.example|abcd-efgh|\/calendars\/1/);
- assert.deepEqual(f.requests.map(r=>r.method),['PROPFIND','PROPFIND','PROPFIND','REPORT']);assert.match(f.requests[3].url,/personal\/$/);assert.match(f.requests[3].body,/<C:calendar-query[^>]*xmlns:C="urn:ietf:params:xml:ns:caldav"/);assert.match(f.requests[3].body,/<\/C:calendar-query>$/);assert.doesNotMatch(f.requests[3].body,/<D:calendar-query/);assert.match(f.requests[3].body,/time-range start="20261216T000000Z" end="20261225T000000Z"/);
+ const data=await a.readCalendars({...cred,calendarIds:[list[0].id]});assert.equal(data.sources.length,1);assert.equal(data.sources[0].events[0].title,'Birthday');assert.equal(data.sources[0].warnings.recurring,0);assert.equal(data.sources[0].events[1].title,'Recurring birthday');assert.doesNotMatch(JSON.stringify(data),/private-uid|Sensitive details|private.example|abcd-efgh|\/calendars\/1/);
+ assert.deepEqual(f.requests.map(r=>r.method),['PROPFIND','PROPFIND','PROPFIND','REPORT']);assert.match(f.requests[3].url,/personal\/$/);assert.match(f.requests[3].body,/<C:calendar-query[^>]*xmlns:C="urn:ietf:params:xml:ns:caldav"/);assert.match(f.requests[3].body,/<\/C:calendar-query>$/);assert.doesNotMatch(f.requests[3].body,/<D:calendar-query/);assert.match(f.requests[3].body,/<C:expand start="20261216T000000Z" end="20261225T000000Z"\/>/);assert.match(f.requests[3].body,/time-range start="20261216T000000Z" end="20261225T000000Z"/);
  const extra=fake([...fixtures]);await assert.rejects(()=>createAppleAdapter({fetcher:extra.fetcher}).readCalendars({...cred,calendarIds:['a'.repeat(64)]}));assert.equal(extra.requests.length,3);
 });
 test('does not follow attacker redirect, permits approved Apple shard, sanitizes rejected credentials and response size',async()=>{
@@ -41,9 +41,23 @@ test('does not follow attacker redirect, permits approved Apple shard, sanitizes
 
 test('event-read failure returns only allowlisted stage, reason and HTTP status, never provider body',async()=>{
  const f=fake([...fixtures]);const found=await createAppleAdapter({fetcher:f.fetcher}).listCalendars(cred);
- const denied=fake([...fixtures,new Response('private Apple response and URL https://private.example',{status:400})]);
+ const denied=fake([...fixtures,new Response('private Apple response and URL https://private.example',{status:400}),new Response('private Apple response and URL https://private.example',{status:400})]);
  await assert.rejects(()=>createAppleAdapter({fetcher:denied.fetcher}).readCalendars({...cred,calendarIds:[found[0].id]}),error=>{
    assert.deepEqual(error.details,{stage:'event-read',reason:'provider-http',status:400});
    assert.doesNotMatch(JSON.stringify(error),/private Apple response|private.example/);return true;
  });
+});
+
+test('expanded REPORT preserves multiple instances, skips cancelled and retries ordinary read only on explicit rejection',async()=>{
+ const discovery=fake([...fixtures]),list=await createAppleAdapter({fetcher:discovery.fetcher}).listCalendars(cred);
+ const wrap=(...events)=>['BEGIN:VCALENDAR','VERSION:2.0',...events.flatMap(e=>['BEGIN:VEVENT',...e,'END:VEVENT']),'END:VCALENDAR'].join('\n');
+ const first=wrap(['UID:private-series','DTSTART:20261217T160000Z','DTEND:20261217T170000Z','SUMMARY:Meeting'],['UID:private-series','RECURRENCE-ID:20261218T160000Z','DTSTART:20261218T190000Z','DTEND:20261218T200000Z','SUMMARY:Moved meeting'],['UID:private-series','RECURRENCE-ID:20261219T160000Z','STATUS:CANCELLED','DTSTART:20261219T160000Z']);
+ const raw=wrap(['UID:private-birthday','DTSTART;VALUE=DATE:19831220','RRULE:FREQ=YEARLY','SUMMARY:Birthday']);
+ let f=fake([...fixtures,mult(row('/calendars/1/personal/series.ics','<c:calendar-data><![CDATA['+first+']]></c:calendar-data>'))]);
+ let result=await createAppleAdapter({fetcher:f.fetcher,clock:()=>Date.parse('2026-12-17T22:00:00Z')}).readCalendars({...cred,calendarIds:[list[0].id],timeZone:'America/Denver'});
+ assert.deepEqual(result.sources[0].events.map(e=>e.title),['Meeting','Moved meeting']);assert.equal(result.sources[0].warnings.cancelled,1);assert.notEqual(result.sources[0].events[0].id,result.sources[0].events[1].id);assert.doesNotMatch(JSON.stringify(result),/private-series/);
+ f=fake([...fixtures,new Response('',{status:400}),mult(row('/calendars/1/personal/birthday.ics','<c:calendar-data><![CDATA['+raw+']]></c:calendar-data>'))]);
+ result=await createAppleAdapter({fetcher:f.fetcher,clock:()=>Date.parse('2026-12-17T22:00:00Z')}).readCalendars({...cred,calendarIds:[list[0].id]});
+ assert.equal(result.sources[0].expansion,'ordinary-read');assert.equal(result.sources[0].events[0].startDay,'2026-12-20');assert.equal(f.requests.length,5);assert.doesNotMatch(f.requests[4].body,/<C:expand/);
+ const denied=fake([...fixtures,new Response('',{status:403})]);await assert.rejects(()=>createAppleAdapter({fetcher:denied.fetcher}).readCalendars({...cred,calendarIds:[list[0].id]}));assert.equal(denied.requests.length,4);
 });

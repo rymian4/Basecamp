@@ -64,3 +64,11 @@ test('concurrent credential writes use ETag and cannot destroy active secret',as
  assert.equal(r.filter(x=>x.status==='fulfilled').length,1);
  const status=await f.call({op:'status'});assert.equal(status.connected,true);assert.equal(f.entries.get(status.revision).state,'ENABLED')
 });
+
+test('version 12.2.2 preserves prior connection and accepts only verified timezone on refresh',async()=>{
+ const f=fixture(),c=await f.connect();assert.equal(c.version,'12.2.2');assert.equal((await f.store.read()).record.consentVersion,'12.2.1');
+ const s=await f.call({op:'select',revision:c.revision,selected:[{id:a,color:'teal'}]});
+ await assert.rejects(f.call({op:'refresh',revision:s.revision,timeZone:'evil.example/zone'}),{code:'invalid-argument'});
+ await f.call({op:'refresh',revision:s.revision,timeZone:'America/Denver'});assert.equal(f.calls.at(-1)[1].timeZone,'America/Denver');
+ assert.equal((await f.call({op:'status'})).connectionId,c.connectionId);
+});
