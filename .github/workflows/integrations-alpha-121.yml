@@ -1,0 +1,18 @@
+name: Basecamp Alpha 12.1 Multi-provider calendar regression
+on:
+  push:
+    branches: [alpha-12.1-providers]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-*6110.cjs review/test-beta-onboarding.cjs review/test-integrations-alpha12*.cjs
+      - run: node review/integrations-browser121.cjs
+      - run: node review/demo-browser6110.cjs

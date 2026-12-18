@@ -7,11 +7,13 @@
 | Milestone | Scope |
 |---|---|
 | 12.0 | Account-scoped connection framework, settings, explicit authorization, secure server-side credentials, mock providers and test environment |
-| 12.1 | Apple Calendar feasibility: validate private iCloud access for the web/PWA; native EventKit is a separate native-app option. Start read-only in effect, with calendar selection and explicit consent. No public calendar sharing requirement. |
-| 12.2 | Selected events in Life agenda, Home calendar widget, date/time zone correctness, recurrence, event refresh, account isolation and disconnect |
+| 12.1 | Provider-neutral catalog, calendar source selection, Apple mock and local .ics snapshot test. Validate private iCloud authorization for PWA; no public sharing or credentials in static client. |
+| 12.2 | Private Apple live connection feasibility/secure backend approval, selected events in Life agenda, Home calendar widget, recurrence and exceptions, event refresh, account isolation and disconnect |
 | 12.3 | Kroger developer setup and OAuth, King Soopers / preferred store, product lookup and clearly labeled store-dependent details |
 | 12.4 | Match grocery list entries to products and quantities, user review, explicit transfer to an authorized Kroger cart; checkout stays with Kroger |
 | 12.5 | Robust token refresh/revocation, duplicate prevention, failure handling, privacy, testing and criteria for promotion |
+
+Build provider-neutral modules: one provider can have multiple connected accounts, one calendar account can have multiple individually selected calendars, and different providers can appear in one agenda. Apple first; Google and Microsoft Outlook are future candidates. Groceries remains a generic list with optional retailer-specific product matches and cart transfer. Kroger first; Walmart and Albertsons/Safeway are future candidates subject to actual API access.
 
 Use the existing beta's test/sandbox path only where isolated. If a separate Firebase project or developer registration is necessary, get explicit approval for new resources or credentials. Store secrets exclusively in appropriately secured backend storage, not browser code, logs, Firestore client documents, or GitHub. Never ask the user to paste Apple Account passwords or Kroger client secrets in chat. Make integrations optional; confirm actual provider terms, supported APIs and access before implementation or accepting real data.
 

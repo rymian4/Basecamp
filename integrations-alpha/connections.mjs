@@ -1,17 +1,14 @@
-// Alpha 12.0 sandbox only. No credentials, authorization URLs, or live API calls.
-export const ALPHA_VERSION='12.0';
+// Alpha 12.1 sandbox only. No credentials, authorization URLs, or live API calls.
+export const ALPHA_VERSION='12.1';
 export const MODE='mock';
 export const PROFILES=Object.freeze(['sample-a','sample-b']);
 const PREFIX='basecamp.sandbox.integrations.v12:';
 const ACTIVE=PREFIX+'active-profile';
-const definitions={
- calendar:{name:'Apple Calendar',module:'Life',summary:'Bring selected calendar events into your agenda.',scopes:[{id:'calendar.events.read',label:'Read calendar events',detail:'View sample events and calendar names. No creation, editing or deletion.'}]},
- kroger:{name:'Kroger / King Soopers',module:'Groceries',summary:'Match grocery lists with products at a preferred store.',scopes:[{id:'stores.read',label:'Find stores',detail:'View sample store information.'},{id:'products.read',label:'Browse products',detail:'View sample product names. No cart, purchase or payment access.'}]}
-};
-export const PROVIDERS=Object.freeze(Object.fromEntries(Object.entries(definitions).map(([id,p])=>[id,Object.freeze({...p,scopes:Object.freeze(p.scopes.map(s=>Object.freeze(s)))})])));
+import {PROVIDERS} from './providers.mjs';
+export {PROVIDERS};
 const has=(o,k)=>Object.hasOwn(o,k);
 function requireProfile(id){if(!PROFILES.includes(id))throw Error('Unknown test profile');return id}
-function requireProvider(id){if(!has(PROVIDERS,id))throw Error('Unknown integration');return PROVIDERS[id]}
+function requireProvider(id){if(!has(PROVIDERS,id)||PROVIDERS[id].availability!=='mock')throw Error('Integration is not available in this alpha');return PROVIDERS[id]}
 function allowedScopes(provider,scopes){
  const valid=requireProvider(provider).scopes.map(s=>s.id);
  if(!Array.isArray(scopes)||!scopes.length||scopes.length>valid.length||scopes.some(v=>typeof v!=='string'||!valid.includes(v))||new Set(scopes).size!==scopes.length)throw Error('Choose valid test permissions');
@@ -83,6 +80,8 @@ export function addIntegrationSettings(html){
  function once(from,to){if(html.split(from).length!==2)throw Error('Unexpected Alpha planner template');html=html.replace(from,to)}
  once('<section class="v6-settings-group"><h3>Intelligence</h3>','<section class="v6-settings-group"><h3>Integrations</h3><button type="button" id="bc-integrations-alpha" aria-haspopup="dialog">Connections · Alpha</button></section><section class="v6-settings-group"><h3>Intelligence</h3>');
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-integrations-alpha").onclick=()=>{if(document.getElementById("v6-settings-dialog").open)toggleAppSettings();send({type:"integrations-open"})};');
- once('App build 6.1.10','Alpha 12.0 · 6.1.10 base');
+ once('<div id="v6-life-modules">','<div class="home-card" id="bc-alpha-calendar-card"><div class="home-card-head"><h3>Calendars</h3><button type="button" class="home-link" id="bc-alpha-calendar-open" aria-haspopup="dialog">Open calendar →</button></div><p class="muted">Personal, birthdays and work calendars</p></div><div id="v6-life-modules">');
+ once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-alpha-calendar-open").onclick=()=>send({type:"calendar-open"});');
+ once('App build 6.1.10','Alpha 12.1 · 6.1.10 base');
  return html
 }

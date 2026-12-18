@@ -1,5 +1,6 @@
 import {PROVIDERS,PROFILES} from './connections.mjs';
-export function mountIntegrationPanel({doc,service,profile,onSwitch,onClose=()=>{}}){
+import {groups,supportedProviders} from './providers.mjs';
+export function mountIntegrationPanel({doc,service,profile,onSwitch,onCalendar=()=>{},onClose=()=>{}}){
  const by=id=>doc.getElementById(id),dialog=by('alpha-integrations'),overview=by('alpha-overview'),consent=by('alpha-consent'),root=by('alpha-providers'),feedback=by('alpha-feedback');
  const state={provider:null,busy:new Set(),view:0};
  const elem=(tag,cls,text)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el};
@@ -31,12 +32,19 @@ export function mountIntegrationPanel({doc,service,profile,onSwitch,onClose=()=>
    const disconnect=button('Disconnect',()=>{try{service.disconnect(id);tell(def.name+' test connection removed.');render()}catch{tell('Unable to remove the test connection.')}});disconnect.dataset.disconnect=id;disconnect.className='alpha-disconnect';
    actions.append(check,manage,disconnect)
   }
+  if(def.kind==='calendar'){const calendars=button('Manage calendars',()=>{dialog.close();onCalendar()});calendars.dataset.calendars=id;actions.append(calendars)}
   card.append(actions);return card
  }
  function render(){
   if(state.provider)return;
   root.replaceChildren();
-  try{for(const id of Object.keys(PROVIDERS))root.append(summary(id))}
+  try{for(const group of groups){
+   const section=elem('section','alpha-provider-group');section.append(elem('h3','alpha-group-title',group.label));
+   for(const p of supportedProviders(group.kind))section.append(summary(p.id));
+   const planned=Object.values(PROVIDERS).filter(p=>p.kind===group.kind&&p.availability==='planned');
+   if(planned.length)section.append(elem('p','alpha-planned','Future candidates: '+planned.map(p=>p.name).join(' · ')));
+   root.append(section)
+  }}
   catch{root.append(elem('p','alpha-notice','The test connection state could not be read. Reset this test profile in Alpha test details.'))}
  }
  function updateAuthorize(){by('alpha-authorize').disabled=!by('alpha-scope-choices').querySelector('input:checked')}

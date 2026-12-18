@@ -1,4 +1,4 @@
-# Integrations Alpha 12.0
+# Integrations Alpha 12.1
 
 This is an isolated, session-local sandbox of the verified Basecamp 6.1.10 planner. The production app and release files remain unchanged. Use **Connections** or native **Settings → Integrations → Connections · Alpha** to open the sheet. Sample profiles A and B have independent connection grants and fictional grocery-list examples. Switch profiles, select permissions, save, check, disconnect and reset. Closing the browser session may discard this test data. No real provider or account is contacted.
 
@@ -21,3 +21,17 @@ Proposed account-scoped server operations:
 - Disconnect: revoke access where supported, delete credentials and stop background sync; clarify how previously imported items are handled separately.
 
 A real Apple Calendar implementation requires feasibility work because browser access differs from native EventKit. Start with a narrow read-only agenda; no calendar writes in this alpha foundation. Kroger/King Soopers requires registered developer access and verified OAuth support; start with store and product lookup, then reviewable grocery-to-cart transfer. Purchases and checkout stay with the retailer. No real OAuth endpoints, access tokens, calendar events, retailer inventory, or payment operations exist in 12.0. Before beta, validate account isolation, provider revocation and refresh, consent and retention behavior with real sandbox/test accounts.
+
+## Alpha 12.1 — provider-neutral calendar sources
+
+The provider catalog separates **calendar** from **retailer** capabilities. Existing Apple ("calendar") and Kroger IDs remain compatible with 12.0 fixture grants. Google Calendar, Microsoft Outlook, Walmart and Albertsons/Safeway are future candidates only. No API access, approval, partnership or availability is assumed. Real provider adapters should expose connection identity separately from provider ID: multiple accounts per provider, multiple calendars per account, calendar-level inclusion and a distinct store selection per retailer connection. Events are keyed by source identity plus occurrence identity, never title. Retailer products and carts must be scoped to provider, store and authenticated retailer account; Basecamp's grocery list remains retailer-neutral. Never substitute a retailer's product ID for a generic list item.
+
+Under Life → Calendars, connect the Apple sample provider and select Personal, Birthdays or Work independently. The merged agenda is read-only. In addition, you can explicitly import individual .ics calendar exports locally. Apple's Mac Calendar supports File → Export → Export. An import is a **snapshot**, not an account connection, and does not upload events, change the original calendar or require publicly sharing it. The imported event fields are deliberately limited to title, start/end and all-day state; no descriptions, attachments, alarms or links are retained. Snapshots are held only in memory and disappear when you reload or switch test profiles; use non-sensitive data for alpha tests. Sample selection is session-local.
+
+This bounded alpha parser handles ordinary single events, date-only values, UTC, recognized IANA time zones and floating local times. It transparently skips recurrent series/overrides, explicit duration-only events, unsupported times, cancelled and duplicate entries. It is not a general-purpose RFC 5545 parser or full recurrence engine. Full timezone, recurrence/exception support, native-compatible calendar selection and recurring birthday sync are gates for later builds.
+
+Apple's EventKit reading requires native full calendar access (not available to the PWA); Basecamp should expose only read operations even where OS grants are broader. Apple supports authorizing certain third-party iCloud apps and app-specific passwords for other supported apps. Before any real private iCloud access, verify provider eligibility and secure backend deployment, consent, account binding, secret lifecycle and revoke/refresh behavior. No real Apple login or CalDAV credentials are accepted by this Alpha. Do not make a calendar public to test Basecamp.
+- Apple third-party access: https://support.apple.com/en-us/121539
+- App-specific passwords: https://support.apple.com/en-us/102654
+- Native EventKit permission model: https://developer.apple.com/documentation/EventKit/accessing-the-event-store
+- Calendar file export: https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac
