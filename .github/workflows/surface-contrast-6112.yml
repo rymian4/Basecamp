@@ -1,0 +1,24 @@
+name: Basecamp 6.1.12 surface contrast
+on:
+  push:
+    branches: [beta-surface-contrast-6.1.12]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-surface-contrast6112.cjs
+      - run: node review/demo-browser6112.cjs
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b5eb4f407a7142a1408bf57a428a8e9d49e20ddf'
+          path: backend-6111
+          persist-credentials: false
+      - run: mkdir -p intelligence-alpha && cp -a backend-6111/intelligence-alpha/. intelligence-alpha/
+      - run: node test-intelligence-actions6112.cjs
