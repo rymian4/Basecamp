@@ -60,7 +60,10 @@ function createCatalog({clientId,clientSecret,fetchImpl=globalThis.fetch,clock=D
   // response format. No headers, URL parameters, raw body, credential, or token.
   const type=String(response.headers?.get?.('content-type')||'').toLowerCase();
   const format=type.includes('json')?'json':type.includes('html')?'html':'other';
-  try{observe({stage,status:Number.isInteger(response.status)?response.status:null,format});}catch{}
+  const meta=response.basecampDiagnostics;
+  const edge=['akamai','cloudflare','not-identified'].includes(meta?.edge)?meta.edge:null;
+  const reference=typeof meta?.reference==='string'&&/^[a-f\d][a-f\d.-]{7,99}$/i.test(meta.reference)?meta.reference:null;
+  try{observe({stage,status:Number.isInteger(response.status)?response.status:null,format,...(edge?{edge}:{}),...(reference?{reference}:{})});}catch{}
   return readJson(response);
  }
  async function token(){
