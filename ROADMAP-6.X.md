@@ -18,7 +18,8 @@
 | 12.2.7 | Life planning: combined read-only schedule of calendar events, tasks, habits, workout and meal plans; calendar-aware Home briefings and optional Intelligence context. Distinguish external events from editable Basecamp items. |
 | 12.2.8 | Calendar reliability and promotion: explicit sync preferences, refresh/staleness/error UX, provider-neutral account model, revoke/deletion, iPhone and existing beta isolation checks. Any write/calendar-account expansion requires separate approval and verification. |
 | 12.3.0 | Kroger developer setup, public application OAuth and live store-scoped catalog preflight. Confirmed live Dec 18 at Ryan's chosen King Soopers. |
-| 12.3.1 | Separate owner-only Firebase catalog endpoint and mobile catalog screen, manual ZIP/store/product search, prices/stock/aisle; staged for deployment verification. |
+| 12.3.1 | Separate owner-only Firebase catalog endpoint and mobile catalog screen, manual ZIP/store/product search, prices/stock/aisle; deployed. Owner auth confirmed. |
+| 12.3.2–12.3.3 | Safe diagnostics and conventional HTTPS transport deployed. OAuth succeeds; Locations HTTP 403 HTML (Akamai edge) from Cloud Run while identical credentials succeed in Cloud Shell. Await provider-approved resolution before promoting the live catalog. |
 | 12.4 | Match grocery list entries to products and quantities, user review, explicit transfer to an authorized Kroger cart; checkout stays with Kroger |
 | 12.5 | Robust token refresh/revocation, duplicate prevention, failure handling, privacy, testing and criteria for promotion |
 | 12.6 | Bring-your-own ChatGPT feasibility after Kroger: authorized account-scoped read/write workflows, explicit user permissions, isolated AI integration, and validation of available ChatGPT connection surfaces. |
