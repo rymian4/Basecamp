@@ -17,9 +17,11 @@
 | 12.2.6 | Calendar workspace: day, week, month and agenda views; navigate dates, query bounded date windows, event search/filter, provider colors, all-day/multi-day layout. Validate backend range and recurrence before live deployment. |
 | 12.2.7 | Life planning: combined read-only schedule of calendar events, tasks, habits, workout and meal plans; calendar-aware Home briefings and optional Intelligence context. Distinguish external events from editable Basecamp items. |
 | 12.2.8 | Calendar reliability and promotion: explicit sync preferences, refresh/staleness/error UX, provider-neutral account model, revoke/deletion, iPhone and existing beta isolation checks. Any write/calendar-account expansion requires separate approval and verification. |
-| 12.3 | Kroger developer setup and OAuth, King Soopers / preferred store, product lookup and clearly labeled store-dependent details |
+| 12.3.0 | Kroger developer setup, public application OAuth and live store-scoped catalog preflight. Confirmed live Dec 18 at Ryan's chosen King Soopers. |
+| 12.3.1 | Separate owner-only Firebase catalog endpoint and mobile catalog screen, manual ZIP/store/product search, prices/stock/aisle; staged for deployment verification. |
 | 12.4 | Match grocery list entries to products and quantities, user review, explicit transfer to an authorized Kroger cart; checkout stays with Kroger |
 | 12.5 | Robust token refresh/revocation, duplicate prevention, failure handling, privacy, testing and criteria for promotion |
+| 12.6 | Bring-your-own ChatGPT feasibility after Kroger: authorized account-scoped read/write workflows, explicit user permissions, isolated AI integration, and validation of available ChatGPT connection surfaces. |
 
 Build provider-neutral modules: one provider can have multiple connected accounts, one calendar account can have multiple individually selected calendars, and different providers can appear in one agenda. Apple first; Google and Microsoft Outlook are future candidates. Groceries remains a generic list with optional retailer-specific product matches and cart transfer. Kroger first; Walmart and Albertsons/Safeway are future candidates subject to actual API access.
 
