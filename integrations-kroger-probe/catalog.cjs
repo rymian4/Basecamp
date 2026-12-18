@@ -50,21 +50,28 @@ function productRows(payload){
   return {productId,name,brand:safeText(p.brand,80),items,aisle:safeText(p.aisleLocations?.[0]?.description,80)||safeText(p.aisleLocations?.[0]?.number,20)||null};
  }).filter(Boolean);
 }
-function createCatalog({clientId,clientSecret,fetchImpl=globalThis.fetch,clock=Date.now}){
+function createCatalog({clientId,clientSecret,fetchImpl=globalThis.fetch,clock=Date.now,observe=()=>{}}){
  const authorization=credentials(clientId,clientSecret);let cached=null;
- async function request(url,options){
-  try{return await readJson(await fetchImpl(url,{...options,redirect:'error',signal:AbortSignal.timeout(15000)}));}
-  catch(error){if(error instanceof CatalogError)throw error;fail('Kroger request failed or timed out. No account or cart was changed.');}
+ async function request(stage,url,options){
+  let response;
+  try{response=await fetchImpl(url,{...options,redirect:'error',signal:AbortSignal.timeout(15000)});}
+  catch{try{observe({stage,status:null,format:'transport'});}catch{}fail('Kroger request failed or timed out. No account or cart was changed.');}
+  // Diagnostics disclose only the fixed operation, numeric HTTP status and broad
+  // response format. No headers, URL parameters, raw body, credential, or token.
+  const type=String(response.headers?.get?.('content-type')||'').toLowerCase();
+  const format=type.includes('json')?'json':type.includes('html')?'html':'other';
+  try{observe({stage,status:Number.isInteger(response.status)?response.status:null,format});}catch{}
+  return readJson(response);
  }
  async function token(){
   if(cached&&cached.until>clock())return cached.value;
-  const data=await request(new URL('connect/oauth2/token',BASE),{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({grant_type:'client_credentials',scope:'product.compact'}).toString()});
+  const data=await request('oauth-token',new URL('connect/oauth2/token',BASE),{method:'POST',headers:{Authorization:authorization,'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},body:new URLSearchParams({grant_type:'client_credentials',scope:'product.compact'}).toString()});
   if(!tokenText(data?.access_token)||String(data.token_type).toLowerCase()!=='bearer'||!Number.isFinite(Number(data.expires_in))||Number(data.expires_in)<=0)fail('Kroger returned an invalid application token.');
   cached={value:data.access_token,until:clock()+Math.max(0,Math.min(Number(data.expires_in),86400)-30)*1000};return cached.value;
  }
  async function get(path,params){
   const url=new URL(path,BASE);for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
-  return request(url,{method:'GET',headers:{Authorization:'Bearer '+await token(),Accept:'application/json'}});
+  return request(path,url,{method:'GET',headers:{Authorization:'Bearer '+await token(),Accept:'application/json'}});
  }
  return Object.freeze({
   async locations(zip){if(typeof zip!=='string'||!/^\d{5}$/.test(zip))fail('Enter a five-digit U.S. ZIP code.');return locationRows(await get('locations',{'filter.zipCode.near':zip,'filter.limit':'20'}));},
