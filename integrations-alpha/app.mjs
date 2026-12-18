@@ -3,17 +3,17 @@ import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';
 import {mountReleaseNotes} from '../releases/6.1.10/release-notes.js';
 import {readPlanner,equal,proposedPlanner} from '../releases/6.1.10/alpha-sync.js';
 import {encodePlanner} from '../releases/6.1.10/alpha-codec.js';
-import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs';
+import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.2.3';
 import {createAlphaSession} from './store.mjs';
-import {mountIntegrationPanel} from './panel.mjs';
+import {mountIntegrationPanel} from './panel.mjs?v=12.2.3';
 import {createCalendarStore} from './calendars.mjs';
-import {mountCalendarPanel} from './calendar-panel.mjs';
+import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.3';
 import {readGuideState,dismissGuide,setShellTheme,GUIDE_IDS,readLaunchRoute} from '../releases/6.1.10/guide.js';
 import {readNotices,saveNotices,readSnoozes,setNoticeSnooze} from '../releases/6.1.10/briefing.js';
 const by=id=>document.getElementById(id),DEMO_UID=activeProfile(sessionStorage),demo=createAlphaSession(sessionStorage,DEMO_UID);
 const connections=createConnectionService({storage:sessionStorage,profile:DEMO_UID});
 const calendarStore=createCalendarStore({profile:DEMO_UID,device:demo.device,connections});
-const integrations=mountIntegrationPanel({doc:document,service:connections,profile:DEMO_UID,onCalendar:()=>calendars.open(),onSwitch:id=>{selectProfile(sessionStorage,id);location.reload()},onClose:()=>post({type:'focus'})});
+const integrations=mountIntegrationPanel({doc:document,service:connections,profile:DEMO_UID,onCalendar:(view)=>calendars.open(view),onSwitch:id=>{selectProfile(sessionStorage,id);location.reload()},onClose:()=>post({type:'focus'})});
 const calendars=mountCalendarPanel({doc:document,store:calendarStore,onConnections:()=>integrations.open(),onClose:()=>post({type:'focus'})});
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 let frame,port,planner,ready=false,failed=false;
@@ -76,7 +76,7 @@ async function open(){
  try{const data=demo.read()||demo.start();planner=readPlanner({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
   const response=await fetch('../planner-6.1.10.json',{credentials:'omit',redirect:'error'});if(!response.ok)throw Error();
   const html=addIntegrationSettings(await releaseEditor(await response.text()));
-  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.2 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
+  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.3 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
   setTimeout(()=>{if(!ready&&!failed)fail()},25000);
  }catch{fail()}
 }

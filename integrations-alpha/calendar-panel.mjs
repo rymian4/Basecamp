@@ -1,10 +1,24 @@
 import {agenda,dayKey,parseCalendarSnapshot} from './calendars.mjs';
+import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.3';
 const friendlyDay=day=>new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 const friendlyTime=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{}}){
  const by=id=>doc.getElementById(id),dialog=by('alpha-calendars'),importPanel=by('cal-import'),file=by('cal-file'),name=by('cal-name'),preview=by('cal-preview'),confirm=by('cal-import-confirm'),feedback=by('cal-feedback');
  const el=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
  const tell=(s='')=>{feedback.textContent=s};
+ const live=createLiveCalendarFrame({doc,win:doc.defaultView,host:by('cal-live-host')});
+ let view='live';
+ function setView(next){
+  view=next==='samples'?'samples':'live';const showLive=view==='live';dialog.querySelector('.alpha-sheet-body').scrollTop=0;
+  by('cal-live-tab').setAttribute('aria-pressed',String(showLive));by('cal-sample-tab').setAttribute('aria-pressed',String(!showLive));
+  by('cal-live').hidden=!showLive;by('cal-samples').hidden=showLive;
+  if(showLive&&dialog.open)live.activate();else live.suspend();
+  if(!showLive)render();else clearImport()
+ }
+ by('cal-live-tab').onclick=()=>setView('live');by('cal-sample-tab').onclick=()=>setView('samples');
+ const close=()=>{live.suspend();dialog.close()};
+ doc.defaultView.addEventListener('pagehide',live.suspend);
+ doc.defaultView.addEventListener('pageshow',()=>{if(dialog.open&&view==='live')live.activate()});
  let draft=null,revision=0;
  function clearImport(){revision++;draft=null;file.value='';name.value='';preview.textContent='';confirm.disabled=true;importPanel.hidden=true}
  function render(){
@@ -36,8 +50,8 @@ export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{}}){
    row.append(dot,data);items.append(row)
   }
  }
- by('cal-done').onclick=()=>dialog.close();
- by('cal-connect').onclick=()=>{dialog.close();onConnections()};
+ by('cal-done').onclick=close;
+ by('cal-connect').onclick=()=>{close();onConnections()};
  by('cal-range').onchange=renderAgenda;
  by('cal-import-open').onclick=()=>{clearImport();importPanel.hidden=false;tell();file.focus()};
  by('cal-import-cancel').onclick=()=>{clearImport();by('cal-import-open').focus()};
@@ -54,6 +68,7 @@ export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{}}){
   }catch(error){if(active===revision)preview.textContent=error.message||'Unable to read this calendar file.'}
  };
  confirm.onclick=()=>{if(!draft||!draft.events.length)return;const parsed=draft;store.addSnapshot(parsed,name.value);clearImport();render();tell('Calendar snapshot imported. This is not live sync.');by('cal-import-open').focus()};
- dialog.addEventListener('close',()=>{clearImport();onClose()});
- return {open(){if(dialog.open)return;clearImport();tell();render();dialog.showModal();by('cal-done').focus({preventScroll:true})}}
+ dialog.addEventListener('cancel',()=>live.suspend());
+ dialog.addEventListener('close',()=>{if(dialog.open)return;live.suspend();clearImport();onClose()});
+ return {open(initial='live'){if(dialog.open){setView(initial);return}clearImport();tell();dialog.showModal();setView(initial);by('cal-done').focus({preventScroll:true})}}
 }

@@ -1,4 +1,4 @@
-name: Basecamp Alpha 12.2 Private Apple preview regression
+name: Basecamp Alpha 12.2.3 Life calendar regression
 on:
   push:
     branches: [alpha-12.2-apple-preview]
@@ -17,4 +17,5 @@ jobs:
       - run: node review/integrations-browser121.cjs
       - run: node review/apple-probe-browser122.cjs
       - run: node review/apple-sync-browser1221.cjs
+      - run: node review/life-calendar-browser1223.cjs
       - run: node review/demo-browser6110.cjs

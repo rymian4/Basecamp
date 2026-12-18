@@ -15,6 +15,7 @@ async function main(){
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end()}
   let data=fs.readFileSync(file);
 
+  if(pathname==='/integrations-alpha/calendar-transport.mjs')data='export async function createCalendarTransport(){throw Error("No remote auth in mock test")}';
   if(pathname==='/integrations-alpha/app.mjs'){
    const txt=data.toString(),needle='const html=addIntegrationSettings(await releaseEditor(await response.text()));';
    assert.ok(txt.includes(needle));data=txt.replace(needle,needle+'const localHtml=html.replace(\'"https://rymian4.github.io",[channel.port2]\',JSON.stringify(location.origin)+\',[channel.port2]\');').replace('frame.srcdoc=html;','frame.srcdoc=localHtml;');
@@ -71,6 +72,7 @@ async function main(){
  await until(()=>ev('!document.getElementById("lists").hidden',ctx),'Life opened');
  await ev('document.getElementById("bc-alpha-calendar-open").click()',ctx);
  await until(()=>ev('document.getElementById("alpha-calendars").open'),'Life calendar opens');
+ await click('cal-sample-tab');
  assert.equal(await ev('document.querySelectorAll("#cal-sources input").length'),3);
  const before=await ev('document.querySelectorAll("#cal-events article").length');assert.ok(before>=3);
  await selector('#cal-sources input');assert.ok(await ev('document.querySelectorAll("#cal-events article").length')<before);

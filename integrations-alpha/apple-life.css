@@ -1,0 +1,24 @@
+/* Same Basecamp palette and touch targets, with no duplicate navigation. The
+   containing Life sheet owns the only fixed header and scrolling surface. */
+:root{background:#f6f8fb}
+body{background:transparent}
+main{padding:0;max-width:none;margin:0;width:100%;display:flow-root}
+.card{margin:0 0 10px;border-radius:14px;padding:12px}
+.card h2{font-size:17px}
+.card p{font-size:13px}
+#sync-status{font-size:13px;margin:4px 0 10px;line-height:1.35}
+#sync-owner summary,#sync-manage summary{padding:10px 0;min-height:44px}
+#sync-owner summary{padding:0;line-height:44px}
+#sync-manage{margin-top:8px;border-top:1px solid #e1e7ef}
+.selected-count{font-size:12px;color:#52647a;margin:3px 0 0}
+.range-label{display:inline-block;margin:12px 8px 0 0;color:#52647a;font-size:13px}
+#sync-range{min-height:44px;max-width:72%;padding:6px 10px;border:1px solid #c2d1e4;border-radius:9px;background:white;color:#1d2b3b;font:inherit;font-size:16px}
+#sync-updated{font-size:12px;margin:6px 0}
+#sync-warnings{font-size:12px;color:#775224;background:#fff6e6;border:1px solid #ead9ad;padding:8px;border-radius:9px}
+#sync-clear{margin-top:8px;font-size:13px}
+.event-date{margin:14px 0 4px;padding-bottom:4px;border-bottom:1px solid #dce3ec}
+.event strong{font-size:15px;line-height:1.4}
+.event small{font-size:12px;margin-top:2px}
+.foot{margin:4px 2px 6px;font-size:12px}
+#live-loading{font-size:13px;padding:8px}
+@media(max-width:320px){.row{flex-wrap:wrap}.actions button{flex-basis:100%}}

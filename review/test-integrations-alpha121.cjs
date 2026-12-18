@@ -44,7 +44,7 @@ test('verified release composes only Alpha calendar path and safe message',async
  const [,m]=await modules;
  globalThis.document={body:{dataset:{demo:'true',release:'6.1.10',editorHash:'11ee082381568a2134fa772bf9365f1033b0806e9eb0a4b39018f8aebb1741ff'}}};
  try{const {releaseEditor}=await import('../releases/6.1.10/alpha-connected.js');const base=await releaseEditor(fs.readFileSync('planner-6.1.10.json','utf8')),html=m.addIntegrationSettings(base);
- assert.doesNotMatch(base,/bc-alpha-calendar-open/);assert.match(html,/Alpha 12\.2\.2 · 6\.1\.10 base/);assert.equal((html.match(/id="bc-alpha-calendar-open"/g)||[]).length,1);assert.match(html,/send\(\{type:"calendar-open"\}\)/);
+ assert.doesNotMatch(base,/bc-alpha-calendar-open/);assert.match(html,/Alpha 12\.2\.3 · 6\.1\.10 base/);assert.equal((html.match(/id="bc-alpha-calendar-open"/g)||[]).length,1);assert.match(html,/send\(\{type:"calendar-open"\}\)/);
  assert.doesNotThrow(()=>new vm.Script(html.match(/<script id="private-source" type="text\/plain">([\s\S]*?)<\/script>/)[1]));
  }finally{delete globalThis.document}
 });

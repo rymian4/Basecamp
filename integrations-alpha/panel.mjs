@@ -32,9 +32,9 @@ export function mountIntegrationPanel({doc,service,profile,onSwitch,onCalendar=(
    const disconnect=button('Disconnect',()=>{try{service.disconnect(id);tell(def.name+' test connection removed.');render()}catch{tell('Unable to remove the test connection.')}});disconnect.dataset.disconnect=id;disconnect.className='alpha-disconnect';
    actions.append(check,manage,disconnect)
   }
-  if(def.kind==='calendar'){const calendars=button('Manage calendars',()=>{dialog.close();onCalendar()});calendars.dataset.calendars=id;actions.append(calendars)}
+  if(def.kind==='calendar'){const calendars=button('Manage calendars',()=>{dialog.close();onCalendar('samples')});calendars.dataset.calendars=id;actions.append(calendars)}
   card.append(actions);
-  if(id==='calendar'){const link=elem('a','alpha-probe-link','Manage private Apple Calendar');link.href='./apple-sync.html';card.append(link)}
+  if(id==='calendar'){const live=button('Open connected calendars',()=>{dialog.close();onCalendar('live')},'alpha-live-calendar');live.dataset.liveCalendar='true';card.append(live)}
   return card
  }
  function render(){
