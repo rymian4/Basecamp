@@ -3,7 +3,7 @@ import {safeError} from './apple-probe-ui.mjs';
 const mode='persistent-owner-alpha',palette={blue:'#245c9c',teal:'#20766e',gold:'#a56928',purple:'#7856a7',red:'#b33f51'};
 const idOk=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 function validate(s){
- if(s?.available!==true||s.version!=='12.2.1'||s.mode!==mode||s.provider!=='apple'||typeof s.connected!=='boolean'||typeof s.cleanupPending!=='boolean'||typeof s.revision!=='string'||!/^(0|[1-9][0-9]{0,15})$/.test(s.revision)||!Array.isArray(s.calendars)||s.calendars.length>60||!s.calendars.every(c=>idOk(c?.id)&&c.provider==='apple'&&typeof c.name==='string'&&c.name.length<=100)||!Array.isArray(s.selected)||s.selected.length>3||!s.selected.every(c=>s.calendars.some(x=>x.id===c.id)&&Object.hasOwn(palette,c.color)))throw Error('Unsupported status');
+ if(s?.available!==true||!['12.2.1','12.2.2'].includes(s.version)||s.mode!==mode||s.provider!=='apple'||typeof s.connected!=='boolean'||typeof s.cleanupPending!=='boolean'||typeof s.revision!=='string'||!/^(0|[1-9][0-9]{0,15})$/.test(s.revision)||!Array.isArray(s.calendars)||s.calendars.length>60||!s.calendars.every(c=>idOk(c?.id)&&c.provider==='apple'&&typeof c.name==='string'&&c.name.length<=100)||!Array.isArray(s.selected)||s.selected.length>3||!s.selected.every(c=>s.calendars.some(x=>x.id===c.id)&&Object.hasOwn(palette,c.color)))throw Error('Unsupported status');
  return s
 }
 export function mountAppleSync({doc,auth,call}){
@@ -11,7 +11,7 @@ export function mountAppleSync({doc,auth,call}){
  let user=null,state=null,busy=false,generation=0,confirm=false;
  const tell=s=>{by('status').textContent=s};
  const clearEvents=()=>{by('events').replaceChildren();by('updated').textContent='';by('warnings').textContent=''};
- const clearPrivate=()=>{state=null;confirm=false;by('apple-email').value='';by('apple-password').value='';by('consent').checked=false;by('sources').replaceChildren();clearEvents()};
+ const clearPrivate=()=>{state=null;confirm=false;by('capabilities').hidden=true;by('apple-email').value='';by('apple-password').value='';by('consent').checked=false;by('sources').replaceChildren();clearEvents()};
  const selection=()=>[...by('sources').querySelectorAll('input:checked')].map(x=>({id:x.value,color:x.closest('.sync-source').querySelector('select').value}));
  function controls(){
   by('auth').hidden=!!user;by('owner').hidden=!user;by('credentials').hidden=!state||state.connected||state.cleanupPending;
@@ -26,6 +26,7 @@ export function mountAppleSync({doc,auth,call}){
  }
  function show(s){
   state=validate(s);confirm=false;by('sources').replaceChildren();
+  by('capabilities').hidden=state.version==='12.2.2';
   for(const [i,c] of s.calendars.entries()){
    const row=node('div','sync-source'),label=node('label'),input=node('input'),select=node('select'),existing=s.selected.find(x=>x.id===c.id);
    input.type='checkbox';input.value=c.id;input.checked=!!existing;input.onchange=controls;label.append(input,node('span','',c.name));
@@ -38,22 +39,32 @@ export function mountAppleSync({doc,auth,call}){
  }
  function render(data){
   if(data?.mode!==mode||data.revision!==state.revision||!Array.isArray(data.sources)||data.sources.length!==state.selected.length)throw Error('Unsupported events');
-  let skipped=0;const seen=new Set(),sources=data.sources.map(s=>{
+  let recurring=0,unsupported=0,limited=false;const seen=new Set(),sources=data.sources.map(s=>{
    const source=state.calendars.find(c=>c.id===s.id),chosen=state.selected.find(c=>c.id===s.id);
    if(!source||!chosen||seen.has(s.id)||!Array.isArray(s.events)||s.events.length>600)throw Error('Unsupported events');
-   seen.add(s.id);skipped+=Object.values(s.warnings||{}).filter(Number.isSafeInteger).reduce((a,b)=>a+b,0);
+   seen.add(s.id);recurring+=Number.isSafeInteger(s.warnings?.recurring)?s.warnings.recurring:0;unsupported+=Number.isSafeInteger(s.warnings?.unsupported)?s.warnings.unsupported:0;limited||=s.expansion==='ordinary-read';
    return {...source,selected:true,color:palette[chosen.color],mode:'private-test',events:s.events}
   });
-  clearEvents();let day='';const items=agenda(sources,dayKey(),7);
+  clearEvents();let day='';const today=dayKey(),items=agenda(sources,today,7);
+  const time=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const priorDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)};
+  const eventTime=i=>{
+   if(i.allDay){const last=priorDay(i.endDay);return last>i.day?'All day · through '+date(last):'All day'}
+   const from=dayKey(new Date(i.startAt)),to=dayKey(new Date(i.endAt));
+   if(from<i.day)return 'Ongoing · until '+(to>i.day?date(to)+' ':'')+time(i.endAt);
+   if(i.endAt===i.startAt)return time(i.startAt);
+   return time(i.startAt)+' – '+(to>from?date(to)+' ':'')+time(i.endAt)
+  };
   for(const i of items){
-   if(i.day!==day){day=i.day;by('events').append(node('h3','event-date',new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})))}
+   if(i.day!==day){day=i.day;by('events').append(node('h3','event-date',(day===today?'Today · ':'')+new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})))}
    const row=node('article','event'),dot=node('span','event-dot'),info=node('div','event-info');
-   dot.style.backgroundColor=i.color;info.append(node('strong','',i.title),node('small','',(i.allDay?'All day':new Date(i.startAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))+' · '+i.sourceName));row.append(dot,info);by('events').append(row)
+   dot.style.backgroundColor=i.color;info.append(node('strong','',i.title),node('small','',eventTime(i)+' · '+i.sourceName));row.append(dot,info);by('events').append(row)
   }
   if(!items.length)by('events').append(node('p','','No supported events in the next seven days.'));
   by('updated').textContent='Last refreshed '+new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
-  by('warnings').textContent=skipped?skipped+' entries skipped (recurring, unsupported, cancelled or duplicates).':'Read-only snapshot'
+  const notices=[];if(state.version==='12.2.1')notices.push('Calendar backend update pending; recurring events are not expanded yet.');else if(limited)notices.push('Apple returned a limited calendar read.');if(recurring)notices.push(recurring+' recurring '+(recurring===1?'entry':'entries')+' could not be expanded.');if(unsupported)notices.push(unsupported+' unsupported '+(unsupported===1?'entry':'entries')+' omitted.');by('warnings').textContent=notices.join(' ');by('warnings').hidden=!notices.length;
  }
+ function refreshPayload(){const payload={op:'refresh',revision:state.revision};if(state.version==='12.2.2'){try{const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;if(timeZone)payload.timeZone=timeZone}catch{}}return payload}
  async function run(payload,{auto=false,message='Checking connection…'}={}){
   if(busy||!user)return;const ver=++generation;busy=true;controls();tell(message);
   try{
@@ -61,7 +72,7 @@ export function mountAppleSync({doc,auth,call}){
    if(payload.op==='refresh'){render(response);tell('Calendars refreshed.');return}
    clearEvents();show(response);
    tell(state.cleanupPending?'Connection cleanup needed.':state.connected?(state.selected.length?'Calendars saved.':'Connected. Choose calendars to display.'):(payload.op==='disconnect'?'Disconnected. Revoke the dedicated password in your Apple Account.':'Owner verified. Ready to connect.'));
-   if(auto&&state.connected&&state.selected.length){busy=false;controls();await run({op:'refresh',revision:state.revision},{message:'Refreshing calendars…'})}
+   if(auto&&state.connected&&state.selected.length){busy=false;controls();await run(refreshPayload(),{message:'Refreshing calendars…'})}
   }catch(e){
    if(ver!==generation)return;
    const code=String(e?.code||'');
@@ -80,7 +91,7 @@ export function mountAppleSync({doc,auth,call}){
  by('connect-form').onsubmit=e=>{e.preventDefault();if(!state||state.connected||busy||!by('consent').checked)return;const email=by('apple-email').value.trim(),password=by('apple-password').value;by('apple-password').value='';if(!/^[a-z]{4}(?:-[a-z]{4}){3}$/i.test(password)){tell('Use the Apple-generated app-specific password.');return}by('apple-email').value='';by('consent').checked=false;void run({op:'connect',revision:state.revision,email,password,consent:true},{message:'Verifying and saving your connection…'})};
  by('save').onclick=()=>void run({op:'select',revision:state.revision,selected:selection()},{auto:true,message:'Saving calendar selection…'});
  by('discover').onclick=()=>void run({op:'rediscover',revision:state.revision},{message:'Discovering calendars…'});
- by('refresh').onclick=()=>void run({op:'refresh',revision:state.revision},{message:'Refreshing calendars…'});
+ by('refresh').onclick=()=>void run(refreshPayload(),{message:'Refreshing calendars…'});
  by('disconnect').onclick=()=>{confirm=true;controls()};by('cancel').onclick=()=>{confirm=false;controls()};
  const disconnect=()=>void run({op:'disconnect',revision:state.revision,confirmed:true},{message:'Removing stored connection…'});
  by('confirm-disconnect').onclick=disconnect;by('cleanup-retry').onclick=()=>{if(state.connected){confirm=true;controls();by('confirm').scrollIntoView({block:'center'})}else disconnect()};

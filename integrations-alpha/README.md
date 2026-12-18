@@ -1,4 +1,4 @@
-# Integrations Alpha 12.2.1
+# Integrations Alpha 12.2.2
 
 This is an isolated, session-local sandbox of the verified Basecamp 6.1.10 planner. The production app and release files remain unchanged. Use **Connections** or native **Settings → Integrations → Connections · Alpha** to open the sheet. Sample profiles A and B have independent connection grants and fictional grocery-list examples. Switch profiles, select permissions, save, check, disconnect and reset. Closing the browser session may discard this test data. No real provider or account is contacted.
 
@@ -44,3 +44,6 @@ Separate backend source and deployment checklist: https://github.com/rymian4/Bas
 
 ## Alpha 12.2.1 — persistent private Apple connection
 The private one-time probe succeeded in the owner live test. The new `apple-sync.html` is a separate, owner-only live connection screen. It keeps the consented credential and selected source colors in one dedicated encrypted Secret Manager secret, reads selected calendars on opening or Refresh, and destroys prior credential versions on disconnect (retry cleanup if needed). Existing planner data is unaffected; no persisted event cache, background sync, full recurrence or additional users yet. The one-time probe remains available at `apple-probe.html`. Live deployment and owner testing of the new endpoint remain required.
+
+## Alpha 12.2.2 — calendar accuracy
+Ryan confirmed the live persistent 12.2.1 connection. The persistent endpoint requests server-expanded recurring instances, uses stable opaque occurrence identifiers, honors moved/cancelled instances, preserves all-day dates and duration, and uses the viewer timezone for floating events. If Apple refuses expansion, a limited ordinary read supports a narrow annual all-day rule fallback and reports omitted complex series. No Contacts access: the special Birthdays calendar is only visible if Apple exposes it. Existing connections and consent are retained, and the preview can still use the 12.2.1 backend pending redeployment. Live verification of 12.2.2 is required.

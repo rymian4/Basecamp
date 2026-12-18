@@ -1,5 +1,5 @@
-// Alpha 12.2.1 sandbox only. No credentials, authorization URLs, or live API calls.
-export const ALPHA_VERSION='12.2.1';
+// Alpha 12.2.2 sandbox only. No credentials, authorization URLs, or live API calls.
+export const ALPHA_VERSION='12.2.2';
 export const MODE='mock';
 export const PROFILES=Object.freeze(['sample-a','sample-b']);
 const PREFIX='basecamp.sandbox.integrations.v12:';
@@ -82,6 +82,6 @@ export function addIntegrationSettings(html){
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-integrations-alpha").onclick=()=>{if(document.getElementById("v6-settings-dialog").open)toggleAppSettings();send({type:"integrations-open"})};');
  once('<div id="v6-life-modules">','<div class="home-card" id="bc-alpha-calendar-card"><div class="home-card-head"><h3>Calendars</h3><button type="button" class="home-link" id="bc-alpha-calendar-open" aria-haspopup="dialog">Open calendar →</button></div><p class="muted">Personal, birthdays and work calendars</p></div><div id="v6-life-modules">');
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-alpha-calendar-open").onclick=()=>send({type:"calendar-open"});');
- once('App build 6.1.10','Alpha 12.2.1 · 6.1.10 base');
+ once('App build 6.1.10','Alpha 12.2.2 · 6.1.10 base');
  return html
 }

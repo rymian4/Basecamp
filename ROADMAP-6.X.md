@@ -9,7 +9,8 @@
 | 12.0 | Account-scoped connection framework, settings, explicit authorization, secure server-side credentials, mock providers and test environment |
 | 12.1 | Provider-neutral catalog, calendar source selection, Apple mock and local .ics snapshot test. Validate private iCloud authorization for PWA; no public sharing or credentials in static client. |
 | 12.2 | Owner-only private Apple CalDAV one-time probe: deployed and live-tested by Ryan. |
-| 12.2.1 | Separate persistent owner connection, encrypted credential retention, chosen calendars/colors, on-open and manual read, disconnect/credential cleanup. Deployment and live owner verification required. Recurrence, native Life/Home widgets, background sync and additional providers follow. |
+| 12.2.1 | Separate persistent owner connection, encrypted credential retention, chosen calendars/colors, on-open and manual read, disconnect/credential cleanup. Deployed and live persistent connection confirmed by Ryan. |
+| 12.2.2 | Calendar accuracy: server-expanded recurrence and exceptions, annual birthday fallback, all-day dates, time zones, duration, and clear partial-data warnings. Existing connection preserved; live deployment/test pending. |
 | 12.3 | Kroger developer setup and OAuth, King Soopers / preferred store, product lookup and clearly labeled store-dependent details |
 | 12.4 | Match grocery list entries to products and quantities, user review, explicit transfer to an authorized Kroger cart; checkout stays with Kroger |
 | 12.5 | Robust token refresh/revocation, duplicate prevention, failure handling, privacy, testing and criteria for promotion |
