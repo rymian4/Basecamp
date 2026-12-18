@@ -1,14 +1,14 @@
-import {calendarAnswer,validateCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs';
+import {calendarAnswer,validateCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.5';
 import {releaseEditor} from '../releases/6.1.10/alpha-connected.js';
 import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';
 import {mountReleaseNotes} from '../releases/6.1.10/release-notes.js';
 import {readPlanner,equal,proposedPlanner} from '../releases/6.1.10/alpha-sync.js';
 import {encodePlanner} from '../releases/6.1.10/alpha-codec.js';
-import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.2.4';
+import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.2.5';
 import {createAlphaSession} from './store.mjs';
-import {mountIntegrationPanel} from './panel.mjs?v=12.2.4';
+import {mountIntegrationPanel} from './panel.mjs?v=12.2.5';
 import {createCalendarStore} from './calendars.mjs';
-import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.4';
+import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.5';
 import {readGuideState,dismissGuide,setShellTheme,GUIDE_IDS,readLaunchRoute} from '../releases/6.1.10/guide.js';
 import {readNotices,saveNotices,readSnoozes,setNoticeSnooze} from '../releases/6.1.10/briefing.js';
 const by=id=>document.getElementById(id),DEMO_UID=activeProfile(sessionStorage),demo=createAlphaSession(sessionStorage,DEMO_UID);
@@ -22,7 +22,8 @@ function setCalendarSummary(value){
  clearTimeout(calendarExpiry);calendarSummary=null;
  try{calendarSummary=validateCalendarSummary(value)}catch{}
  const s=calendarSummary;
- post({type:'alpha-calendar-home',summary:s?.home?{at:s.at,day:s.day,...s.home}:null});
+ const counts=s?.home||s?.board;
+ post({type:'alpha-calendar-home',summary:counts?{at:s.at,day:s.day,today:counts.today,week:counts.week,nextAt:counts.nextAt,board:s.board?{days:s.board.days,partial:s.board.partial}:null}:null});
  if(answerKind.startsWith('calendar')){by('demo-answer').textContent=calendarAnswer(s,answerKind);by('demo-answer').hidden=false}
  if(s)calendarExpiry=setTimeout(()=>setCalendarSummary(null),Math.max(0,Math.min(s.at+SUMMARY_TTL-Date.now(),new Date(new Date().setHours(24,0,0,0)).valueOf()-Date.now())));
 }
@@ -92,7 +93,7 @@ async function open(){
  try{const data=demo.read()||demo.start();planner=readPlanner({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
   const response=await fetch('../planner-6.1.10.json',{credentials:'omit',redirect:'error'});if(!response.ok)throw Error();
   const html=addIntegrationSettings(await releaseEditor(await response.text()));
-  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.4 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
+  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.5 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
   setTimeout(()=>{if(!ready&&!failed)fail()},25000);
  }catch{fail()}
 }

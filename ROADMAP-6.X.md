@@ -13,6 +13,10 @@
 | 12.2.2 | Calendar accuracy: server-expanded recurrence and exceptions, annual birthday fallback, all-day dates, time zones, duration, and clear partial-data warnings. Existing connection preserved; deployed and live-tested by Ryan. |
 | 12.2.3 | Native Life calendar sheet with private connected agenda, Today / Next 7 days, retained calendar management, and isolated sample/import view. No new backend deployment. |
 | 12.2.4 | Optional Calendar widget and shortcut in Home, separate consented local Intelligence calendar preview; no external AI, production or backend changes. |
+| 12.2.5 | Calendar command center: real today and week widgets in Home, customizable Calendar module in Life, seven-day date selector, separate detailed agenda permission. |
+| 12.2.6 | Calendar workspace: day, week, month and agenda views; navigate dates, query bounded date windows, event search/filter, provider colors, all-day/multi-day layout. Validate backend range and recurrence before live deployment. |
+| 12.2.7 | Life planning: combined read-only schedule of calendar events, tasks, habits, workout and meal plans; calendar-aware Home briefings and optional Intelligence context. Distinguish external events from editable Basecamp items. |
+| 12.2.8 | Calendar reliability and promotion: explicit sync preferences, refresh/staleness/error UX, provider-neutral account model, revoke/deletion, iPhone and existing beta isolation checks. Any write/calendar-account expansion requires separate approval and verification. |
 | 12.3 | Kroger developer setup and OAuth, King Soopers / preferred store, product lookup and clearly labeled store-dependent details |
 | 12.4 | Match grocery list entries to products and quantities, user review, explicit transfer to an authorized Kroger cart; checkout stays with Kroger |
 | 12.5 | Robust token refresh/revocation, duplicate prevention, failure handling, privacy, testing and criteria for promotion |

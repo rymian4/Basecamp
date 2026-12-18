@@ -131,6 +131,38 @@ async function main(){
  await ev('document.querySelector(".v6-home-customize").click()',ctx);
  await ev(`document.querySelector('[data-tile-id="c:calendar"] .bc-grid-select-tile').click();document.querySelector("#bc-grid-sizes [data-size=wide]").click();document.getElementById("bc-grid-save").click()`,ctx);
  await until(()=>ev(tile+'?.dataset.bcSize==="wide"',ctx),'calendar widget resizes');
+ // New separate week widget, full agenda display permission, and native Life module.
+ await ev('document.querySelector(".v6-home-customize").click()',ctx);
+ await ev(`document.querySelector('[data-preview-tile="c:calendarWeek"]').click();document.querySelector('[data-gallery-size=large]').click();document.getElementById("bc-gallery-add").click();document.getElementById("bc-grid-save").click()`,ctx);
+ const weekTile=`document.querySelector('[data-bc-tile="c:calendarWeek"]')`;
+ await until(()=>ev(weekTile+'?.dataset.bcSize==="large"',ctx),'week widget added');
+ await ev(weekTile+'.querySelector("button.bc-grid-compact").click()',ctx);
+ await until(()=>life('!document.getElementById("calendar-sharing").hidden'),'open detailed preview preferences');
+ assert.equal(await life('document.getElementById("calendar-share-agenda").checked'),false);
+ await lifeClick('calendar-share-agenda');await until(()=>ev(weekTile+'.querySelectorAll(".bc-cal-day").length===7',ctx),'week renders seven actual dates');
+ assert.match(await ev(tile+'.textContent',ctx),/Private today <img src=x>/);
+ assert.equal(await ev(tile+'.querySelectorAll("img").length',ctx),0);
+ await life('document.querySelectorAll("#sync-week button")[1].click()');
+ assert.equal(await life('document.querySelectorAll("#sync-events article").length'),1);
+ assert.match(await life('document.getElementById("sync-events").textContent'),/Tomorrow private event/);
+ await life('(()=>{const x=document.getElementById("sync-range");x.value="7";x.dispatchEvent(new Event("change"))})()');
+ assert.equal(await life('document.querySelectorAll("#sync-events article").length'),2);
+ await click('cal-done');await until(()=>life('document.querySelectorAll("#sync-events article").length===0'),'private frame clears raw events');
+ await ev('document.querySelector("[data-app-tab=lists]").click()',ctx);
+ await until(()=>ev('!document.getElementById("lists").hidden',ctx),'Life module open');
+ assert.equal(await ev('document.querySelector("#v6-life-modules>#bc-alpha-calendar-card [data-bc-cal-life]").querySelectorAll(".bc-cal-day").length',ctx),7);
+ await ev('document.querySelectorAll("[data-bc-cal-life] [data-bc-cal-day]")[1].click()',ctx);
+ assert.match(await ev('document.querySelector("[data-bc-cal-life]").textContent',ctx),/Tomorrow private event/);
+ assert.doesNotMatch(await ev('document.querySelector("[data-bc-cal-life]").textContent',ctx),/Private today/);
+ assert.equal(await ev('Object.values(sessionStorage).concat(Object.values(localStorage)).some(x=>x.includes("Private today")||x.includes("Tomorrow private event")||x.includes("nextAt"))'),false);
+ await ev('document.querySelector("#lists .v6-module-button").click()',ctx);
+ assert.ok(await ev(`!!document.querySelector('[data-module-toggle="calendar"]')`,ctx));
+ await ev('document.querySelector("#v6-module-dialog").close()',ctx);
+ await ev('document.getElementById("bc-alpha-calendar-open").click()',ctx);
+ await until(()=>life('!document.getElementById("calendar-sharing").hidden'),'Life reopens connected calendar');
+ await lifeClick('calendar-share-agenda');await until(()=>ev('!document.querySelector("[data-bc-cal-life]").textContent.includes("Tomorrow private event")',ctx),'revoke erases Life board');
+ await click('cal-done');
+ assert.doesNotMatch(await ev('document.body.textContent',ctx),/Private today|Tomorrow private event/);
  assert.equal(await ev('sessionStorage.getItem("prod-sentinel")'),'untouched');
  console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, independent calendar permissions, Home gallery/resize/shortcut, local Intelligence, no titles in opaque planner or storage, suspend and stale-response invalidation, sample isolation.');
 

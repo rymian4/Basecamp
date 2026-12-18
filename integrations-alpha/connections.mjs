@@ -1,6 +1,6 @@
-import {installCalendarHome} from './calendar-home.mjs?v=12.2.4';
-// Alpha 12.2.4 sandbox only. No credentials, authorization URLs, or live API calls.
-export const ALPHA_VERSION='12.2.4';
+import {installCalendarHome} from './calendar-home.mjs?v=12.2.5';
+// Alpha 12.2.5 sandbox only. No credentials, authorization URLs, or live API calls.
+export const ALPHA_VERSION='12.2.5';
 export const MODE='mock';
 export const PROFILES=Object.freeze(['sample-a','sample-b']);
 const PREFIX='basecamp.sandbox.integrations.v12:';
@@ -81,8 +81,8 @@ export function addIntegrationSettings(html){
  function once(from,to){if(html.split(from).length!==2)throw Error('Unexpected Alpha planner template');html=html.replace(from,to)}
  once('<section class="v6-settings-group"><h3>Intelligence</h3>','<section class="v6-settings-group"><h3>Integrations</h3><button type="button" id="bc-integrations-alpha" aria-haspopup="dialog">Connections · Alpha</button></section><section class="v6-settings-group"><h3>Intelligence</h3>');
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-integrations-alpha").onclick=()=>{if(document.getElementById("v6-settings-dialog").open)toggleAppSettings();send({type:"integrations-open"})};');
- once('<div id="v6-life-modules">','<div class="home-card" id="bc-alpha-calendar-card"><div class="home-card-head"><h3>Calendars</h3><button type="button" class="home-link" id="bc-alpha-calendar-open" aria-haspopup="dialog">Open calendar →</button></div><p class="muted">Personal, birthdays and work calendars</p></div><div id="v6-life-modules">');
+ once('<div id="v6-life-modules">','<div id="v6-life-modules"><div class="home-card bc-life-calendar-card" id="bc-alpha-calendar-card"><div class="home-card-head"><h3>Calendar</h3><button type="button" class="home-link" id="bc-alpha-calendar-open" aria-haspopup="dialog">Open calendar →</button></div><div data-bc-cal-life><p class="muted">Open Calendars to connect or enable your seven-day agenda.</p></div></div>');
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-alpha-calendar-open").onclick=()=>send({type:"calendar-open"});');
- once('App build 6.1.10','Alpha 12.2.4 · 6.1.10 base');
+ once('App build 6.1.10','Alpha 12.2.5 · 6.1.10 base');
  return installCalendarHome(html)
 }

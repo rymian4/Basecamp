@@ -1,19 +1,27 @@
-// Presentation-only data. No event IDs, calendar names, credentials or raw event
+// Presentation-only data. Optional event titles are explicitly consented; no IDs, calendar names, credentials or raw event
 // payloads. Never write these values to a planner, storage or an AI service.
-import {agenda,dayKey} from './calendars.mjs';
+import {agenda,dayKey,shiftDay} from './calendars.mjs';
 export const SUMMARY_TTL=15*60*1000;
 const exact=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+const COLORS=['#245c9c','#20766e','#a56928','#7856a7','#b33f51'];
+export function calendarBoard(sources,day){
+ const time=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+ return Array.from({length:7},(_,index)=>{
+  const date=shiftDay(day,index),events=agenda(sources,date,1);
+  return {date,count:events.length,items:events.slice(0,4).map(e=>({title:String(e.title).slice(0,160),when:e.allDay?'All day':dayKey(new Date(e.startAt))<date?'Ongoing':time(e.startAt)+(e.endAt>e.startAt&&dayKey(new Date(e.endAt))===date?' – '+time(e.endAt):''),color:COLORS.includes(e.color)?e.color:COLORS[0]}))};
+ })
+}
 export function makeCalendarSummary(snapshot,consent,now=Date.now()){
- if(!snapshot||!integer(snapshot.refreshedAt,now-SUMMARY_TTL+1,now)||!consent.home&&!consent.intelligence)return null;
+ if(!snapshot||!integer(snapshot.refreshedAt,now-SUMMARY_TTL+1,now)||!consent.home&&!consent.intelligence&&!consent.agenda)return null;
  const local=dayKey(new Date(now)),today=agenda(snapshot.sources,local,1),week=agenda(snapshot.sources,local,7);
  const next=week.filter(e=>!e.allDay&&e.startAt>=now).sort((a,b)=>a.startAt-b.startAt)[0];
  const counts={today:today.length,week:week.length,nextAt:next?.startAt??null};
- return validateCalendarSummary({at:snapshot.refreshedAt,day:local,home:consent.home?counts:null,intelligence:consent.intelligence?{...counts,items:today.slice(0,5).map(e=>({title:String(e.title).slice(0,160),when:e.allDay?'All day':new Date(e.startAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}))}:null},now);
+ return validateCalendarSummary({at:snapshot.refreshedAt,day:local,home:consent.home?counts:null,board:consent.agenda?{...counts,partial:!!snapshot.partial,days:calendarBoard(snapshot.sources,local)}:null,intelligence:consent.intelligence?{...counts,items:today.slice(0,5).map(e=>({title:String(e.title).slice(0,160),when:e.allDay?'All day':new Date(e.startAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}))}:null},now);
 }
 export function validateCalendarSummary(value,now=Date.now()){
  if(value===null)return null;
- if(!exact(value,['at','day','home','intelligence'])||!integer(value.at,now-SUMMARY_TTL+1,now)||value.day!==dayKey(new Date(now))||dayKey(new Date(value.at))!==value.day)throw Error('Expired or invalid calendar summary');
+ if(!exact(value,['at','day','home','intelligence','board'])||!integer(value.at,now-SUMMARY_TTL+1,now)||value.day!==dayKey(new Date(now))||dayKey(new Date(value.at))!==value.day)throw Error('Expired or invalid calendar summary');
  const check=(s,hasItems)=>{
   if(s===null)return null;
   if(!exact(s,hasItems?['today','week','nextAt','items']:['today','week','nextAt'])||!integer(s.today,0,1800)||!integer(s.week,s.today,1800)||s.nextAt!==null&&!integer(s.nextAt,value.at,value.at+8*86400000))throw Error('Invalid calendar counts');
@@ -25,8 +33,20 @@ export function validateCalendarSummary(value,now=Date.now()){
   return out
  };
  const home=check(value.home,false),intelligence=check(value.intelligence,true);
- if(!home&&!intelligence)throw Error('No calendar access');
- return {at:value.at,day:value.day,home,intelligence}
+ let board=null;
+ if(value.board!==null){
+  const b=value.board;
+  if(!exact(b,['today','week','nextAt','partial','days'])||typeof b.partial!=='boolean'||!Array.isArray(b.days)||b.days.length!==7)throw Error('Invalid agenda board');
+  const counts=check({today:b.today,week:b.week,nextAt:b.nextAt},false);
+  const days=b.days.map((d,i)=>{
+   if(!exact(d,['date','count','items'])||d.date!==shiftDay(value.day,i)||!integer(d.count,0,1800)||!Array.isArray(d.items)||d.items.length!==Math.min(d.count,4)||d.items.some(e=>!exact(e,['title','when','color'])||typeof e.title!=='string'||e.title.length>160||typeof e.when!=='string'||e.when.length>60||!COLORS.includes(e.color)))throw Error('Invalid agenda day');
+   return {date:d.date,count:d.count,items:d.items.map(e=>({title:e.title,when:e.when,color:e.color}))}
+  });
+  if(days[0].count!==counts.today||days.some(d=>d.count>counts.week)||days.reduce((n,d)=>n+d.count,0)<counts.week)throw Error('Inconsistent agenda');
+  board={...counts,partial:b.partial,days}
+ }
+ if(!home&&!intelligence&&!board)throw Error('No calendar access');
+ return {at:value.at,day:value.day,home,intelligence,board}
 }
 export function calendarAnswer(s,kind,now=Date.now()){
  if(!s?.intelligence||now-s.at>=SUMMARY_TTL||s.day!==dayKey(new Date(now)))return 'Calendar access is off or the summary has expired. Open Calendars, refresh, and enable the local Intelligence preview.';

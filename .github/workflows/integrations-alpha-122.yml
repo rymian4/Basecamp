@@ -1,4 +1,4 @@
-name: Basecamp Alpha 12.2.4 Home and Life calendar regression
+name: Basecamp Alpha 12.2.5 Calendar command center regression
 on:
   push:
     branches: [alpha-12.2-apple-preview]

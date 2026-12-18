@@ -1,5 +1,5 @@
 import {agenda,dayKey,parseCalendarSnapshot} from './calendars.mjs';
-import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.4';
+import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.5';
 const friendlyDay=day=>new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 const friendlyTime=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{},onSummary=()=>{}}){

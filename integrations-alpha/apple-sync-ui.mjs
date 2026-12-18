@@ -1,4 +1,5 @@
-import {agenda,dayKey} from './calendars.mjs';
+import {calendarBoard} from './calendar-summary.mjs?v=12.2.5';
+import {agenda,dayKey,shiftDay} from './calendars.mjs';
 import {safeError} from './apple-probe-ui.mjs';
 const mode='persistent-owner-alpha',palette={blue:'#245c9c',teal:'#20766e',gold:'#a56928',purple:'#7856a7',red:'#b33f51'};
 const idOk=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
@@ -8,9 +9,9 @@ function validate(s){
 }
 export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=()=>{},onInvalidate=()=>{},onRevoke=()=>{}}){
  const by=id=>doc.getElementById('sync-'+id),node=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
- let user=null,state=null,busy=false,generation=0,confirm=false,active=initiallyVisible,snapshot=null;
+ let user=null,state=null,busy=false,generation=0,confirm=false,active=initiallyVisible,snapshot=null,selectedDay=null;
  const tell=s=>{by('status').textContent=s};
- const clearEvents=(preserveSummary=false)=>{if(!preserveSummary)onInvalidate();snapshot=null;by('events').replaceChildren();by('updated').textContent='';by('warnings').textContent='';by('warnings').hidden=true};
+ const clearEvents=(preserveSummary=false)=>{if(!preserveSummary)onInvalidate();snapshot=null;by('events').replaceChildren();by('week')?.replaceChildren();selectedDay=null;if(by('range')?.value==='day')by('range').value='7';by('updated').textContent='';by('warnings').textContent='';by('warnings').hidden=true};
  const clearPrivate=(preserveSummary=false)=>{state=null;confirm=false;by('capabilities').hidden=true;by('apple-email').value='';by('apple-password').value='';by('consent').checked=false;by('login-email').value='';by('login-password').value='';by('sources').replaceChildren();if(by('manage'))by('manage').open=false;clearEvents(preserveSummary)};
  const selection=()=>[...by('sources').querySelectorAll('input:checked')].map(x=>({id:x.value,color:x.closest('.sync-source').querySelector('select').value}));
  function controls(){
@@ -48,12 +49,23 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
    seen.add(s.id);recurring+=Number.isSafeInteger(s.warnings?.recurring)?s.warnings.recurring:0;unsupported+=Number.isSafeInteger(s.warnings?.unsupported)?s.warnings.unsupported:0;limited||=s.expansion==='ordinary-read';
    return {...source,selected:true,color:palette[chosen.color],mode:'private-test',events:s.events}
   });
-  clearEvents();snapshot={sources,refreshedAt:Date.now()};
+  const priorSelection=by('range')?.value==='day'?selectedDay:null;
+  clearEvents();if(priorSelection&&priorSelection>=dayKey()&&priorSelection<shiftDay(dayKey(),7)){selectedDay=priorSelection;by('range').value='day'}
+  snapshot={sources,refreshedAt:Date.now(),partial:state.version==='12.2.1'||limited||recurring>0||unsupported>0};
   renderAgenda();onSnapshot(snapshot);
   const notices=[];if(state.version==='12.2.1')notices.push('Calendar backend update pending; recurring events are not expanded yet.');else if(limited)notices.push('Apple returned a limited calendar read.');if(recurring)notices.push(recurring+' recurring '+(recurring===1?'entry':'entries')+' could not be expanded.');if(unsupported)notices.push(unsupported+' unsupported '+(unsupported===1?'entry':'entries')+' omitted.');by('warnings').textContent=notices.join(' ');by('warnings').hidden=!notices.length;
  }
  function renderAgenda(){
-  if(!snapshot||!active)return;by('events').replaceChildren();let day='';const today=dayKey(),range=by('range')?.value==='1'?1:7,items=agenda(snapshot.sources,today,range);
+  if(!snapshot||!active)return;by('events').replaceChildren();let day='';const today=dayKey(),mode=by('range')?.value||'7',range=mode==='7'?7:1,from=mode==='day'&&selectedDay>=today&&selectedDay<shiftDay(today,7)?selectedDay:today,items=agenda(snapshot.sources,from,range);
+  if(by('week')){
+   const strip=by('week');strip.replaceChildren();
+   for(const d of calendarBoard(snapshot.sources,today)){
+    const date=new Date(d.date+'T12:00:00'),button=node('button','calendar-day');
+    button.type='button';button.dataset.calendarDay=d.date;button.setAttribute('aria-pressed',String(range===1&&d.date===from));button.setAttribute('aria-label',date.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})+', '+d.count+' events');
+    button.append(node('small','',date.toLocaleDateString(undefined,{weekday:'short'})),node('strong','',String(date.getDate())),node('small','',d.count?String(d.count):'–'));
+    button.onclick=()=>{selectedDay=d.date;by('range').value='day';renderAgenda();strip.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};strip.append(button)
+   }
+  }
   const time=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}),date=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
   const priorDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)};
   const eventTime=i=>{
@@ -68,7 +80,7 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
    const row=node('article','event'),dot=node('span','event-dot'),info=node('div','event-info');
    dot.style.backgroundColor=i.color;info.append(node('strong','',i.title),node('small','',eventTime(i)+' · '+i.sourceName));row.append(dot,info);by('events').append(row)
   }
-  if(!items.length)by('events').append(node('p','',range===1?'No events today.':'No events in the next seven days.'));
+  if(!items.length)by('events').append(node('p','',range===1?(from===today?'No events today.':'No events on this day.'):'No events in the next seven days.'));
   by('updated').textContent='Last refreshed '+new Date(snapshot.refreshedAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
  }
  function refreshPayload(){const payload={op:'refresh',revision:state.revision};if(state.version==='12.2.2'){try{const timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;if(timeZone)payload.timeZone=timeZone}catch{}}return payload}
@@ -94,7 +106,7 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
  by('google').onclick=async()=>{if(!active||busy)return;busy=true;controls();try{await auth.google()}catch{tell('Google sign-in did not complete.')}finally{if(!user){busy=false;controls()}}};
  by('login-form').onsubmit=async e=>{e.preventDefault();if(busy||!active)return;const address=by('login-email').value,password=by('login-password').value;by('login-password').value='';busy=true;controls();try{await auth.email(address,password)}catch{tell('Basecamp sign-in did not complete.')}finally{if(!user){busy=false;controls()}}};
  by('signout').onclick=async()=>{onRevoke();generation++;clearPrivate();controls();try{await auth.signout()}catch{tell('Sign-out did not complete. Close this page to discard the session.')}};
- by('retry').onclick=status;by('consent').onchange=controls;if(by('range'))by('range').onchange=renderAgenda;
+ by('retry').onclick=status;by('consent').onchange=controls;if(by('range'))by('range').onchange=()=>{if(by('range').value==='day'&&!selectedDay)selectedDay=dayKey();renderAgenda()};
  by('connect-form').onsubmit=e=>{e.preventDefault();if(!state||state.connected||busy||!by('consent').checked)return;const email=by('apple-email').value.trim(),password=by('apple-password').value;by('apple-password').value='';if(!/^[a-z]{4}(?:-[a-z]{4}){3}$/i.test(password)){tell('Use the Apple-generated app-specific password.');return}by('apple-email').value='';by('consent').checked=false;void run({op:'connect',revision:state.revision,email,password,consent:true},{message:'Verifying and saving your connection…'})};
  by('save').onclick=()=>void run({op:'select',revision:state.revision,selected:selection()},{auto:true,message:'Saving calendar selection…'});
  by('discover').onclick=()=>void run({op:'rediscover',revision:state.revision},{message:'Discovering calendars…'});
