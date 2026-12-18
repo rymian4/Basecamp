@@ -1,4 +1,4 @@
-import {validateCalendarRoute} from './calendar-navigation.mjs';
+import {validateCalendarRoute} from './calendar-navigation.mjs?v=12.2.9';
 import {calendarAnswer,validateCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.9';
 import {releaseEditor} from '../releases/6.1.10/alpha-connected.js';
 import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';

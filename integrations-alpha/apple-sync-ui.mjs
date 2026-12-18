@@ -1,4 +1,4 @@
-import {calendarWindow,covers,navigate,allowedWindow,filteredAgenda,validateCalendarRoute} from './calendar-navigation.mjs';
+import {calendarWindow,covers,navigate,allowedWindow,filteredAgenda,validateCalendarRoute} from './calendar-navigation.mjs?v=12.2.9';
 import {calendarBoard} from './calendar-summary.mjs?v=12.2.9';
 import {agenda,dayKey,shiftDay} from './calendars.mjs';
 import {safeError} from './apple-probe-ui.mjs';

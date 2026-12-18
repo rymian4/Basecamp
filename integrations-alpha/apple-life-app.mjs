@@ -1,4 +1,4 @@
-import {covers,validateCalendarRoute} from './calendar-navigation.mjs';
+import {covers,validateCalendarRoute} from './calendar-navigation.mjs?v=12.2.9';
 import {dayKey} from './calendars.mjs';
 import {makeCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.9';
 import {mountAppleSync} from './apple-sync-ui.mjs?v=12.2.9';

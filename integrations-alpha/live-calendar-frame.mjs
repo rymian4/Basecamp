@@ -1,7 +1,7 @@
 // Hosts a first-party private calendar document in the Life sheet. The sandbox
 // planner retains its opaque origin and restricted CSP. Only visibility/height
 // messages and separately consented, bounded presentation summaries cross.
-import {validateCalendarRoute} from './calendar-navigation.mjs';
+import {validateCalendarRoute} from './calendar-navigation.mjs?v=12.2.9';
 import {validateCalendarSummary} from "./calendar-summary.mjs?v=12.2.9";
 export function createLiveCalendarFrame({doc,win,host,onSummary=()=>{}}){
  let frame=null,active=false,ready=false,route=null;

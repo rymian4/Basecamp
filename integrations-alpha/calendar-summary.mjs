@@ -1,6 +1,6 @@
 // Presentation-only data. Optional event titles are explicitly consented; no IDs, calendar names, credentials or raw event
 // payloads. Never write these values to a planner, storage or an AI service.
-import {covers} from './calendar-navigation.mjs';
+import {covers} from './calendar-navigation.mjs?v=12.2.9';
 import {agenda,dayKey,shiftDay} from './calendars.mjs';
 export const SUMMARY_TTL=15*60*1000;
 const exact=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
