@@ -79,3 +79,5 @@
 .cal-empty,#cal-feedback{font-size:13px;color:#526479;margin:6px 0}
 #cal-feedback:empty{display:none}
 .cal-sr-only{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+
+.alpha-probe-link{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;border:1px solid #ccd7e3;border-radius:10px;color:#245c9c;background:#fff;font-size:13px;font-weight:650;text-align:center;text-decoration:none;margin-top:8px}.alpha-probe-link:focus-visible{outline:2px solid #245c9c;outline-offset:2px}

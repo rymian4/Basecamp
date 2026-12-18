@@ -1,4 +1,4 @@
-# Integrations Alpha 12.1
+# Integrations Alpha 12.2
 
 This is an isolated, session-local sandbox of the verified Basecamp 6.1.10 planner. The production app and release files remain unchanged. Use **Connections** or native **Settings → Integrations → Connections · Alpha** to open the sheet. Sample profiles A and B have independent connection grants and fictional grocery-list examples. Switch profiles, select permissions, save, check, disconnect and reset. Closing the browser session may discard this test data. No real provider or account is contacted.
 
@@ -35,3 +35,9 @@ Apple's EventKit reading requires native full calendar access (not available to 
 - App-specific passwords: https://support.apple.com/en-us/102654
 - Native EventKit permission model: https://developer.apple.com/documentation/EventKit/accessing-the-event-store
 - Calendar file export: https://support.apple.com/guide/calendar/import-or-export-calendars-icl1023/mac
+
+## Alpha 12.2 — private owner-only probe
+
+The separate `apple-probe.html` page is a one-time read test, not a persistent live connection. It uses a named, in-memory Firebase Auth instance and a dedicated callable function in the existing beta project, without reading or modifying a planner. The credential form remains hidden and disabled unless the deployed backend verifies the existing owner-only account. Discover private iCloud calendar collections with an Apple-generated app-specific password, choose up to three, provide explicit consent and re-enter the password to read the next seven days. No credential or events made available to the sandbox planner, no credential retention, no background sync and no Apple writes. Clear events, sign out, or leave the page to discard the data; revoke the Apple app-specific password after testing.
+
+Separate backend source and deployment checklist: https://github.com/rymian4/Basecamp/tree/alpha-12.2-apple-backend/integrations-probe-backend . Until deployed and live-verified, the screen correctly reports that the private endpoint is unavailable. The backend's simulated protocol tests do not confirm Apple's live behavior. A later release must address full real recurrence and birthday semantics, credential lifecycle, provider eligibility and secure persistent account connections.
