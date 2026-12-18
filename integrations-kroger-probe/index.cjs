@@ -5,11 +5,12 @@ const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const {defineString,defineSecret}=require('firebase-functions/params');
 const {makeHandler,GateError}=require('./guard.cjs');
 const {createCatalog,CatalogError}=require('./catalog.cjs');
+const {makeHttpsTransport}=require('./https-transport.cjs');
 initializeApp();
 const tester=defineString('BASECAMP_KROGER_TESTER_UID',{description:'Exact Firebase Auth UID of the original Basecamp owner.'});
 const clientId=defineSecret('BASECAMP_KROGER_CLIENT_ID'),clientSecret=defineSecret('BASECAMP_KROGER_CLIENT_SECRET');
 let adapter;
-const runner=makeHandler({ownerUid:()=>tester.value(),lookup:uid=>getAuth().getUser(uid),catalog:()=>adapter??=createCatalog({clientId:clientId.value(),clientSecret:clientSecret.value(),observe:({stage,status,format})=>console.info('Kroger upstream '+stage+' HTTP '+(status??'none')+' ('+format+')')})});
+const runner=makeHandler({ownerUid:()=>tester.value(),lookup:uid=>getAuth().getUser(uid),catalog:()=>adapter??=createCatalog({clientId:clientId.value(),clientSecret:clientSecret.value(),fetchImpl:makeHttpsTransport(),observe:({stage,status,format,edge,reference})=>console.info('Kroger upstream '+stage+' HTTP '+(status??'none')+' ('+format+')'+(edge?' edge='+edge:'')+(reference?' reference='+reference:''))})});
 // Separate runtime has auth viewer and access to these two secrets only. No datastore,
 // planner, GitHub, AI, checkout, customer token, or scheduler access.
 exports.basecampKrogerCatalog=onCall({
