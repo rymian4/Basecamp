@@ -1,5 +1,5 @@
-import {calendarWindow,covers,navigate,allowedWindow,filteredAgenda} from './calendar-navigation.mjs';
-import {calendarBoard} from './calendar-summary.mjs?v=12.2.8';
+import {calendarWindow,covers,navigate,allowedWindow,filteredAgenda,validateCalendarRoute} from './calendar-navigation.mjs';
+import {calendarBoard} from './calendar-summary.mjs?v=12.2.9';
 import {agenda,dayKey,shiftDay} from './calendars.mjs';
 import {safeError} from './apple-probe-ui.mjs';
 const mode='persistent-owner-alpha',palette={blue:'#245c9c',teal:'#20766e',gold:'#a56928',purple:'#7856a7',red:'#b33f51'};
@@ -10,7 +10,7 @@ function validate(s){
 }
 export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=()=>{},onInvalidate=()=>{},onRevoke=()=>{}}){
  const by=id=>doc.getElementById('sync-'+id),node=(tag,cls,text)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
- let user=null,state=null,busy=false,generation=0,confirm=false,active=initiallyVisible,snapshot=null,selectedDay=null,anchor=dayKey(),view='agenda';
+ let user=null,state=null,busy=false,generation=0,confirm=false,active=initiallyVisible,snapshot=null,selectedDay=null,anchor=dayKey(),view='agenda',pendingFocus=null;
  const workspace=!!by('navigation'),extended=()=>state?.version==='12.2.6';
  const tell=s=>{by('status').textContent=s};
  const clearEvents=(preserveSummary=false,preserveNav=false)=>{if(!preserveSummary)onInvalidate();snapshot=null;by('events').replaceChildren();by('week')?.replaceChildren();if(!preserveNav){selectedDay=null;anchor=dayKey();view='agenda';if(by('range'))by('range').value='7';if(workspace){by('search').value='';by('filter').replaceChildren(node('option','','All calendars'));by('filter').firstChild.value='';by('month').replaceChildren();by('month').hidden=true;by('coverage').textContent='';by('load-window').hidden=true;}}by('updated').textContent='';by('warnings').textContent='';by('warnings').hidden=true};
@@ -72,6 +72,7 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
   const items=loadedDays.length?filteredAgenda(sources,loadedDays[0],loadedDays.length,filter,query):[];
   if(workspace){
    const label=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+   if(by('jump')){by('jump').value=anchor;by('jump').min=shiftDay(today,-366);by('jump').max=shiftDay(today,365);}
    by('period').textContent=view==='month'?new Date(anchor+'T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'}):window.days===1?label(anchor):label(window.from)+' – '+label(shiftDay(window.from,window.days-1));
    for(const b of by('navigation').querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===view));
    const loaded=covers(coverage,window.from,window.days);
@@ -115,8 +116,8 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
   if(busy||!user||!active)return;const ver=++generation;busy=true;onInvalidate();if(payload.op==='disconnect')onRevoke();controls();tell(message);
   try{
    const response=await call(payload);if(ver!==generation)return;
-   if(payload.op==='refresh'){render(response,payload);tell('Calendars refreshed.');return}
-   clearEvents();show(response,payload.op);if(!state.connected)onRevoke();
+   if(payload.op==='refresh'){render(response,payload);if(pendingFocus){selectFocus(pendingFocus);pendingFocus=null;}tell('Calendars refreshed.');return}
+   clearEvents();show(response,payload.op);if(pendingFocus){selectFocus(pendingFocus);pendingFocus=null;}if(!state.connected)onRevoke();
    tell(state.cleanupPending?'Connection cleanup needed.':state.connected?(state.selected.length?'Calendars saved.':'Connected. Choose calendars to display.'):(payload.op==='disconnect'?'Disconnected. Revoke the dedicated password in your Apple Account.':'Owner verified. Ready to connect.'));
    if(auto&&state.connected&&state.selected.length&&(!by('auto')||by('auto').checked)){busy=false;controls();await run(refreshPayload(),{message:'Refreshing calendars…'})}
   }catch(e){
@@ -135,10 +136,13 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
  by('login-form').onsubmit=async e=>{e.preventDefault();if(busy||!active)return;const address=by('login-email').value,password=by('login-password').value;by('login-password').value='';busy=true;controls();try{await auth.email(address,password)}catch{tell('Basecamp sign-in did not complete.')}finally{if(!user){busy=false;controls()}}};
  by('signout').onclick=async()=>{onRevoke();generation++;clearPrivate();controls();try{await auth.signout()}catch{tell('Sign-out did not complete. Close this page to discard the session.')}};
  by('retry').onclick=status;by('consent').onchange=controls;if(by('range'))by('range').onchange=()=>{if(by('range').value==='day'&&!selectedDay)selectedDay=dayKey();else if(by('range').value!=='day')selectedDay=by('range').value==='1'?dayKey():null;renderAgenda()};
+ function selectFocus(route){if(!workspace)return;view=route.view;anchor=route.date;selectedDay=null;by('range').value='7';if(state?.connected&&state.selected.length)renderAgenda();}
+ function focus(value){const route=validateCalendarRoute(value);if(!route||!active||!workspace)return;if(!state||busy)pendingFocus=route;selectFocus(route);}
  if(workspace){
   const setView=(v,a=anchor)=>{view=v;anchor=a;selectedDay=null;by('range').value='7';renderAgenda()};
   for(const b of by('navigation').querySelectorAll('[data-view]'))b.onclick=()=>setView(b.dataset.view);
   by('prev').onclick=()=>setView(view,navigate(anchor,view,-1));by('next').onclick=()=>setView(view,navigate(anchor,view,1));by('today').onclick=()=>setView(view,dayKey());
+  if(by('jump'))by('jump').onchange=()=>{const route=validateCalendarRoute({view,date:by('jump').value});if(route)setView(view,route.date);else by('jump').value=anchor;};
   by('search').oninput=()=>{if(view==='month')selectedDay=null;renderAgenda()};by('filter').onchange=renderAgenda;
   by('load-window').onclick=()=>void run(refreshPayload(calendarWindow(anchor,view)),{message:'Loading calendar period…'});
  }
@@ -151,5 +155,5 @@ export function mountAppleSync({doc,auth,call,initiallyVisible=true,onSnapshot=(
  by('confirm-disconnect').onclick=disconnect;by('cleanup-retry').onclick=()=>{if(state.connected){if(by('manage'))by('manage').open=true;confirm=true;controls();by('confirm').scrollIntoView({block:'center'})}else disconnect()};
  by('clear').onclick=()=>{onRevoke();clearEvents();renderAgenda();tell('Events cleared. Connection remains saved.')};
  auth.observe(authChange);
- return {leave(){active=false;generation++;clearPrivate(true);busy=false;by('account').textContent='';if(by('calendar-count'))by('calendar-count').textContent='';tell('Calendar view closed.');controls()},restore(){if(active)return;active=true;by('account').textContent=user?'Signed in as '+(user.email||'Basecamp owner'):'';controls();if(user)status();else tell('Sign in to check the private connection.')}}
+ return {focus,leave(){active=false;pendingFocus=null;generation++;clearPrivate(true);busy=false;by('account').textContent='';if(by('calendar-count'))by('calendar-count').textContent='';tell('Calendar view closed.');controls()},restore(){if(active)return;active=true;by('account').textContent=user?'Signed in as '+(user.email||'Basecamp owner'):'';controls();if(user)status();else tell('Sign in to check the private connection.')}}
 }

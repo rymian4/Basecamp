@@ -1,10 +1,10 @@
-import {covers} from './calendar-navigation.mjs';
+import {covers,validateCalendarRoute} from './calendar-navigation.mjs';
 import {dayKey} from './calendars.mjs';
-import {makeCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.8';
-import {mountAppleSync} from './apple-sync-ui.mjs?v=12.2.8';
-import {createCalendarTransport} from './calendar-transport.mjs?v=12.2.8';
+import {makeCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.9';
+import {mountAppleSync} from './apple-sync-ui.mjs?v=12.2.9';
+import {createCalendarTransport} from './calendar-transport.mjs?v=12.2.9';
 const parentOrigin=location.origin,main=document.getElementById('live-main');
-let visible=false,controller=null,snapshot=null,expiry=null;
+let visible=false,controller=null,snapshot=null,expiry=null,pendingRoute=null;
 const sharing=document.getElementById('calendar-sharing'),choiceHome=document.getElementById('calendar-share-home'),choiceAI=document.getElementById('calendar-share-intelligence'),choiceAgenda=document.getElementById('calendar-share-agenda'),sharingStatus=document.getElementById('calendar-share-status');
 function publish(){
  clearTimeout(expiry);let summary=null;
@@ -22,9 +22,10 @@ const send=message=>{if(window.parent!==window)window.parent.postMessage(message
 const height=()=>send({type:'basecamp-calendar-height',height:Math.max(160,Math.min(60000,Math.ceil(main.getBoundingClientRect().height)+4))});
 const onVisibility=event=>{
  if(event.source!==window.parent||event.origin!==parentOrigin)return;
- const msg=event.data;if(!msg||msg.type!=='basecamp-calendar-visibility'||Object.keys(msg).length!==2||typeof msg.visible!=='boolean')return;
+ const msg=event.data;if(msg?.type==='basecamp-calendar-route'&&Object.keys(msg).length===2&&visible){const route=validateCalendarRoute(msg.route);if(route){if(controller)controller.focus(route);else pendingRoute=route}return;}
+ if(!msg||msg.type!=='basecamp-calendar-visibility'||Object.keys(msg).length!==2||typeof msg.visible!=='boolean')return;
  if(visible===msg.visible)return;visible=msg.visible;
- if(visible)controller?.restore();else {controller?.leave();snapshot=null;sharing.hidden=true;}
+ if(visible)controller?.restore();else {controller?.leave();pendingRoute=null;snapshot=null;sharing.hidden=true;}
  height()
 };
 window.addEventListener('message',onVisibility);
@@ -36,6 +37,7 @@ try{
  if(window.parent===window)throw Error('Open through Life');
  const transport=await createCalendarTransport();
  controller=mountAppleSync({doc:document,initiallyVisible:visible,onSnapshot:gotSnapshot,onInvalidate:invalidate,onRevoke:revoke,...transport});
+ if(pendingRoute){controller.focus(pendingRoute);pendingRoute=null;}
  document.getElementById('live-loading').hidden=true;document.getElementById('sync-status').hidden=false;
  send({type:'basecamp-calendar-ready'});height()
 }catch{

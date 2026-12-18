@@ -1,5 +1,5 @@
 import {agenda,dayKey,parseCalendarSnapshot} from './calendars.mjs';
-import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.8';
+import {createLiveCalendarFrame} from './live-calendar-frame.mjs?v=12.2.9';
 const friendlyDay=day=>new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'});
 const friendlyTime=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{},onSummary=()=>{}}){
@@ -70,5 +70,5 @@ export function mountCalendarPanel({doc,store,onConnections,onClose=()=>{},onSum
  confirm.onclick=()=>{if(!draft||!draft.events.length)return;const parsed=draft;store.addSnapshot(parsed,name.value);clearImport();render();tell('Calendar snapshot imported. This is not live sync.');by('cal-import-open').focus()};
  dialog.addEventListener('cancel',()=>live.suspend());
  dialog.addEventListener('close',()=>{if(dialog.open)return;live.suspend();clearImport();onClose()});
- return {open(initial='live'){if(dialog.open){setView(initial);return}clearImport();tell();dialog.showModal();setView(initial);by('cal-done').focus({preventScroll:true})}}
+ return {open(initial='live',route=null){if(dialog.open){setView(initial);if(route&&initial==='live')live.focus(route);return}clearImport();tell();dialog.showModal();setView(initial);if(route&&initial==='live')live.focus(route);by('cal-done').focus({preventScroll:true})}}
 }

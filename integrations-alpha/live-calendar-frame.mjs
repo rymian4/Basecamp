@@ -1,11 +1,12 @@
 // Hosts a first-party private calendar document in the Life sheet. The sandbox
 // planner retains its opaque origin and restricted CSP. Only visibility/height
 // messages and separately consented, bounded presentation summaries cross.
-import {validateCalendarSummary} from "./calendar-summary.mjs?v=12.2.8";
+import {validateCalendarRoute} from './calendar-navigation.mjs';
+import {validateCalendarSummary} from "./calendar-summary.mjs?v=12.2.9";
 export function createLiveCalendarFrame({doc,win,host,onSummary=()=>{}}){
- let frame=null,active=false,ready=false;
+ let frame=null,active=false,ready=false,route=null;
  const origin=win.location.origin;
- const visibility=()=>{if(ready&&frame?.contentWindow)frame.contentWindow.postMessage({type:'basecamp-calendar-visibility',visible:active},origin)};
+ const visibility=()=>{if(ready&&frame?.contentWindow){frame.contentWindow.postMessage({type:'basecamp-calendar-visibility',visible:active},origin);if(active&&route){frame.contentWindow.postMessage({type:'basecamp-calendar-route',route},origin);route=null}}};
  function receive(event){
   if(!frame||event.origin!==origin||event.source!==frame.contentWindow)return;
   const msg=event.data;if(!msg||typeof msg!=='object')return;
@@ -26,11 +27,12 @@ export function createLiveCalendarFrame({doc,win,host,onSummary=()=>{}}){
   if(!frame){
    ready=false;frame=doc.createElement('iframe');frame.title='Connected Apple calendar';frame.className='cal-live-frame';
    frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
-   frame.src='./apple-life.html?v=12.2.8';frame.addEventListener('load',visibility);host.replaceChildren(frame)
+   frame.src='./apple-life.html?v=12.2.9';frame.addEventListener('load',visibility);host.replaceChildren(frame)
   }
   visibility()
  }
- function suspend(){if(!active)return;active=false;visibility()}
+ function focus(value){route=validateCalendarRoute(value);if(route)visibility()}
+ function suspend(){route=null;if(!active)return;active=false;visibility()}
  function destroy(){onSummary(null);suspend();frame?.remove();frame=null;ready=false;host.replaceChildren();win.removeEventListener('message',receive)}
- return {activate,suspend,destroy}
+ return {activate,focus,suspend,destroy}
 }

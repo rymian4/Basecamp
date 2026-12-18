@@ -45,3 +45,4 @@ main{padding:0;max-width:none;margin:0;width:100%;display:flow-root}
 .calendar-month-grid .calendar-day strong{font-size:14px}
 .calendar-day.outside-month{opacity:.6}.calendar-day.unknown-day small:last-child{color:#8a96a6}.calendar-day.is-today{box-shadow:inset 0 0 0 1px #245c9c}
 #sync-range[hidden],.range-label[hidden],#sync-week[hidden],#sync-month[hidden],#sync-load-window[hidden]{display:none!important}
+.cal-jump{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;margin:6px 0}.cal-jump input[type=date]{width:61%;min-width:0;min-height:44px;padding:6px}

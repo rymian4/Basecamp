@@ -21,3 +21,11 @@ export function filteredAgenda(sources,from,days,filter='',query=''){
  const q=query.trim().toLocaleLowerCase();
  return agenda(sources.filter(s=>!filter||s.id===filter),from,days).filter(e=>!q||e.title.toLocaleLowerCase().includes(q));
 }
+// Navigation only. No event titles, identifiers, calendar names or credentials
+// cross the planner boundary. Dates must be real and within the supported range.
+export function validateCalendarRoute(value,today=dayKey()){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==2||!['day','agenda','week','month'].includes(value.view)||typeof value.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value.date))return null;
+ const t=Date.parse(value.date+'T12:00:00Z');
+ if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==value.date||!allowedWindow(calendarWindow(value.date,value.view),today))return null;
+ return {view:value.view,date:value.date};
+}

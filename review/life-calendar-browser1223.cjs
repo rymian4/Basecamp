@@ -185,6 +185,54 @@ async function main(){
  assert.equal(await life('document.getElementById("sync-filter").options.length'),1);
  assert.doesNotMatch(await ev('document.body.textContent',ctx),/Private today|Tomorrow private event/);
  assert.equal(await ev('sessionStorage.getItem("prod-sentinel")'),'untouched');
+ // Actionable Schedule: date-aware creation, exact item editor and completion.
+ await ev('document.querySelector("[data-schedule-today]").click()',ctx);
+ await ev('document.querySelector("[data-schedule-add=task]").click()',ctx);
+ await until(()=>ev('document.getElementById("todo-editor").open',ctx),'schedule add opens task editor');
+ const today=await ev('document.getElementById("todo-date").value',ctx);
+ assert.match(today,/^\d{4}-\d{2}-\d{2}$/);
+ await ev('(()=>{document.getElementById("todo-title").value="Calendar schedule test task";document.getElementById("todo-form").requestSubmit()})()',ctx);
+ await until(()=>ev('document.querySelector("[data-bc-cal-life]").textContent.includes("Calendar schedule test task")',ctx),'new task shown on Life schedule');
+ await ev('document.querySelector("[data-schedule-mode=week]").click()',ctx);
+ assert.equal(await ev('document.querySelector("[data-schedule-mode=week]").getAttribute("aria-pressed")',ctx),'true');
+ await ev('document.querySelector("[data-schedule-today]").click()',ctx);
+ await ev('(()=>{const b=[...document.querySelectorAll("[data-schedule-index]")].find(x=>x.textContent.includes("Calendar schedule test task"));b.click()})()',ctx);
+ await until(()=>ev('document.getElementById("todo-editor").open&&document.getElementById("todo-title").value==="Calendar schedule test task"',ctx),'exact task opens');
+ await ev('document.getElementById("todo-editor").close()',ctx);
+ await ev('document.querySelector('+JSON.stringify('[aria-label="Complete Calendar schedule test task"]')+').click()',ctx);
+ await until(()=>ev('!document.querySelector("[data-bc-cal-life]").textContent.includes("Calendar schedule test task")',ctx),'completed item hidden');
+ await ev('document.getElementById("bc-schedule-done").click()',ctx);
+ await until(()=>ev('!!document.querySelector('+JSON.stringify('[aria-label="Undo Calendar schedule test task"]')+')',ctx),'completed filter shows exact item');
+ await ev('document.querySelector('+JSON.stringify('[aria-label="Undo Calendar schedule test task"]')+').click()',ctx);
+ await until(()=>ev('!!document.querySelector('+JSON.stringify('[aria-label="Complete Calendar schedule test task"]')+')',ctx),'undo restores task');
+ await ev('document.querySelector('+JSON.stringify('[data-schedule-kind="To-do"]')+').click()',ctx);
+ assert.doesNotMatch(await ev('document.querySelector("[data-bc-cal-life]").textContent',ctx),/Calendar schedule test task/);
+ await ev('document.querySelector("[data-schedule-reset]").click()',ctx);
+ assert.match(await ev('document.querySelector("[data-bc-cal-life]").textContent',ctx),/Calendar schedule test task/);
+ // Add new widgets through the existing gallery and configure the Tomorrow card.
+ await ev('document.querySelector("[data-app-tab=home]").click()',ctx);
+ await ev('document.querySelector(".v6-home-customize").click()',ctx);
+ for(const id of ['calendarTomorrow','calendarNext','calendarSchedule']){
+  await ev('document.querySelector('+JSON.stringify('[data-preview-tile="c:'+id+'"]')+').click()',ctx);
+  await ev('document.querySelector("[data-gallery-size=square]").click();document.getElementById("bc-gallery-add").click()',ctx);
+ }
+ await ev('document.querySelector('+JSON.stringify('[data-add-tile="a:calendar-month"]')+').click()',ctx);
+ await ev('document.querySelector('+JSON.stringify('[data-tile-id="c:calendarTomorrow"] .bc-grid-select-tile')+').click();document.getElementById("bc-grid-card-settings").click()',ctx);
+ await ev('document.querySelector('+JSON.stringify('[data-widget-pref="field"][data-pref-entry="events"]')+').click();document.getElementById("bc-grid-save").click()',ctx);
+ const tomorrowTile='document.querySelector('+JSON.stringify('[data-bc-tile="c:calendarTomorrow"]')+')';
+ await until(()=>ev(tomorrowTile+'?.dataset.bcSize==="square"',ctx),'new widgets appear');
+ await ev(tomorrowTile+'.querySelector("button.bc-grid-compact").click()',ctx);
+ await until(()=>life('document.querySelector("[data-view=day]").getAttribute("aria-pressed")==="true"&&document.querySelectorAll("#sync-events article").length===1'),'Tomorrow widget routes to exact day');
+ assert.match(await life('document.getElementById("sync-events").textContent'),/Tomorrow private event/);
+ await lifeClick('calendar-share-agenda');await click('cal-done');
+ await until(()=>ev(tomorrowTile+'.textContent.includes("1 event tomorrow")',ctx),'Tomorrow count shown');
+ assert.doesNotMatch(await ev(tomorrowTile+'.textContent',ctx),/Tomorrow private event/);
+ await ev('document.querySelector('+JSON.stringify('[data-bc-tile="c:calendarSchedule"] button.bc-grid-compact')+').click()',ctx);
+ await until(()=>ev('!document.getElementById("lists").hidden',ctx),'schedule widget opens Life');
+ await ev('document.querySelector("[data-app-tab=home]").click()',ctx);
+ await ev('document.querySelector('+JSON.stringify('[data-bc-tile="a:calendar-month"]')+').click()',ctx);
+ await until(()=>life('document.querySelector("[data-view=month]").getAttribute("aria-pressed")==="true"'),'Month shortcut opens exact view');
+ await click('cal-done');
  console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, independent calendar permissions, Home gallery/resize/shortcut, local Intelligence, detailed Today and Week widgets, Life date navigation and module, explicit title consent and revocation, no titles in storage, suspend and stale-response invalidation, sample isolation.');
 
 }
