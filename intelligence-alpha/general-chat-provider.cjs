@@ -1,4 +1,5 @@
 'use strict';
+const {addLocalToday}=require('./chat-date.cjs');
 const {addPreferences}=require('./preferences-provider.cjs');
 // Owner-only conversational mode. No planner reads, tools, action commands or server chat storage.
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
@@ -32,10 +33,10 @@ function authorizeGeneralChat(auth,data,email){
 }
 function buildGeneralChatRequest(messages,model=DEFAULT_MODEL){
  const conversation=validateChatMessages(messages);
- return {model,instructions:GUIDANCE+' This is general chat. No Basecamp records, dates, metrics, history or account information are supplied; only what the user and assistant typed here, plus any explicitly supplied user-written preferences. Do not claim to know the user’s saved plan or current stats. If the question needs saved records, tell the user they can choose Use my data to review the relevant scope, or supply the information themselves.',input:JSON.stringify({conversation}),reasoning:{effort:'none'},max_output_tokens:1800,store:false};
+ return {model,instructions:GUIDANCE+' This is general chat. No Basecamp records, record dates, metrics, history or account information are supplied; only what the user and assistant typed here, plus any explicitly supplied user-written preferences. Do not claim to know the user’s saved plan or current stats. If the question needs saved records, tell the user they can choose Use my data to review the relevant scope, or supply the information themselves.',input:JSON.stringify({conversation}),reasoning:{effort:'none'},max_output_tokens:1800,store:false};
 }
 async function requestGeneralChat(messages,options={}){
- return requestResponse(addPreferences(buildGeneralChatRequest(messages,options.model),options.preferences),{timeoutMs:45000,...options,mode:'live-general-chat'});
+ return requestResponse(addLocalToday(addPreferences(buildGeneralChatRequest(messages,options.model),options.preferences),options.localToday),{timeoutMs:45000,...options,mode:'live-general-chat'});
 }
 module.exports={CONSENT,LIMITS,GUIDANCE,validateChatMessages,authorizeGeneralChat,buildGeneralChatRequest,requestGeneralChat};
 

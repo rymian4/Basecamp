@@ -1,4 +1,5 @@
 'use strict';
+const {addLocalToday}=require('./chat-date.cjs');
 const {addPreferences,categoriesForScopes}=require('./preferences-provider.cjs');
 const {GuardError,authorizedTester}=require('./alpha-guard.cjs');
 const {SCOPES,validateSelection,buildContext,digest,verifyReview}=require('./awareness-provider.cjs');
@@ -73,7 +74,7 @@ function buildContextualRequest(contexts,messages,model=DEFAULT_MODEL){
  ].join(' '),input:JSON.stringify({reviewedContexts:contexts,conversation}),reasoning:{effort:'none'},max_output_tokens:1800,store:false};
 }
 async function requestContextual(contexts,messages,options={}){
- const result=await requestResponse(addPreferences(buildContextualRequest(contexts,messages,options.model),options.preferences, categoriesForScopes(contexts.map(c=>c.scope))),{timeoutMs:45000,...options,mode:'live-contextual'});
+ const result=await requestResponse(addLocalToday(addPreferences(buildContextualRequest(contexts,messages,options.model),options.preferences, categoriesForScopes(contexts.map(c=>c.scope))),options.localToday),{timeoutMs:45000,...options,mode:'live-contextual'});
  return {...result,historyVersion:HISTORY_VERSION};
 }
 module.exports={CONSENT,HISTORY_VERSION,canonicalScopes,authorizedReview,authorizedContextChat,fieldsForScopes,reduceContext,buildReviewedContexts,verifyContextGroup,buildContextualRequest,requestContextual};

@@ -13,6 +13,7 @@ const {authorizeHandoff,requestHandoff}=require('./handoff-provider.cjs');
 const {authorizeContinue,requestContinue,authorizeRefine,requestRefine}=require('./continuity-provider.cjs');
 const { makeHandler } = require('./request-handler.cjs');
 const {authorizeWithPreferences,categoriesForScopes}=require('./preferences-provider.cjs');
+const {authorizeDatedChat}=require('./chat-date.cjs');
 const { SCOPES, authorizePreview, authorizeQuestion, buildContext, digest, verifyReview, requestPersonal } = require('./awareness-provider.cjs');
 const { authorizedReview, authorizedContextChat, fieldsForScopes, buildReviewedContexts, verifyContextGroup, requestContextual } = require('./contextual-provider.cjs');
 
@@ -131,16 +132,16 @@ exports.basecampIntelligenceHandoff = onCall({...options,timeoutSeconds:45},make
  callProvider:payload=>requestHandoff(payload,{apiKey:apiKey.value()})
 }));
 exports.basecampIntelligenceContinueChat=onCall({...options,timeoutSeconds:60},makeHandler({
- validate:(auth,data,email)=>authorizeWithPreferences(auth,data,email,authorizeContinue),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:({payload,preferences})=>requestContinue(payload,{apiKey:apiKey.value(),preferences})
+ validate:(auth,data,email)=>authorizeDatedChat(auth,data,email,authorizeContinue),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:({payload,preferences,localToday})=>requestContinue(payload,{apiKey:apiKey.value(),preferences,localToday})
 }));
 exports.basecampIntelligenceRefinePlan=onCall({...options,timeoutSeconds:120},makeHandler({
  validate:(auth,data,email)=>authorizeWithPreferences(auth,data,email,authorizeRefine,p=>[p.workout?'fitness':'nutrition']),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
  callProvider:({payload,preferences})=>requestRefine(payload,{apiKey:apiKey.value(),preferences})
 }));
 exports.basecampIntelligenceChat = onCall({...options,timeoutSeconds:60},makeHandler({
- validate:(auth,data,email)=>authorizeWithPreferences(auth,data,email,authorizeGeneralChat),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
- callProvider:({payload,preferences})=>requestGeneralChat(payload,{apiKey:apiKey.value(),preferences})
+ validate:(auth,data,email)=>authorizeDatedChat(auth,data,email,authorizeGeneralChat),authorizeEmail,reserve:reserveGlobalQuota,mapError:safeError,
+ callProvider:({payload,preferences,localToday})=>requestGeneralChat(payload,{apiKey:apiKey.value(),preferences,localToday})
 }));
 exports.basecampIntelligenceConversation = onCall(options, makeHandler({
   validate: authorizedConversation, authorizeEmail, reserve: reserveGlobalQuota, mapError: safeError,
@@ -190,11 +191,11 @@ exports.basecampIntelligenceContextGroup=onCall({...options,secrets:[]},async re
 });
 exports.basecampIntelligenceContextual=onCall({...options,timeoutSeconds:60},async request=>{
  try{
-  const {payload:approved,preferences}=authorizeWithPreferences(request.auth,request.data,authorizeEmail(),authorizedContextChat,p=>categoriesForScopes(p.scopes));
+  const {payload:approved,preferences,localToday}=authorizeDatedChat(request.auth,request.data,authorizeEmail(),authorizedContextChat,p=>categoriesForScopes(p.scopes));
   await reserveReviewQuota(request.auth);
   const contexts=verifyContextGroup(await loadContextGroup(request.auth.uid,approved.scopes,approved.date,approved.endDate,approved.lookup),approved.digests);
   await reserveGlobalQuota(request.auth);
-  return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value(),preferences});
+  return await requestContextual(contexts,approved.messages,{apiKey:apiKey.value(),preferences,localToday});
  }catch(error){throw safeError(error);}
 });
 
