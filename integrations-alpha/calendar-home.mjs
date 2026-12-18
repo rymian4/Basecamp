@@ -118,6 +118,13 @@ function renderHomeDashboard(){`);
 .bc-calendar-compact[data-cal-variant=half] .bc-cal-date-badge{min-width:30px;padding:3px}.bc-calendar-compact[data-cal-variant=half] .bc-cal-date-badge strong{font-size:17px}
 .bc-calendar-compact[data-cal-variant=half] .bc-cal-summary{font-size:12px}
 .bc-calendar-compact[data-cal-variant=square] .bc-cal-week{gap:1px}.bc-calendar-compact[data-cal-variant=square] .bc-cal-day{padding:3px 0}.bc-calendar-compact[data-cal-variant=square] .bc-cal-day strong{font-size:10px}.bc-calendar-compact[data-cal-variant=square] .bc-cal-day small{font-size:7px}
+#planner-content #home :is([data-bc-size=half],[data-bc-size=square],[data-bc-size=large]) .bc-calendar-compact{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:7px;gap:4px}
+#planner-content #home [data-bc-size=wide] .bc-calendar-compact{flex-direction:row;align-items:center;gap:8px;padding:8px}
+#planner-content #home [data-bc-size=wide] .bc-calendar-compact .bc-grid-widget-top{flex:0 0 30%;width:30%}
+#planner-content #home [data-bc-size=wide] .bc-calendar-compact .bc-cal-compact-body{flex:1;width:auto}
+#planner-content #home [data-bc-size=large] .bc-calendar-compact .bc-cal-week-body{gap:3px}
+#planner-content #home [data-bc-size=large] .bc-calendar-compact .bc-cal-day{min-height:35px}
+@media(max-width:350px){#planner-content #home [data-bc-size=large] .bc-calendar-compact .bc-cal-subtitle{display:none}}
 @media(max-width:350px){.bc-calendar-compact .bc-grid-widget-title{font-size:11px}.bc-cal-date-badge strong{font-size:17px}.bc-cal-event-copy strong{font-size:11px}}
 `+'</style></head>');
  return html

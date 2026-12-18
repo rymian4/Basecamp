@@ -139,7 +139,7 @@ async function main(){
  await ev(weekTile+'.querySelector("button.bc-grid-compact").click()',ctx);
  await until(()=>life('!document.getElementById("calendar-sharing").hidden'),'open detailed preview preferences');
  assert.equal(await life('document.getElementById("calendar-share-agenda").checked'),false);
- await lifeClick('calendar-share-agenda');await until(()=>ev(weekTile+'.querySelectorAll(".bc-cal-day").length===7',ctx),'week renders seven actual dates');
+ await lifeClick('calendar-share-agenda');await until(()=>ev(weekTile+'.querySelector("button.bc-grid-compact").querySelectorAll(".bc-cal-day").length===7',ctx),'week renders seven actual dates');
  assert.match(await ev(tile+'.textContent',ctx),/Private today <img src=x>/);
  assert.equal(await ev(tile+'.querySelectorAll("img").length',ctx),0);
  await life('document.querySelectorAll("#sync-week button")[1].click()');
@@ -160,11 +160,11 @@ async function main(){
  await ev('document.querySelector("#v6-module-dialog").close()',ctx);
  await ev('document.getElementById("bc-alpha-calendar-open").click()',ctx);
  await until(()=>life('!document.getElementById("calendar-sharing").hidden'),'Life reopens connected calendar');
- await lifeClick('calendar-share-agenda');await until(()=>ev('!document.querySelector("[data-bc-cal-life]").textContent.includes("Tomorrow private event")',ctx),'revoke erases Life board');
+ await lifeClick('calendar-share-agenda');await until(()=>ev('document.querySelector("[data-bc-cal-life]").textContent.includes("Not refreshed")',ctx),'revoke erases Life board');
  await click('cal-done');
  assert.doesNotMatch(await ev('document.body.textContent',ctx),/Private today|Tomorrow private event/);
  assert.equal(await ev('sessionStorage.getItem("prod-sentinel")'),'untouched');
- console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, independent calendar permissions, Home gallery/resize/shortcut, local Intelligence, no titles in opaque planner or storage, suspend and stale-response invalidation, sample isolation.');
+ console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, independent calendar permissions, Home gallery/resize/shortcut, local Intelligence, detailed Today and Week widgets, Life date navigation and module, explicit title consent and revocation, no titles in storage, suspend and stale-response invalidation, sample isolation.');
 
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{ws?.close();chrome?.kill();server?.close();setTimeout(()=>{try{fs.rmSync(dir,{recursive:true,force:true})}catch{}},1000)});
