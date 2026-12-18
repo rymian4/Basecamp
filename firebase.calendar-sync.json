@@ -1,0 +1,1 @@
+{"functions":[{"source":"integrations-sync-backend","codebase":"basecamp-calendar-sync","runtime":"nodejs22","ignore":["node_modules",".git","firebase-debug*.log","*.test.cjs","README.md"]}]}

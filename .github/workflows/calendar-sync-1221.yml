@@ -1,0 +1,20 @@
+name: Alpha 12.2.1 isolated Apple sync backend
+on:
+  push:
+    branches: [alpha-12.2-apple-backend]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: for f in dav.cjs snapshot.mjs guard.cjs; do cmp integrations-probe-backend/$f integrations-sync-backend/$f; done
+      - run: npm --prefix integrations-sync-backend ci --ignore-scripts --no-fund --no-audit
+      - run: npm --prefix integrations-sync-backend audit --omit=dev --audit-level=moderate
+      - run: npm --prefix integrations-sync-backend test
+      - run: node -e 'const f=require("./integrations-sync-backend/index.cjs"); if(typeof f.basecampAppleCalendarSync!=="function") process.exit(1)'
