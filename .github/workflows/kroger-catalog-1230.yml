@@ -1,0 +1,15 @@
+name: Kroger catalog preflight 12.3.0
+on:
+  push:
+    branches: [alpha-12.3-kroger-catalog-probe]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test integrations-kroger-probe/catalog.test.cjs

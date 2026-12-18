@@ -35,6 +35,7 @@ export function mountIntegrationPanel({doc,service,profile,onSwitch,onCalendar=(
   if(def.kind==='calendar'){const calendars=button('Manage calendars',()=>{dialog.close();onCalendar('samples')});calendars.dataset.calendars=id;actions.append(calendars)}
   card.append(actions);
   if(id==='calendar'){const live=button('Open connected calendars',()=>{dialog.close();onCalendar('live')},'alpha-live-calendar');live.dataset.liveCalendar='true';card.append(live)}
+  if(id==='kroger'){const live=button('Open live Kroger catalog',()=>doc.defaultView.location.assign('./kroger-catalog.html'),'alpha-live-calendar');live.dataset.liveKroger='true';card.append(live)}
   return card
  }
  function render(){
