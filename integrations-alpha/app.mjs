@@ -5,9 +5,9 @@ import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';
 import {mountReleaseNotes} from '../releases/6.1.10/release-notes.js';
 import {readPlanner,equal,proposedPlanner} from '../releases/6.1.10/alpha-sync.js';
 import {encodePlanner} from '../releases/6.1.10/alpha-codec.js';
-import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.2.9';
+import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.3.1';
 import {createAlphaSession} from './store.mjs';
-import {mountIntegrationPanel} from './panel.mjs?v=12.2.9';
+import {mountIntegrationPanel} from './panel.mjs?v=12.3.1';
 import {createCalendarStore} from './calendars.mjs';
 import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.9';
 import {readGuideState,dismissGuide,setShellTheme,GUIDE_IDS,readLaunchRoute} from '../releases/6.1.10/guide.js';
@@ -95,7 +95,7 @@ async function open(){
  try{const data=demo.read()||demo.start();planner=readPlanner({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
   const response=await fetch('../planner-6.1.10.json',{credentials:'omit',redirect:'error'});if(!response.ok)throw Error();
   const html=addIntegrationSettings(await releaseEditor(await response.text()));
-  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.2.9 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
+  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.3.1 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
   setTimeout(()=>{if(!ready&&!failed)fail()},25000);
  }catch{fail()}
 }
