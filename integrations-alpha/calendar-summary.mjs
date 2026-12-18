@@ -1,5 +1,6 @@
 // Presentation-only data. Optional event titles are explicitly consented; no IDs, calendar names, credentials or raw event
 // payloads. Never write these values to a planner, storage or an AI service.
+import {covers} from './calendar-navigation.mjs';
 import {agenda,dayKey,shiftDay} from './calendars.mjs';
 export const SUMMARY_TTL=15*60*1000;
 const exact=(o,keys)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
@@ -9,12 +10,12 @@ export function calendarBoard(sources,day){
  const time=t=>new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
  return Array.from({length:7},(_,index)=>{
   const date=shiftDay(day,index),events=agenda(sources,date,1);
-  return {date,count:events.length,items:events.slice(0,4).map(e=>({title:String(e.title).slice(0,160),when:e.allDay?'All day':dayKey(new Date(e.startAt))<date?'Ongoing':time(e.startAt)+(e.endAt>e.startAt&&dayKey(new Date(e.endAt))===date?' – '+time(e.endAt):''),color:COLORS.includes(e.color)?e.color:COLORS[0]}))};
+  return {date,count:events.length,items:events.slice(0,4).map(e=>({title:String(e.title).slice(0,160),minute:e.allDay||dayKey(new Date(e.startAt))<date?-1:new Date(e.startAt).getHours()*60+new Date(e.startAt).getMinutes(),when:e.allDay?'All day':dayKey(new Date(e.startAt))<date?'Ongoing':time(e.startAt)+(e.endAt>e.startAt&&dayKey(new Date(e.endAt))===date?' – '+time(e.endAt):''),color:COLORS.includes(e.color)?e.color:COLORS[0]}))};
  })
 }
 export function makeCalendarSummary(snapshot,consent,now=Date.now()){
  if(!snapshot||!integer(snapshot.refreshedAt,now-SUMMARY_TTL+1,now)||!consent.home&&!consent.intelligence&&!consent.agenda)return null;
- const local=dayKey(new Date(now)),today=agenda(snapshot.sources,local,1),week=agenda(snapshot.sources,local,7);
+ const local=dayKey(new Date(now));if(snapshot.coverage&&!covers(snapshot.coverage,local,7))return null;const today=agenda(snapshot.sources,local,1),week=agenda(snapshot.sources,local,7);
  const next=week.filter(e=>!e.allDay&&e.startAt>=now).sort((a,b)=>a.startAt-b.startAt)[0];
  const counts={today:today.length,week:week.length,nextAt:next?.startAt??null};
  return validateCalendarSummary({at:snapshot.refreshedAt,day:local,home:consent.home?counts:null,board:consent.agenda?{...counts,partial:!!snapshot.partial,days:calendarBoard(snapshot.sources,local)}:null,intelligence:consent.intelligence?{...counts,items:today.slice(0,5).map(e=>({title:String(e.title).slice(0,160),when:e.allDay?'All day':new Date(e.startAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}))}:null},now);
@@ -39,8 +40,8 @@ export function validateCalendarSummary(value,now=Date.now()){
   if(!exact(b,['today','week','nextAt','partial','days'])||typeof b.partial!=='boolean'||!Array.isArray(b.days)||b.days.length!==7)throw Error('Invalid agenda board');
   const counts=check({today:b.today,week:b.week,nextAt:b.nextAt},false);
   const days=b.days.map((d,i)=>{
-   if(!exact(d,['date','count','items'])||d.date!==shiftDay(value.day,i)||!integer(d.count,0,1800)||!Array.isArray(d.items)||d.items.length!==Math.min(d.count,4)||d.items.some(e=>!exact(e,['title','when','color'])||typeof e.title!=='string'||e.title.length>160||typeof e.when!=='string'||e.when.length>60||!COLORS.includes(e.color)))throw Error('Invalid agenda day');
-   return {date:d.date,count:d.count,items:d.items.map(e=>({title:e.title,when:e.when,color:e.color}))}
+   if(!exact(d,['date','count','items'])||d.date!==shiftDay(value.day,i)||!integer(d.count,0,1800)||!Array.isArray(d.items)||d.items.length!==Math.min(d.count,4)||d.items.some(e=>!exact(e,['title','when','color','minute'])||typeof e.title!=='string'||e.title.length>160||typeof e.when!=='string'||e.when.length>60||!COLORS.includes(e.color)||!integer(e.minute,-1,1439)))throw Error('Invalid agenda day');
+   return {date:d.date,count:d.count,items:d.items.map(e=>({title:e.title,when:e.when,color:e.color,minute:e.minute}))}
   });
   if(days[0].count!==counts.today||days.some(d=>d.count>counts.week)||days.reduce((n,d)=>n+d.count,0)<counts.week)throw Error('Inconsistent agenda');
   board={...counts,partial:b.partial,days}

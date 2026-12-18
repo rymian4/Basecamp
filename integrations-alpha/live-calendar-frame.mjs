@@ -1,7 +1,7 @@
 // Hosts a first-party private calendar document in the Life sheet. The sandbox
 // planner retains its opaque origin and restricted CSP. Only visibility/height
 // messages and separately consented, bounded presentation summaries cross.
-import {validateCalendarSummary} from "./calendar-summary.mjs?v=12.2.5";
+import {validateCalendarSummary} from "./calendar-summary.mjs?v=12.2.8";
 export function createLiveCalendarFrame({doc,win,host,onSummary=()=>{}}){
  let frame=null,active=false,ready=false;
  const origin=win.location.origin;
@@ -26,7 +26,7 @@ export function createLiveCalendarFrame({doc,win,host,onSummary=()=>{}}){
   if(!frame){
    ready=false;frame=doc.createElement('iframe');frame.title='Connected Apple calendar';frame.className='cal-live-frame';
    frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
-   frame.src='./apple-life.html?v=12.2.5';frame.addEventListener('load',visibility);host.replaceChildren(frame)
+   frame.src='./apple-life.html?v=12.2.8';frame.addEventListener('load',visibility);host.replaceChildren(frame)
   }
   visibility()
  }

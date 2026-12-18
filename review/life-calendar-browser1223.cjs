@@ -16,13 +16,13 @@ async function main(){
   let data=fs.readFileSync(file);
 
   if(pathname==='/integrations-alpha/calendar-transport.mjs')data=`export async function createCalendarTransport(){
-   let observe,loggedIn=false,delayed=false,release=null,requests=[];const ids=['a'.repeat(64),'b'.repeat(64)];
+   let observe,loggedIn=false,delayed=false,release=null,requests=[],version='12.2.2';const ids=['a'.repeat(64),'b'.repeat(64)];
    const calendars=ids.map((id,i)=>({id,name:i?'Work':'Personal',provider:'apple'})),selected=[{id:ids[0],color:'teal'},{id:ids[1],color:'blue'}];
    const day=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
    const today=new Date(),tomorrow=new Date(today);tomorrow.setDate(tomorrow.getDate()+1);const next=new Date(tomorrow);next.setDate(next.getDate()+1);
-   const result=()=>({mode:'persistent-owner-alpha',revision:'3',sources:ids.map((id,i)=>({id,events:[{id:'event'+i,title:i?'Tomorrow private event':'Private today <img src=x>',allDay:true,startDay:day(i?tomorrow:today),endDay:day(i?next:tomorrow)}],warnings:{recurring:0,unsupported:0,cancelled:0,duplicate:0},expansion:'requested'}))});
-   window.calendarFixture={requests:()=>requests,delay:()=>{delayed=true},pending:()=>!!release,release:()=>{delayed=false;release?.(result());release=null}};
-   return {auth:{observe:fn=>{observe=fn;fn(null)},google:async()=>{loggedIn=true;observe({uid:'owner',email:'owner@example.test'})},email:async()=>{loggedIn=true;observe({uid:'owner',email:'owner@example.test'})},signout:async()=>{loggedIn=false;observe(null)}},call:async p=>{if(!loggedIn)throw Error('unauthenticated');requests.push({op:p.op,revision:p.revision,timeZone:p.timeZone,hasPassword:!!p.password});if(p.op==='status')return {available:true,version:'12.2.2',mode:'persistent-owner-alpha',provider:'apple',revision:'3',connected:true,connectionId:'private',calendars,selected,cleanupPending:false};if(p.op==='refresh'){if(delayed)return new Promise(r=>{release=r});return result()}throw Error('unsupported operation')}};
+   const result=(p={})=>({...(p.from?{range:{from:p.from,days:p.days}}:{}),mode:'persistent-owner-alpha',revision:'3',sources:ids.map((id,i)=>({id,events:[{id:'event'+i,title:i?'Tomorrow private event':'Private today <img src=x>',allDay:true,startDay:day(i?tomorrow:today),endDay:day(i?next:tomorrow)}],warnings:{recurring:0,unsupported:0,cancelled:0,duplicate:0},expansion:'requested'}))});
+   window.calendarFixture={requests:()=>requests,setVersion:v=>{version=v},delay:()=>{delayed=true},pending:()=>!!release,release:()=>{delayed=false;release?.();release=null}};
+   return {auth:{observe:fn=>{observe=fn;fn(null)},google:async()=>{loggedIn=true;observe({uid:'owner',email:'owner@example.test'})},email:async()=>{loggedIn=true;observe({uid:'owner',email:'owner@example.test'})},signout:async()=>{loggedIn=false;observe(null)}},call:async p=>{if(!loggedIn)throw Error('unauthenticated');requests.push({op:p.op,revision:p.revision,timeZone:p.timeZone,from:p.from,days:p.days,hasPassword:!!p.password});if(p.op==='status')return {available:true,version,mode:'persistent-owner-alpha',provider:'apple',revision:'3',connected:true,connectionId:'private',calendars,selected,cleanupPending:false};if(p.op==='refresh'){if(delayed)return new Promise(r=>{release=()=>r(result(p))});return result(p)}throw Error('unsupported operation')}};
   }`;
   if(pathname==='/integrations-alpha/app.mjs'){
    const txt=data.toString(),needle='const html=addIntegrationSettings(await releaseEditor(await response.text()));';
@@ -161,7 +161,28 @@ async function main(){
  await ev('document.getElementById("bc-alpha-calendar-open").click()',ctx);
  await until(()=>life('!document.getElementById("calendar-sharing").hidden'),'Life reopens connected calendar');
  await lifeClick('calendar-share-agenda');await until(()=>ev('document.querySelector("[data-bc-cal-life]").textContent.includes("Not refreshed")',ctx),'revoke erases Life board');
+ // Old backend renders a real month grid but marks unverified dates as unknown.
+ await life('document.querySelector("[data-view=month]").click()');
+ assert.equal(await life('document.querySelectorAll("#sync-month button").length'),42);
+ assert.ok(await life('document.querySelectorAll("#sync-month .unknown-day").length>=35'));
+ assert.equal(await life('document.getElementById("sync-load-window").hidden'),true);
+ // Upgrade the fixture to the new range-capable backend; no credentials are re-entered.
+ await life('window.calendarFixture.setVersion("12.2.6")');await lifeClick('sync-retry');
+ await until(()=>life('document.querySelectorAll("#sync-events article").length===2'),'new backend refresh');
+ await life('document.querySelector("[data-view=month]").click()');
+ await until(()=>life('!document.getElementById("sync-load-window").hidden'),'month range available');
+ await lifeClick('sync-load-window');await until(()=>life('document.getElementById("sync-load-window").hidden&&document.querySelectorAll("#sync-month .unknown-day").length===0'),'month loaded');
+ assert.equal(await life('window.calendarFixture.requests().at(-1).days'),42);
+ const countBefore=await life('window.calendarFixture.requests().length');
+ await life('(()=>{const x=document.getElementById("sync-search");x.value="Tomorrow";x.dispatchEvent(new Event("input"))})()');
+ assert.equal(await life('document.querySelectorAll("#sync-events article").length'),1);
+ assert.match(await life('document.getElementById("sync-events").textContent'),/Tomorrow private event/);
+ assert.equal(await life('window.calendarFixture.requests().length'),countBefore);
+ await life('(()=>{const x=document.getElementById("sync-filter");x.selectedIndex=1;x.dispatchEvent(new Event("change"))})()');
+ assert.equal(await life('document.querySelectorAll("#sync-events article").length'),0);
  await click('cal-done');
+ assert.equal(await life('document.getElementById("sync-search").value'),'');
+ assert.equal(await life('document.getElementById("sync-filter").options.length'),1);
  assert.doesNotMatch(await ev('document.body.textContent',ctx),/Private today|Tomorrow private event/);
  assert.equal(await ev('sessionStorage.getItem("prod-sentinel")'),'untouched');
  console.log('PASS: Life native calendar opens trusted private frame, verifies owner, restores persisted connection, local range selector, mobile fit, fixed header, independent calendar permissions, Home gallery/resize/shortcut, local Intelligence, detailed Today and Week widgets, Life date navigation and module, explicit title consent and revocation, no titles in storage, suspend and stale-response invalidation, sample isolation.');

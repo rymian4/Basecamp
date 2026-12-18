@@ -1,6 +1,8 @@
-import {makeCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.5';
-import {mountAppleSync} from './apple-sync-ui.mjs?v=12.2.5';
-import {createCalendarTransport} from './calendar-transport.mjs?v=12.2.5';
+import {covers} from './calendar-navigation.mjs';
+import {dayKey} from './calendars.mjs';
+import {makeCalendarSummary,SUMMARY_TTL} from './calendar-summary.mjs?v=12.2.8';
+import {mountAppleSync} from './apple-sync-ui.mjs?v=12.2.8';
+import {createCalendarTransport} from './calendar-transport.mjs?v=12.2.8';
 const parentOrigin=location.origin,main=document.getElementById('live-main');
 let visible=false,controller=null,snapshot=null,expiry=null;
 const sharing=document.getElementById('calendar-sharing'),choiceHome=document.getElementById('calendar-share-home'),choiceAI=document.getElementById('calendar-share-intelligence'),choiceAgenda=document.getElementById('calendar-share-agenda'),sharingStatus=document.getElementById('calendar-share-status');
@@ -9,7 +11,7 @@ function publish(){
  try{summary=makeCalendarSummary(snapshot,{home:choiceHome.checked,intelligence:choiceAI.checked,agenda:choiceAgenda.checked})}catch{}
  send({type:'basecamp-calendar-summary',summary});
  const until=summary?Math.min(summary.at+SUMMARY_TTL,new Date(new Date().setHours(24,0,0,0)).valueOf()):0;
- sharingStatus.textContent=summary?'Summary available until '+new Date(until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'.':snapshot?'Choose where to show your calendar.':'Refresh your calendar to share an updated summary.';
+ sharingStatus.textContent=summary?'Summary available until '+new Date(until).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+'.':snapshot?.coverage&&!covers(snapshot.coverage,dayKey(),7)?'Return to Today → Agenda and refresh the next seven days to update Home & Life widgets.':snapshot?'Choose where to show your calendar.':'Refresh your calendar to share an updated summary.';
  if(summary)expiry=setTimeout(()=>{send({type:'basecamp-calendar-summary',summary:null});sharingStatus.textContent='Summary expired. Refresh to share again.'},Math.max(0,until-Date.now()));
 }
 function invalidate(){snapshot=null;publish();sharing.hidden=true}

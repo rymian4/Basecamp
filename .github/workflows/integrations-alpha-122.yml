@@ -1,4 +1,4 @@
-name: Basecamp Alpha 12.2.5 Calendar command center regression
+name: Basecamp Alpha 12.2.8 Calendar workspace regression
 on:
   push:
     branches: [alpha-12.2-apple-preview]

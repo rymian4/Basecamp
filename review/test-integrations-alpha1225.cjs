@@ -10,7 +10,7 @@ test('seven actual calendar dates: recurring/all-day and overnight overlap, boun
  const board=makeCalendarSummary(snapshot,{agenda:true},now);assert.equal(board.home,null);assert.equal(board.intelligence,null);assert.equal(board.board.partial,true);
  assert.equal(board.board.today,2);assert.equal(board.board.week,3);assert.equal(board.board.days[1].count,2);assert.equal(board.board.days[2].count,0);
  assert.equal(board.board.days.length,7);assert.deepEqual(board.board.days.map(d=>d.date),Array.from({length:7},(_,i)=>shiftDay(day,i)));
- assert.deepEqual(board.board.days[0].items[0],{title:'Private birthday <img>',when:'All day',color:'#20766e'});
+ assert.deepEqual(board.board.days[0].items[0],{title:'Private birthday <img>',when:'All day',color:'#20766e',minute:-1});
  assert.doesNotMatch(JSON.stringify(board),/secret-calendar-id|private-1|Personal confidential|Not selected/);assert.deepEqual(validateCalendarSummary(board,now),board);
  assert.throws(()=>validateCalendarSummary({...board,board:{...board.board,days:board.board.days.map((d,i)=>i?d:{...d,items:[{...d.items[0],location:'private'},d.items[1]]})}},now));
  assert.throws(()=>validateCalendarSummary({...board,board:{...board.board,days:board.board.days.map((d,i)=>i?d:{...d,date:next})}},now));
