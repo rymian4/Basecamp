@@ -5,7 +5,7 @@ const {SaxesParser}=require('saxes');
 const DAV='DAV:',CAL='urn:ietf:params:xml:ns:caldav',APPLE='http://apple.com/ns/ical/';
 const ROOT='https://caldav.icloud.com/';
 const MAX_XML=1024*1024,MAX_CALENDARS=60;
-class ProbeError extends Error{constructor(code,message){super(message);this.code=code}}
+class ProbeError extends Error{constructor(code,message,details){super(message);this.code=code;this.details=details}}
 const invalidResponse=()=>new ProbeError('unavailable','Apple returned an unsupported calendar response.');
 function appleURL(value,base=ROOT){
  let u;try{u=new URL(value,base)}catch{throw invalidResponse()}
@@ -20,7 +20,9 @@ function parseXML(text){
  p.on('error',()=>{failed=true});
  p.on('opentag',tag=>{
   if(++count>18000||stack.length>40)throw invalidResponse();
-  const n={name:tag.local,uri:tag.uri,text:'',children:[]};
+  // Only retain the standard unqualified CalDAV component name attribute.
+  const component=tag.uri===CAL&&tag.local==='comp'?Object.values(tag.attributes).find(a=>a.local==='name'&&!a.uri)?.value:undefined;
+  const n={name:tag.local,uri:tag.uri,text:'',children:[],...(typeof component==='string'?{component:component.toUpperCase()}: {})};
   if(stack.length)stack.at(-1).children.push(n);else if(root)throw invalidResponse();else root=n;
   stack.push(n)
  });
@@ -45,8 +47,8 @@ function extractHref(r,u,n,base){
 }
 function displayName(value){return String(value||'Calendar').replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,100)||'Calendar'}
 const opaqueId=url=>createHash('sha256').update(url).digest('hex');
-const xml=(tag,contents)=>'<?xml version="1.0" encoding="UTF-8"?><D:'+tag+' xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/">'+contents+'</D:'+tag+'>';
-const findBody=props=>xml('propfind','<D:prop>'+props+'</D:prop>');
+const xml=(tag,contents)=>'<?xml version="1.0" encoding="UTF-8"?><'+tag+' xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/">'+contents+'</'+tag+'>';
+const findBody=props=>xml('D:propfind','<D:prop>'+props+'</D:prop>');
 function credentials(email,password){return 'Basic '+Buffer.from(email+':'+password,'utf8').toString('base64')}
 async function boundedBody(response){
  const size=Number(response.headers.get('content-length'));if(Number.isFinite(size)&&size>MAX_XML){await response.body?.cancel();throw invalidResponse()}
@@ -59,18 +61,20 @@ async function boundedBody(response){
 }
 function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
  async function request(method,url,body,depth,auth,signal){
+  const stage=method==='REPORT'?'event-read':'calendar-discovery';
+  const diagnostic=(reason,status)=>({stage,reason,...(Number.isInteger(status)&&status>=100&&status<=599?{status}:{})});
   if(!['PROPFIND','REPORT'].includes(method)||![0,1].includes(depth))throw invalidResponse();
   let destination=appleURL(url);
   for(let redirects=0;redirects<=3;redirects++){
    let response;
-   try{response=await fetcher(destination,{method,headers:{Authorization:auth,'Content-Type':'application/xml; charset=utf-8',Accept:'application/xml, text/xml',Depth:String(depth)},body,redirect:'manual',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})}catch{throw new ProbeError('unavailable','Apple could not be reached. Try again later.')}
+   try{response=await fetcher(destination,{method,headers:{Authorization:auth,'Content-Type':'application/xml; charset=utf-8',Accept:'application/xml, text/xml',Depth:String(depth)},body,redirect:'manual',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})}catch{throw new ProbeError('unavailable','Apple could not be reached. Try again later.',diagnostic('network-or-timeout'))}
    if([301,302,307,308].includes(response.status)){
     const location=response.headers.get('location');await response.body?.cancel();
     if(!location||redirects===3)throw invalidResponse();destination=appleURL(location,destination);continue
    }
-   if(response.status===401||response.status===403){await response.body?.cancel();throw new ProbeError('permission-denied','Apple rejected the account or app-specific password. Verify or revoke and recreate it.')}
-   if(response.status!==207){await response.body?.cancel();throw new ProbeError('unavailable','Apple calendar access is not available right now.')}
-   return {tree:parseXML(await boundedBody(response)),url:destination}
+   if(response.status===401||response.status===403){await response.body?.cancel();throw new ProbeError('permission-denied','Apple rejected the request.',diagnostic('provider-denied',response.status))}
+   if(response.status!==207){await response.body?.cancel();throw new ProbeError('unavailable','Apple calendar access is not available right now.',diagnostic('provider-http',response.status))}
+   try{return {tree:parseXML(await boundedBody(response)),url:destination}}catch{throw new ProbeError('unavailable','Apple returned an unsupported or incomplete calendar response.',diagnostic('unsupported-response',response.status))}
   }
   throw invalidResponse()
  }
@@ -84,6 +88,8 @@ function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
   const responses=children(list.tree,DAV,'response'),found=new Map();
   for(const r of responses){
    if(!child(prop(r,DAV,'resourcetype'),CAL,'calendar'))continue;
+   const components=prop(r,CAL,'supported-calendar-component-set');
+   if(components&&!children(components,CAL,'comp').some(c=>c.component==='VEVENT'))continue;
    const raw=child(r,DAV,'href')?.text.trim();if(!raw)continue;
    // An Apple calendar may be on a different approved iCloud shard.
    const url=appleURL(raw,list.url),id=opaqueId(url);
@@ -103,7 +109,8 @@ function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
   const start=new Date(now);start.setUTCHours(0,0,0,0);start.setUTCDate(start.getUTCDate()-1);
   const end=new Date(start);end.setUTCDate(end.getUTCDate()+9);
   const stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
-  const report=xml('calendar-query','<D:prop><D:getetag/><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="'+stamp(start)+'" end="'+stamp(end)+'"/></C:comp-filter></C:comp-filter></C:filter>');
+  // RFC 4791: calendar-query is in the CalDAV namespace, not DAV.
+  const report=xml('C:calendar-query','<D:prop><D:getetag/><C:calendar-data/></D:prop><C:filter><C:comp-filter name="VCALENDAR"><C:comp-filter name="VEVENT"><C:time-range start="'+stamp(start)+'" end="'+stamp(end)+'"/></C:comp-filter></C:comp-filter></C:filter>');
   const {parseCalendarSnapshot}=await import('./snapshot.mjs');
   const result=[];let total=0;
   // Fetch only selected collections. No PUT, POST, DELETE, scheduling, or edits.

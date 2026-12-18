@@ -38,3 +38,6 @@ When prompted for BASECAMP_CALENDAR_TESTER_UID, enter only the verified owner UI
 - To stop the test, revoke the password on Apple; delete only `basecampAppleCalendarProbe` in us-central1 from the beta Firebase project's Functions console and remove the dedicated service-account role/identity if no longer used. No existing functions or records need deletion.
 
 References: Apple supported third-party authorization and app-specific passwords (https://support.apple.com/en-us/121539 and https://support.apple.com/en-us/102654); CalDAV RFC 4791 (https://datatracker.ietf.org/doc/html/rfc4791); Firebase callable and codebases (https://firebase.google.com/docs/functions/callable and https://firebase.google.com/docs/functions/organize-functions).
+
+### Live discovery follow-up
+The initial owner-only test successfully discovered iCloud calendars. Corrected the event REPORT root to the CalDAV namespace specified by RFC 4791, excluded collections that explicitly advertise no VEVENT support, and added bounded diagnostic reason/stage/HTTP status values only (no raw provider responses, calendar URLs, credentials or event data in errors). Redeploy only this codebase after passing the dependency audit and tests; repeat discovery and event read to verify the fix against Apple.

@@ -17,7 +17,7 @@ exports.basecampAppleCalendarProbe=onCall({
  try{return await runner(request)}
  catch(error){
   // Never log the request, credentials, URLs, raw provider error or response.
-  if(error instanceof GateError||error instanceof ProbeError)throw new HttpsError(error.code,error.message);
+  if(error instanceof GateError||error instanceof ProbeError)throw new HttpsError(error.code,error.message,error instanceof ProbeError?error.details:undefined);
   throw new HttpsError('unavailable','The private Apple calendar test is temporarily unavailable.');
  }
 });
