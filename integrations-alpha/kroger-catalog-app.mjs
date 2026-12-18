@@ -1,4 +1,4 @@
-import {mountCatalog} from './kroger-catalog-ui.mjs?v=12.3.1';
+import {mountCatalog} from './kroger-catalog-ui.mjs?v=12.3.2';
 try{
  const [appSdk,authSdk,fnSdk]=await Promise.all(['app','auth','functions'].map(name=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-'+name+'.js')));
  const app=appSdk.initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"},'basecamp-kroger-catalog');
