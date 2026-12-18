@@ -1,0 +1,27 @@
+#bc-access-open[hidden]{display:none!important}
+#bc-access-open{font-size:12px;min-height:36px}
+#bc-access-dialog{color:var(--ink,#17202d);background:var(--surface,var(--card,#fff));width:min(430px,calc(100% - 24px));max-width:100%;max-height:90vh;max-height:90dvh;border:1px solid var(--border,#dce2e9);border-radius:18px;padding:0;box-sizing:border-box;box-shadow:0 14px 54px #10223b2b;overflow:hidden;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#bc-access-dialog::backdrop{background:rgba(14,26,42,.55)}
+#bc-access-dialog[open]{display:flex;flex-direction:column}
+#bc-access-dialog:not([open]){display:none}
+#bc-access-dialog .bca-head,#bc-access-dialog .bca-actions{display:flex;align-items:center;gap:6px;flex:none;padding:10px 16px}
+#bc-access-dialog .bca-head{justify-content:space-between;border-bottom:1px solid var(--border)}
+#bc-access-dialog h2{font-size:17px;letter-spacing:-.02em;line-height:1.3;color:inherit;margin:0}
+#bc-access-dialog .bca-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 18px}
+#bc-access-dialog .bca-master,#bc-access-dialog .bca-category{display:flex;align-items:center;gap:10px;color:inherit;margin:0;text-align:left;font-size:14px;cursor:pointer;font-weight:400}
+#bc-access-dialog input[type=checkbox]{width:19px;height:19px;margin:0;min-height:0;flex:none;accent-color:var(--accent,#344b68)}
+#bc-access-dialog .bca-master{min-height:32px}
+#bc-access-dialog p,#bc-access-dialog small{font-size:13px;line-height:1.45;color:var(--muted,#596779);margin:5px 0 10px}
+#bc-access-dialog fieldset{border:0;padding:0;margin:14px 0 8px;min-width:0}
+#bc-access-dialog legend{padding:0;margin-bottom:3px;font-weight:600;font-size:12px;color:var(--muted)}
+#bc-access-dialog .bca-category,#bc-access-dialog .bca-detail{border-top:1px solid var(--border);padding:9px 0}
+#bc-access-dialog fieldset:disabled .bca-category{opacity:.68;cursor:default}
+#bc-access-dialog small{display:block;margin:1px 0 0;font-size:12px}
+#bc-access-dialog .bca-actions{justify-content:flex-end;border-top:1px solid var(--border);padding-bottom:max(12px,env(safe-area-inset-bottom));flex-wrap:wrap}
+#bc-access-dialog button{color:inherit;background:transparent;border:1px solid var(--border);border-radius:9px;min-height:40px;width:auto;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+#bc-access-dialog button:is([data-choice=save],[data-choice=always]){background:#30445d;color:white;border-color:#30445d}
+#bc-access-dialog .bca-dismiss{width:40px;border:0;font-size:22px;padding:0}
+#bc-access-dialog .bca-note{margin:8px 0 0;font-size:12px}
+#bc-access-dialog .bca-error{color:var(--error,#b7393c)}
+#bc-access-dialog :is(button,input):focus-visible{outline:2px solid #5187c4;outline-offset:2px}
+@media(max-width:520px){#bc-access-dialog{position:fixed;inset:auto 0 0;margin:0;width:100%;border-radius:18px 18px 0 0;max-height:94dvh}#bc-access-dialog .bca-actions{padding-inline:10px}#bc-access-dialog .bca-actions button{padding-inline:9px;min-height:44px}}
