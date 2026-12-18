@@ -1,0 +1,49 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto'),vm=require('node:vm');
+const path='releases/6.1.13/',read=p=>fs.readFileSync(p,'utf8');
+test('large task widget preview excludes only the featured occurrence and includes up to three other pending occurrences',async()=>{
+ const {lifeWidgetData,widgetOccurrenceCanComplete}=await import('../'+path+'home-grid.js');
+ const today='2026-12-18',make=(id,date,extra={})=>({item:{id,title:id==='other'?'Same title':'Task '+id},date,key:id+'|'+date,...extra});
+ const rows=[make('future','2026-12-19'),make('other','2026-12-17'),make('other','2026-12-18'),make('done',today,{completed:true}),make('missed',today,{missed:true}),make('last',today),make('fourth',today)];
+ const snapshot=JSON.stringify(rows),m=lifeWidgetData(rows,today);
+ assert.equal(m.next,rows[1]);assert.equal(m.action,rows[1]);assert.deepEqual(m.additionalRows,[rows[0],rows[2],rows[5]]);
+ assert.equal(m.remaining,5);assert.equal(m.overdue,1);assert.equal(JSON.stringify(rows),snapshot);
+ assert.equal(lifeWidgetData([rows[1]],today).additionalRows.length,0);
+ assert.deepEqual(lifeWidgetData([],today).additionalRows,[]);
+ assert.equal(widgetOccurrenceCanComplete(rows[0],rows,today),false);
+ const source=read(path+'home-grid.js');
+ assert.match(source,/if\(large&&m.additionalRows.length\)side=sideRows\(isHabit\?'More habits':'More to-dos'/);
+ assert.match(source,/r.date<today\?'overdue':''/);
+});
+test('visual polish is inserted once after the existing contrast layers, planner bytes and data contracts unchanged',async()=>{
+ const {addVisualPolish,VISUAL_POLISH_CSS}=await import('../'+path+'visual-polish.js');
+ const {editor}=JSON.parse(read('planner-6.1.13.json')),result=addVisualPolish(editor);
+ assert.equal(result.replace('<style id="bc-visual-polish">'+VISUAL_POLISH_CSS+'</style>',''),editor);
+ assert.throws(()=>addVisualPolish(result));assert.throws(()=>addVisualPolish('x'));
+ assert.equal(crypto.createHash('sha256').update(editor).digest('hex'),read('index.html').match(/data-editor-hash="([a-f0-9]+)"/)[1]);
+ const source=read(path+'alpha-connected.js'),code=source.slice(source.indexOf('function mobileScrollEditor('),source.indexOf('function status(message='));
+ const libs=['briefing.js','guide.js','home-grid.js','surface-contrast.js','visual-polish.js'].map(p=>read(path+p).replaceAll('export ','')).join('\n');
+ const a=new Function('document','crypto',libs+'\n'+code+';return releaseEditor;')({body:{dataset:{editorHash:crypto.createHash('sha256').update(editor).digest('hex'),release:'6.1.13'}}},crypto.webcrypto);
+ const full=await a(read('planner-6.1.13.json'));
+ assert.equal((full.match(/id="bc-visual-polish"/g)||[]).length,1);
+ assert.ok(full.indexOf('id="bc-visual-polish"')>full.indexOf('id="bc-surface-contrast"'));
+ assert.doesNotThrow(()=>new vm.Script(full.match(/<script id="private-source" type="text\/plain">([\s\S]*?)<\/script>/)[1]));
+});
+test('semantic text colors maintain contrast on all themes, including forced light/dark widgets',async()=>{
+ const {VISUAL_POLISH_CSS:css}=await import('../'+path+'visual-polish.js');
+ const lum=h=>h.slice(1).match(/../g).map(t=>parseInt(t,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+ const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+ for(const [fg,bgs] of [[['#9d373e','#805219','#21664c'],['#fffFFF','#e9edf3','#e6edf7','#eeebf5','#f1eae5','#e7eee7']],[['#f2aeb2','#efd096','#a0d9bb'],['#202d40','#243447','#173756','#30294f','#623a36','#183f34','#101d30']]]){
+  for(const c of fg){assert.ok(css.includes(c));for(const bg of bgs)assert.ok(ratio(c,bg)>=4.5,c+' on '+bg)}
+ }
+ for(const selector of ['.bc-grid-shortcut[data-widget-tone=theme]','.workout-group>summary','.todo-row.todo-overdue','.meal-log-button[aria-pressed=true]','.a83-measure-tile','.v6-settings-group','.bc-notice-row[data-attention=true]'])assert.ok(css.includes(selector),selector);
+ // No new positional geometry, events, or global layout hiding.
+ assert.doesNotMatch(css,/\b(?:position\s*:\s*(?:fixed|absolute)|display\s*:\s*none|pointer-events\s*:|z-index\s*:)/);
+});
+test('release entrypoints and chat version are aligned',()=>{
+ for(const f of ['index.html','demo-app.html'])assert.match(read(f),/data-release="6\.1\.13"/);
+ assert.match(read(path+'alpha-connected.js'),/planner-6\.1\.13\.json/);
+ assert.match(read(path+'alpha-sheet.js'),/intelligence-6\.1\.13\.html/);
+ assert.match(read('intelligence-6.1.13.html'),/q\.get\('build'\)==='6\.1\.13'/);
+ assert.match(read(path+'release-notes.js'),/build:"6\.1\.13"/);
+});
