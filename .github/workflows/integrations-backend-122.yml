@@ -1,0 +1,18 @@
+name: Basecamp Alpha 12.2 private Apple backend checks
+on:
+  push:
+    branches: [alpha-12.2-apple-backend]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm --prefix integrations-probe-backend install --ignore-scripts --no-fund --no-audit
+      - run: npm --prefix integrations-probe-backend test
+      - run: node --check integrations-probe-backend/index.cjs

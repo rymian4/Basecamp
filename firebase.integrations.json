@@ -1,0 +1,1 @@
+{"functions":[{"source":"integrations-probe-backend","codebase":"basecamp-integrations-probe","runtime":"nodejs22","ignore":["node_modules",".git","firebase-debug*.log","*.test.cjs","README.md"]}]}
