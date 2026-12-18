@@ -1,4 +1,4 @@
-name: Alpha 12.2.2 isolated Apple sync backend
+name: Alpha 12.2.6 bounded Apple sync backend
 on:
   push:
     branches: [alpha-12.2-apple-backend]

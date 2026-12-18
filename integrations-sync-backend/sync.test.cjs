@@ -65,10 +65,23 @@ test('concurrent credential writes use ETag and cannot destroy active secret',as
  const status=await f.call({op:'status'});assert.equal(status.connected,true);assert.equal(f.entries.get(status.revision).state,'ENABLED')
 });
 
-test('version 12.2.2 preserves prior connection and accepts only verified timezone on refresh',async()=>{
- const f=fixture(),c=await f.connect();assert.equal(c.version,'12.2.2');assert.equal((await f.store.read()).record.consentVersion,'12.2.1');
+test('version 12.2.6 preserves prior connection and accepts only verified timezone on refresh',async()=>{
+ const f=fixture(),c=await f.connect();assert.equal(c.version,'12.2.6');assert.equal((await f.store.read()).record.consentVersion,'12.2.1');
  const s=await f.call({op:'select',revision:c.revision,selected:[{id:a,color:'teal'}]});
  await assert.rejects(f.call({op:'refresh',revision:s.revision,timeZone:'evil.example/zone'}),{code:'invalid-argument'});
  await f.call({op:'refresh',revision:s.revision,timeZone:'America/Denver'});assert.equal(f.calls.at(-1)[1].timeZone,'America/Denver');
  assert.equal((await f.call({op:'status'})).connectionId,c.connectionId);
+});
+test('bounded range is validated before provider access and preserves selected-source restriction',async()=>{
+ const f=fixture(),c=await f.connect(),s=await f.call({op:'select',revision:c.revision,selected:[{id:a,color:'blue'}]});
+ const req={op:'refresh',revision:s.revision,timeZone:'America/Denver',from:'2026-12-01',days:42};
+ const n=f.calls.length;
+ for(const patch of [{days:43},{days:0},{days:1.1},{from:'2026-02-30'},{from:'2020-12-01'},{from:'2027-12-17',days:42},{url:'https://example.test'},{timeZone:'invalid'}])await assert.rejects(f.call({...req,...patch}),{code:'invalid-argument'});
+ assert.equal(f.calls.length,n);
+ await f.call(req);assert.deepEqual(f.calls.at(-1)[1],{email,password,calendarIds:[a],timeZone:'America/Denver',from:req.from,days:42});
+});
+test('viewer window covers offsets and rejects invalid dates',()=>{
+ const {boundedWindow}=require('./range.cjs'),w=boundedWindow('2026-12-01',42,now);
+ assert.equal(w.start.toISOString(),'2026-11-30T00:00:00.000Z');assert.equal(w.end.toISOString(),'2027-01-13T00:00:00.000Z');
+ assert.throws(()=>boundedWindow('2026-02-29',7,now));
 });

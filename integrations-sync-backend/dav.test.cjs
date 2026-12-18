@@ -61,3 +61,12 @@ test('expanded REPORT preserves multiple instances, skips cancelled and retries 
  assert.equal(result.sources[0].expansion,'ordinary-read');assert.equal(result.sources[0].events[0].startDay,'2026-12-20');assert.equal(f.requests.length,5);assert.doesNotMatch(f.requests[4].body,/<C:expand/);
  const denied=fake([...fixtures,new Response('',{status:403})]);await assert.rejects(()=>createAppleAdapter({fetcher:denied.fetcher}).readCalendars({...cred,calendarIds:[list[0].id]}));assert.equal(denied.requests.length,4);
 });
+test('month read uses exact padded date bounds, rejects unsupported range before contacting Apple',async()=>{
+ const clock=()=>Date.parse('2026-12-17T22:00:00Z'),listing=fake([...fixtures]),a=createAppleAdapter({clock,fetcher:listing.fetcher}),list=await a.listCalendars(cred);
+ const f=fake([...fixtures,mult()]),adapter=createAppleAdapter({clock,fetcher:f.fetcher});
+ await assert.rejects(()=>adapter.readCalendars({...cred,calendarIds:[list[0].id],from:'2026-02-30',days:42}));assert.equal(f.requests.length,0);
+ const out=await adapter.readCalendars({...cred,calendarIds:[list[0].id],from:'2026-12-01',days:42,timeZone:'America/Denver'});
+ assert.deepEqual(out.range,{from:'2026-12-01',days:42,start:'2026-11-30T00:00:00.000Z',end:'2027-01-13T00:00:00.000Z'});
+ assert.match(f.requests[3].body,/time-range start="20261130T000000Z" end="20270113T000000Z"/);
+ assert.equal(f.requests.filter(r=>r.method==='REPORT').length,1);
+});

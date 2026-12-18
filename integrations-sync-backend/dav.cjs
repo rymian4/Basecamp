@@ -102,12 +102,13 @@ function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
  async function listCalendars({email,password}){
   const signal=AbortSignal.timeout(30000);return (await discover(credentials(email,password),signal)).map(publicSource)
  }
- async function readCalendars({email,password,calendarIds,timeZone}){
+ async function readCalendars({email,password,calendarIds,timeZone,from,days}){
+  const window=from===undefined&&days===undefined?null:require('./range.cjs').boundedWindow(from,days,clock());
   const auth=credentials(email,password),signal=AbortSignal.timeout(60000),sources=await discover(auth,signal);
   const selected=calendarIds.map(id=>sources.find(x=>x.id===id));if(selected.some(s=>!s))throw new ProbeError('failed-precondition','Calendar list changed. Discover calendars again.');
   const now=new Date(clock());if(!Number.isFinite(now.valueOf()))throw invalidResponse();
-  const start=new Date(now);start.setUTCHours(0,0,0,0);start.setUTCDate(start.getUTCDate()-1);
-  const end=new Date(start);end.setUTCDate(end.getUTCDate()+9);
+  const start=window?.start||new Date(now);if(!window){start.setUTCHours(0,0,0,0);start.setUTCDate(start.getUTCDate()-1)}
+  const end=window?.end||new Date(start);if(!window)end.setUTCDate(end.getUTCDate()+9);
   const stamp=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.000Z$/,'Z');
   // RFC 4791: calendar-query is in the CalDAV namespace, not DAV.
   const bounds='start="'+stamp(start)+'" end="'+stamp(end)+'"';
@@ -137,7 +138,7 @@ function createAppleAdapter({fetcher=fetch,clock=()=>Date.now()}={}){
    }
    result.push({...publicSource(source),events,warnings,expansion:expanded?'requested':'ordinary-read'})
   }
-  return {sources:result,range:{start:start.toISOString(),end:end.toISOString()},mode:'one-time-read'}
+  return {sources:result,range:{start:start.toISOString(),end:end.toISOString(),...(window?{from,days}:{})},mode:'one-time-read'}
  }
  return {listCalendars,readCalendars}
 }

@@ -1,7 +1,8 @@
 'use strict';
 const {randomUUID}=require('node:crypto');
 const {verifyOwner,requestData,createLimiter,GateError}=require('./guard.cjs');
-const VERSION='12.2.2',CONSENT_VERSION='12.2.1',MODE='persistent-owner-alpha';
+const {boundedWindow}=require('./range.cjs');
+const VERSION='12.2.6',CONSENT_VERSION='12.2.1',MODE='persistent-owner-alpha';
 const PALETTE=['blue','teal','gold','purple','red'];
 const fail=(code,message)=>{throw new GateError(code,message)};
 const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&[Object.prototype,null].includes(Object.getPrototypeOf(x));
@@ -20,7 +21,7 @@ function validateStored(s,ownerUid){
  requestData({op:'discover',email:s.email,password:s.password,consent:true});
  return s
 }
-function parse(data){
+function parse(data,now){
  if(exact(data,['op'])&&data.op==='status')return data;
  if(!record(data)||!revOk(data.revision))fail('invalid-argument','Choose a valid connection action.');
  if(data.op==='connect'&&exact(data,['op','revision','email','password','consent'])&&data.consent===true){
@@ -29,8 +30,8 @@ function parse(data){
  }
  if(data.op==='select'&&exact(data,['op','revision','selected'])&&Array.isArray(data.selected)&&data.selected.length<=3)return data;
  if(['refresh','rediscover'].includes(data.op)&&exact(data,['op','revision']))return data;
- if(data.op==='refresh'&&exact(data,['op','revision','timeZone'])&&typeof data.timeZone==='string'&&data.timeZone.length<=100&&/^[A-Za-z0-9_+\/-]+$/.test(data.timeZone)){
-  try{const timeZone=new Intl.DateTimeFormat('en',{timeZone:data.timeZone}).resolvedOptions().timeZone;return {op:data.op,revision:data.revision,timeZone}}catch{fail('invalid-argument','Choose a valid viewer timezone.')}
+ if(data.op==='refresh'&&(exact(data,['op','revision','timeZone'])||exact(data,['op','revision','timeZone','from','days']))&&typeof data.timeZone==='string'&&data.timeZone.length<=100&&/^[A-Za-z0-9_+\/-]+$/.test(data.timeZone)){
+  try{const timeZone=new Intl.DateTimeFormat('en',{timeZone:data.timeZone}).resolvedOptions().timeZone;if(Object.hasOwn(data,'from')){boundedWindow(data.from,data.days,now);return {op:data.op,revision:data.revision,timeZone,from:data.from,days:data.days}}return {op:data.op,revision:data.revision,timeZone}}catch{fail('invalid-argument','Choose a valid viewer timezone and calendar range.')}
  }
  if(data.op==='disconnect'&&exact(data,['op','revision','confirmed'])&&data.confirmed===true)return data;
  fail('invalid-argument','Choose a valid connection action.')
@@ -42,7 +43,7 @@ function publicState(s,cleanupPending=false){
 function makeSync({ownerUid,lookup,store,adapter,clock=()=>Date.now(),limit=createLimiter(clock)}){
  return async req=>{
   const uid=ownerUid();await verifyOwner(req.auth,uid,lookup,clock());
-  const data=parse(req.data),s=await store.read(),r=validateStored(s.record,uid.trim());
+  const data=parse(req.data,clock()),s=await store.read(),r=validateStored(s.record,uid.trim());
   if(data.op==='status')return publicState(s,await store.cleanupPending(s.revision));
   if(s.revision!==data.revision)fail('aborted','Connection changed. Check its current status before trying again.');
   const credentials=r?.connected?{email:r.email,password:r.password}:null;
@@ -66,7 +67,7 @@ function makeSync({ownerUid,lookup,store,adapter,clock=()=>Date.now(),limit=crea
    return save({...r,calendars,selected:r.selected.filter(c=>calendars.some(x=>x.id===c.id))})
   }
   if(!r.selected.length)fail('failed-precondition','Select calendars before refreshing.');
-  limit();const result=await adapter.readCalendars({...credentials,calendarIds:r.selected.map(x=>x.id),...(data.timeZone?{timeZone:data.timeZone}:{})});
+  limit();const result=await adapter.readCalendars({...credentials,calendarIds:r.selected.map(x=>x.id),...(data.timeZone?{timeZone:data.timeZone}:{}),...(data.from?{from:data.from,days:data.days}:{})});
   if((await store.meta()).revision!==s.revision)fail('aborted','Connection changed. Check its current status before trying again.');
   // The adapter only returns sanitized event data from selected sources.
   return {mode:MODE,revision:s.revision,sources:result.sources,range:result.range}
