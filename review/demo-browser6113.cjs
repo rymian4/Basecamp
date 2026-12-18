@@ -17,7 +17,7 @@ async function main(){
   if(pathname.endsWith('/demo-app.js')){
    const txt=data.toString(),needle='const html=await releaseEditor(await response.text());';
    // Fixture is injected only into this temporary demo's test HTML, not the release.
-   const reviewFixture='<script>document.addEventListener("bc-test-review-history",()=>{state.mealEntries={...(state.mealEntries||{})};for(const n of [1,8,28]){const d=new Date(localDate()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-n);state.mealEntries[d.toISOString().slice(0,10)+"|Lunch"]={name:"Fixture logged meal",status:"eaten"}}renderHomeDashboard()});document.addEventListener("bc-test-home-stress",()=>{const item=state.todoItems["bc-test-today"];state.todoItems["bc-stress-task"]={...item,id:"bc-stress-task",title:"Renew the reservation and share the confirmation — ReferenceABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890",date:mealShift(localDate(),-7)};state.healthSnapshot={exportedAt:new Date().toISOString(),series:{}};renderHomeDashboard()});</script>';
+   const reviewFixture='<script>document.addEventListener("bc-test-review-history",()=>{state.mealEntries={...(state.mealEntries||{})};for(const n of [1,8,28]){const d=new Date(localDate()+"T12:00:00Z");d.setUTCDate(d.getUTCDate()-n);state.mealEntries[d.toISOString().slice(0,10)+"|Lunch"]={name:"Fixture logged meal",status:"eaten"}}renderHomeDashboard()});document.addEventListener("bc-test-home-stress",()=>{const item=state.todoItems["bc-test-today"];state.todoItems["bc-stress-task"]={...item,id:"bc-stress-task",title:"Renew the reservation and share the confirmation — ReferenceABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890",date:mealShift(localDate(),-7)};state.healthSnapshot={exportedAt:new Date().toISOString(),series:{}};renderHomeDashboard()});document.addEventListener("bc-test-task-polish",()=>{const item=state.todoItems["bc-test-today"];for(let n=1;n<=4;n++){const id="bc-polish-"+n;state.todoItems[id]={...item,id,title:"Polish overdue fixture "+n,date:mealShift(localDate(),-n-5)}}renderHomeDashboard()});</script>';
 
    assert.ok(txt.includes(needle));data=txt.replace(needle,needle+'const localHtml=html.replace(\'"https://rymian4.github.io",[channel.port2]\',JSON.stringify(location.origin)+\',[channel.port2]\');').replace('frame.srcdoc=html;','frame.srcdoc=localHtml.replace("</body>",'+JSON.stringify(reviewFixture+'</body>')+');').replace("if(msg.type==='sync'){", "if(msg.type==='can-leave'){window.guardProbeResult=msg;return;}if(msg.type==='sync'){").replace('function syncNotices(){','window.guardProbe=()=>{window.guardProbeResult=null;post({type:"guard",id:1})};function syncNotices(){');
   }
@@ -380,12 +380,7 @@ async function main(){
   const result=await ev(`(()=>{const keys=${JSON.stringify(life)};return keys.map(k=>{const n=document.querySelector('[data-bc-tile='+JSON.stringify('c:'+k)+']'),outer=n.getBoundingClientRect(),b=n.querySelector('.bc-module-action');return {k,size:n.dataset.bcSize,designed:!!n.querySelector('.bc-life-widget'),fit:[...n.querySelectorAll('.bc-module-head,.bc-module-content,.bc-module-action,.bc-module-side,.bc-life-metrics')].every(x=>{const r=x.getBoundingClientRect();return r.width===0||r.height===0||r.top>=outer.top-1&&r.bottom<=outer.bottom+2&&r.left>=outer.left-1&&r.right<=outer.right+2}),touch:b?b.getBoundingClientRect().height>=44:null}})})()`,executionContextId);
   for(const r of result){assert.equal(r.size,size);assert.ok(r.designed&&r.fit,JSON.stringify(r));if(r.touch!==null)assert.ok(r.touch,JSON.stringify(r));}
  }
- // The task displayed on the left must not reappear in the right column.
- const taskSummary=await ev(`(()=>{const widget=document.querySelector('[data-module-widget="todos"]'),next=widget.querySelector('.bc-life-next strong'),rows=[...widget.querySelectorAll('.bc-life-row strong')],due=widget.querySelector('.bc-life-next[data-due-status="overdue"] small');return {featured:next?.textContent,others:rows.map(r=>r.textContent),overdue:!!due,color:due&&getComputedStyle(due).color,fit:widget.scrollWidth<=widget.clientWidth+1}})()`,executionContextId);
- assert.equal(taskSummary.featured,'Overdue widget test');
- assert.ok(taskSummary.others.length>0&&!taskSummary.others.includes(taskSummary.featured));
- assert.ok(taskSummary.overdue&&taskSummary.fit&&taskSummary.color!=='rgb(83, 100, 120)');
- console.log('PASS: large task widget displays distinct pending items and an explicit overdue treatment.');
+
  assert.match(await ev(`document.querySelector('[data-module-widget="habits"]').textContent`,executionContextId),/Widget test habit/);
  assert.match(await ev(`document.querySelector('[data-module-widget="pinned"]').textContent`,executionContextId),/Widget grocery/);
  assert.match(await ev(`document.querySelector('[data-module-widget="upcoming"]').textContent`,executionContextId),/Widget future task/);
@@ -573,6 +568,17 @@ async function main(){
  await ev('document.getElementById("bc-widget-detail-done").click()',executionContextId);
  assert.equal(await layoutState(),galleryBefore);
 
+
+ // Earlier native-action tests intentionally completed the first overdue item.
+ // Seed four distinct overdue occurrences in this disposable demo only.
+ await ev('document.dispatchEvent(new Event("bc-test-task-polish"))',executionContextId);
+ const taskSummary=await ev(`(()=>{const widget=document.querySelector('[data-module-widget="todos"]'),next=widget.querySelector('.bc-life-next strong'),rows=[...widget.querySelectorAll('.bc-life-row strong')],due=widget.querySelector('.bc-life-next[data-due-status="overdue"] small');const expected=getComputedStyle(widget).getPropertyValue('--bc-overdue-text').trim();return {featured:next?.textContent,others:rows.map(r=>r.textContent),overdue:!!due,color:due&&getComputedStyle(due).color,expected,fit:widget.scrollWidth<=widget.clientWidth+1}})()`,executionContextId);
+ assert.match(taskSummary.featured,/Polish overdue fixture/);
+ assert.equal(taskSummary.others.length,3);
+ assert.ok(!taskSummary.others.includes(taskSummary.featured)&&new Set(taskSummary.others).size===3,JSON.stringify(taskSummary));
+ const expectedRgb='rgb('+taskSummary.expected.slice(1).match(/../g).map(c=>parseInt(c,16)).join(', ')+')';
+ assert.ok(taskSummary.overdue&&taskSummary.fit&&taskSummary.color===expectedRgb,JSON.stringify(taskSummary));
+ console.log('PASS: large task widget displays distinct pending items and an explicit overdue treatment.');
  // All module entry points remain usable at small and regular iPhone widths.
  for(const width of [320,390]){
   await call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
