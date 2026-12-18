@@ -39,3 +39,12 @@ test('expired application token is renewed before product request',async()=>{
  let now=0,auths=0;const catalog=createCatalog({...creds,clock:()=>now,fetchImpl:async(u)=>u.pathname.endsWith('/token')?json({access_token:'token'+(++auths),token_type:'Bearer',expires_in:60}):json({data:[]})});
  await catalog.locations('80001');now=61000;await catalog.products('001','milk');assert.equal(auths,2);
 });
+test('runtime diagnostics expose only fixed stage/status and response format, never secrets, tokens, search, headers or response body',async()=>{
+ const events=[];const catalog=createCatalog({...creds,observe:e=>events.push(e),fetchImpl:async u=>u.pathname.endsWith('/token')?new Response(JSON.stringify({access_token:'private-token',token_type:'Bearer',expires_in:1800}),{headers:{'Content-Type':'application/json'}}):new Response('<html>private provider error</html>',{status:403,headers:{'Content-Type':'text/html'}})});
+ await assert.rejects(catalog.locations('80004'),/rejected the API authorization/);
+ assert.deepEqual(events,[{stage:'oauth-token',status:200,format:'json'},{stage:'locations',status:403,format:'html'}]);
+ assert.doesNotMatch(JSON.stringify(events),/80004|private|fake-client/);
+ const fails=[];const network=createCatalog({...creds,observe:e=>fails.push(e),fetchImpl:async()=>{throw new Error('private transport credentials')}});
+ await assert.rejects(network.locations('80004'),/failed or timed out/);
+ assert.deepEqual(fails,[{stage:'oauth-token',status:null,format:'transport'}]);
+});
