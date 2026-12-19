@@ -1,0 +1,7 @@
+node_modules
+.git
+*.test.mjs
+smoke.mjs
+README.md
+deploy-probe.sh
+.env*

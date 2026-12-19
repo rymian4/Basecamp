@@ -1,0 +1,31 @@
+name: Basecamp Alpha 12.4.0 MCP connectivity
+on:
+  push:
+    branches: [alpha-chatgpt-probe-12.4.0]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: integrations-chatgpt-probe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: |
+          PORT=8080 npm start &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/healthz >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run smoke -- http://127.0.0.1:8080/mcp
+      - run: bash -n deploy-probe.sh
+      - run: docker build -t basecamp-chatgpt-probe:test .
