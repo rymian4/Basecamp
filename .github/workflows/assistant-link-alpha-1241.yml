@@ -1,7 +1,7 @@
-name: Basecamp 12.4.2 assistant read-only access
+name: Basecamp 12.4.3 assistant read-only access
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243]
 permissions:
   contents: read
 jobs:

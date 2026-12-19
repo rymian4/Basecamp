@@ -12,13 +12,39 @@ const dateOK=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFin
 const ord=v=>Date.parse(v+'T00:00:00Z')/86400000;
 export function ownerToday(now=Date.now()){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now));return ['year','month','day'].map(k=>p.find(r=>r.type===k).value).join('-')}
 const metrics=Object.freeze({steps:'steps',activeCalories:'kcal',exerciseMinutes:'min',distanceMiles:'mi',sleepMinutes:'min',restingHR:'bpm',hrv:'ms',vo2max:'mL/kg/min'});
+const goalFields=Object.freeze({
+ life:{habitPercent:['%',1,100]},fitness:{weeklyWorkouts:['sessions/week',1,7]},
+ nutrition:{calories:['kcal/day',1,20000],protein:['g/day',1,1000],carbs:['g/day',1,2000],fat:['g/day',1,1000]},
+ wellness:{steps:['steps/day',1,100000],exerciseMinutes:['min/day',1,1440],sleepHours:['h/night',0.1,24]}
+});
+const goalKinds=Object.freeze({weight_reps:['weight','reps'],reps_weight:['reps','weight'],reps:['reps'],duration:['duration'],weight_duration:['weight','duration'],duration_weight:['duration','weight'],distance:['distance'],distance_time:['distance','duration'],time_distance:['duration','distance'],completion:['count']});
+const goalUnits=Object.freeze({weight:['lb',10000],reps:['reps',10000],duration:['sec',86400],distance:['mi',1000],count:['sessions',10000]});
+function currentGoals(data,category){
+ const goals={};
+ for(const [k,[unit,min,max]] of Object.entries(goalFields[category])){
+  const value=num(get(data.goals,k),max);if(value!==null&&value>=min&&(k==='sleepHours'?Math.abs(value*10-Math.round(value*10))<1e-7:Number.isInteger(value)))goals[k]={value,unit};
+ }
+ if(category==='fitness'){
+  const performance=[];
+  for(const [,g] of entries(data.performanceGoals)){
+   if(!map(g)||g.archived||!str(g.exerciseName)||!dateOK(g.start)||g.due&&(!dateOK(g.due)||g.due<g.start))continue;
+   const kinds=get(goalKinds,g.kind);if(!kinds)continue;
+   const read=(metric,key,zero=false)=>{const [unit,max]=goalUnits[metric],value=num(g[key],max);return value!==null&&(zero||value>0)&&(!['reps','duration','count'].includes(metric)||Number.isInteger(value))?{value,unit}:null};
+   const target=read(kinds[0],'target'),qualifier=kinds[1]?read(kinds[1],'qualifier',kinds[1]==='weight'):null;
+   if(!target||kinds[1]&&!qualifier)continue;
+   performance.push({exercise:str(g.exerciseName),kind:g.kind,start:g.start,...(g.due?{due:g.due}:{}),target,...(qualifier?{qualifier}:{})});
+  }
+  goals.performance=performance.slice(0,20);goals.performanceTruncated=performance.length>20;
+ }
+ return goals
+}
 export function masks(category,date){
- const d='`'+date+'`';
+ const d='`'+date+'`',goals=Object.keys(get(goalFields,category)||{}).map(k=>'data.goals.'+k);
  switch(category){
- case 'life':return ['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays'];
- case 'fitness':return ['data.workoutLogs.'+d,'data.workoutRemovedDates.'+d,'data.trainingRestDays.'+d];
- case 'nutrition':return ['data.mealEntries'];
- case 'wellness':return Object.keys(metrics).map(k=>'data.healthSnapshot.series.'+k).concat(['data.dailyCheckins.'+d+'.sleepMinutes']);
+ case 'life':return ['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays',...goals];
+ case 'fitness':return ['data.workoutLogs.'+d,'data.workoutRemovedDates.'+d,'data.trainingRestDays.'+d,'data.performanceGoals',...goals];
+ case 'nutrition':return ['data.mealEntries',...goals];
+ case 'wellness':return Object.keys(metrics).map(k=>'data.healthSnapshot.series.'+k).concat(['data.dailyCheckins.'+d+'.sleepMinutes',...goals]);
  default:fail('invalid_request',400)
  }
 }
@@ -60,30 +86,67 @@ function life(data,date,today){
  }
  tasks.sort((a,b)=>a.dueDate.localeCompare(b.dueDate));return {tasks:tasks.slice(0,60),oneOffOpen:open,oneOffCompleted:done,habits:habits.slice(0,60),habitCount:habits.length,habitsDone:habits.filter(x=>x.status==='done').length,truncated:tasks.length>60||habits.length>60,coverage:'Dated tasks and habit logs; recurring items show scheduled occurrences, not the next outstanding occurrence.'}
 }
-function fitness(data,date){
+const actualFields=Object.freeze({weight:['weightLb',10000],actualReps:['actualReps',10000],durationSeconds:['durationSeconds',86400],distanceMiles:['distanceMiles',1000]});
+const trackingTypes=new Set(['completion','reps','weight_reps','duration','weight_duration','distance','distance_duration']);
+function fitness(data,date,{detail=true,exerciseName}={}){
+
  if(get(data.workoutRemovedDates,date))return {status:'removed',exercises:[]};
  const w=get(data.workoutLogs,date);if(!map(w)||!Array.isArray(w.exercises))return {status:get(data.trainingRestDays,date)?'scheduled_rest':'no_record',exercises:[]};
  if(['rest','activity'].includes(w.dayType)&&w.exercises.length===0)return {status:w.dayType,title:str(w.title),exercises:[]};
- const items=[];let done=0,total=0,skipped=0;
+ const items=[];let done=0,total=0,skipped=0,actualBudget=exerciseName?20:100;
  for(const e of w.exercises){
   if(!map(e)||!str(e.name)||!Number.isInteger(e.sets)||e.sets<1||e.sets>100)continue;
-  const raw=get(w.sets,e.id);let checked=0;for(let i=0;i<e.sets;i++)if((Array.isArray(raw)?raw[i]:get(raw,String(i)))?.done===true)checked++;
+  const raw=typeof e.id==='string'?get(w.sets,e.id):undefined;
+  const selected=detail&&(!exerciseName||str(e.name).toLowerCase()===exerciseName.toLowerCase()), actuals=[];
+  let checked=0,recorded=0;
+  for(let i=0;i<e.sets;i++){
+   const r=Array.isArray(raw)?raw[i]:get(raw,String(i));if(r?.done!==true)continue;
+   checked++;
+   if(!selected)continue;
+   const values={};
+   for(const [key,[out,max]] of Object.entries(actualFields)){
+    // Native weight is canonical lb; distance is miles regardless of display unit.
+    const v=num(get(r,key),max);if(v!==null&&(!['actualReps','durationSeconds'].includes(key)||Number.isInteger(v)))values[out]=v;
+   }
+   if(!Object.keys(values).length)continue;
+   recorded++;if(actuals.length<20&&actualBudget>0&&items.length<60){actuals.push({set:i+1,...values});actualBudget--}
+  }
   total+=e.sets;done+=checked;if(e.skipped===true)skipped++;
-  items.push({name:str(e.name),section:str(e.block,70),sets:e.sets,checked,skipped:e.skipped===true})
+  if(selected)items.push({name:str(e.name),section:str(e.block,70),sets:e.sets,checked,skipped:e.skipped===true,
+   ...(trackingTypes.has(e.trackingType)?{trackingType:e.trackingType}:{}),
+   ...(str(e.reps,80)?{prescribedReps:str(e.reps,80)}:{}),...(str(e.rest,80)?{prescribedRest:str(e.rest,80)}:{}),
+   actuals,recordedSets:recorded,actualsTruncated:recorded>actuals.length})
+
  }
- return {status:w.status==='finished'||w.finishedAt?'finished':done||skipped?'in_progress':w.status==='planned'||w.importSource?'planned':'saved_unverified_plan',title:str(w.title),totalSets:total,checkedSets:done,exercises:items.slice(0,60),truncated:items.length>60,coverage:'Saved session and checked sets only; no inferred actuals.'}
+ return {status:w.status==='finished'||w.finishedAt?'finished':done||skipped?'in_progress':w.status==='planned'||w.importSource?'planned':'saved_unverified_plan',title:str(w.title),totalSets:total,checkedSets:done,...((detail)?{exercises:items.slice(0,exerciseName?10:60),truncated:items.length>(exerciseName?10:60)}:{}),coverage:'Saved session and checked sets only. Actuals include recorded numeric values from checked sets, not targets or unchecked values. Weight in lb, distance in mi, duration in seconds; no inferred actuals.'}
 }
-function nutrition(data,date){
- const keys=['calories','protein','carbs','fat'],meals=[],loggedTotals=Object.fromEntries(keys.map(k=>[k,{value:0,recordedMeals:0}]));
+function nutrition(data,date,{detail=true}={}){
+ let ingredientBudget=80;const keys=['calories','protein','carbs','fat'],meals=[],loggedTotals=Object.fromEntries(keys.map(k=>[k,{value:0,recordedMeals:0}]));
  for(const [k,v] of entries(data.mealEntries)){
   if(!k.startsWith(date+'|')||!map(v)||!str(v.name))continue;
   const m={name:str(v.name),type:str(v.mealType,50),status:v.status==='eaten'?'logged':'planned'};
   for(const key of keys){const n=num(v[key],key==='calories'?20000:2000);if(n!==null){m[key]=n;if(m.status==='logged'){loggedTotals[key].value+=n;loggedTotals[key].recordedMeals++}}}
+  if(detail&&meals.length<60&&map(v.recipe)){
+   const recipe={},servings=num(v.recipe.servings,1000),portion=num(v.recipe.portion,1000);
+   if(servings!==null&&servings>0)recipe.servings=servings;
+   if(portion!==null&&portion>0)recipe.portion=portion;
+   if(Array.isArray(v.recipe.ingredients)){
+    const ingredients=[];
+    for(const i of v.recipe.ingredients){
+     if(!map(i)||!str(i.name,100))continue;
+     const quantity=num(i.quantity,1000000);if(quantity===null||quantity<=0)continue;
+     ingredients.push({name:str(i.name,100),quantity,unit:str(i.unit,30)});
+    }
+    recipe.ingredients=ingredients.slice(0,Math.min(16,ingredientBudget));ingredientBudget-=recipe.ingredients.length;
+    recipe.ingredientsTruncated=recipe.ingredients.length<ingredients.length;
+   }
+   if(Object.keys(recipe).length)m.recipe=recipe;
+  }
   meals.push(m)
  }
  const logged=meals.filter(m=>m.status==='logged').length;
  for(const key of keys)if(!loggedTotals[key].recordedMeals)loggedTotals[key].value=null;
- return {meals:meals.slice(0,60),mealCount:meals.length,loggedCount:logged,loggedTotals,truncated:meals.length>60,coverage:'Only eaten records contribute to totals; missing values are unknown. Calories in kcal, macros in grams.'}
+ return {...(detail?{meals:meals.slice(0,60),truncated:meals.length>60}:{}),mealCount:meals.length,loggedCount:logged,loggedTotals,coverage:'Only eaten records contribute to totals; missing values are unknown. Calories in kcal, macros in grams.'}
 }
 function wellness(data,date){
  const out={};
@@ -96,23 +159,57 @@ function wellness(data,date){
  if(manual!==null&&!out.sleepMinutes)out.sleepMinutes={value:manual,unit:'min',source:'manual'};
  return {readings:out,coverage:'Recorded measurements for this date only; absent measurements are unknown.'}
 }
-export const projectDay=(data,category,date,today)=>({life,fitness,nutrition,wellness}[category])(data,date,today);
+export const projectDay=(data,category,date,today,options)=>({life,fitness,nutrition,wellness}[category])(data,date,category==='life'?today:options);
+const shift=(date,n)=>new Date((ord(date)+n)*86400000).toISOString().slice(0,10);
+function rangeRecords(data,category,dates,today,exerciseName){
+ const days=dates.map(date=>{
+  const records=projectDay(data,category,date,today,{detail:!!exerciseName,exerciseName});
+  if(category==='life'){const {tasks,habits,truncated,...summary}=records;return {date,...summary}}
+  return {date,...records}
+ });
+ let summary;
+ if(category==='wellness'){
+  summary={};for(const [key,unit] of Object.entries(metrics)){
+   const values=days.map(d=>d.readings[key]?.value).filter(v=>v!==undefined);
+   summary[key]={daysRecorded:values.length,average:values.length?Math.round(values.reduce((a,b)=>a+b,0)/values.length*100)/100:null,unit};
+  }
+ }else if(category==='nutrition'){
+  summary={loggedMeals:days.reduce((n,d)=>n+d.loggedCount,0),daysWithLoggedMeals:days.filter(d=>d.loggedCount>0).length,loggedTotals:{}};
+  for(const k of ['calories','protein','carbs','fat']){
+   const recordedMeals=days.reduce((n,d)=>n+d.loggedTotals[k].recordedMeals,0);
+   summary.loggedTotals[k]={recordedMeals,daysRecorded:days.filter(d=>d.loggedTotals[k].recordedMeals>0).length,value:recordedMeals?days.reduce((n,d)=>n+(d.loggedTotals[k].value??0),0):null};
+  }
+ }else if(category==='fitness'){
+  summary={finishedSessions:days.filter(d=>d.status==='finished').length,daysWithSession:days.filter(d=>Object.hasOwn(d,'totalSets')).length,checkedSets:days.reduce((n,d)=>n+(d.checkedSets??0),0),prescribedSets:days.reduce((n,d)=>n+(d.totalSets??0),0)};
+ }else {
+  summary={habitsDone:days.reduce((n,d)=>n+d.habitsDone,0),habitOccurrences:days.reduce((n,d)=>n+d.habitCount,0)};
+ }
+ return {days,summary,coverage:'Inclusive dates. Daily saved records, not inferred activity; current targets are not historical targets. Life today may include previously overdue tasks; range totals do not sum overdue tasks. Averages use recorded readings only.'}
+}
+
 export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.now}){
  if(!uidOK(ownerUid)||typeof getToken!=='function')throw Error('Pinned owner UID required');
  const path='projects/basecamp-app-beta/databases/(default)/documents/users/'+ownerUid+'/planner/main';
- return async(grant,category,date)=>{
+ return async(grant,category,date,endDate,exerciseName)=>{
   // Never use a UID or path from the tool caller. Live consent is checked before network access.
   if(grant?.uid!==ownerUid||grant.status?.realDataEnabled!==true||!grant.status.selectedCategories?.includes(category)||!CATEGORIES.includes(category))fail('insufficient_scope',403);
   const today=ownerToday(clock());date=date??today;
-  if(!dateOK(date)||ord(date)<ord(today)-30||ord(date)>ord(today)+7)fail('invalid_date',400);
+  const range=endDate!==undefined,valid=d=>dateOK(d)&&ord(d)>=ord(today)-90&&ord(d)<=ord(today)+7;
+  if(!valid(date)||range&&(!valid(endDate)||endDate<date||ord(endDate)-ord(date)>6))fail('invalid_date',400);
+  if(exerciseName!==undefined&&(!range||category!=='fitness'||typeof exerciseName!=='string'||!exerciseName.trim()||exerciseName.length>120))fail('invalid_request',400);
+  if(exerciseName)exerciseName=exerciseName.trim();
+  const dates=range?Array.from({length:ord(endDate)-ord(date)+1},(_,i)=>shift(date,i)):[date];
   const url=new URL('https://firestore.googleapis.com/v1/'+path);
-  for(const field of masks(category,date))url.searchParams.append('mask.fieldPaths',field);
+  for(const field of new Set(dates.flatMap(d=>masks(category,d))))url.searchParams.append('mask.fieldPaths',field);
   const response=await fetchImpl(url,{method:'GET',headers:{Authorization:'Bearer '+await getToken()},redirect:'error',signal:AbortSignal.timeout(9000)});
   if(!response.ok)fail();
   const body=await response.text();if(body.length>3_000_000)fail();
   let doc;try{doc=JSON.parse(body)}catch{fail()}
   if(doc.name!==path||!map(doc.fields?.data?.mapValue))fail();
   const data=decodeValue(doc.fields.data);
-  return {category,date,today,timeZone:'America/Denver',source:'saved Basecamp planner',readOnly:true,records:projectDay(data,category,date,today)}
+  const result={category,...(range?{startDate:date,endDate,...(exerciseName?{exerciseName}:{})}:{date}),today,timeZone:'America/Denver',source:'saved Basecamp planner',readOnly:true,currentGoals:currentGoals(data,category),records:range?rangeRecords(data,category,dates,today,exerciseName):projectDay(data,category,date,today)};
+  // A second absolute output bound; never silently discard coverage or send oversized content.
+  if(Buffer.byteLength(JSON.stringify(result),'utf8')>96_000)fail('result_too_large',413);
+  return result
  }
 }

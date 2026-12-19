@@ -16,7 +16,7 @@ const ROOT=path.resolve(__dirname,'..');
   if(u.origin==='https://us-central1-basecamp-app-beta.cloudfunctions.net'&&p.startsWith('/basecampAssistantLink/link/')){
    const headers={'access-control-allow-origin':'https://rymian4.github.io','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'};
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
-   let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',realDataEnabled:true,consentVersion:2};
+   let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',realDataEnabled:true,consentVersion:3};
    if(p==='/basecampAssistantLink/link/decide'){consent=r.request().postDataJSON();body={redirect:'https://claude.ai/api/mcp/auth_callback?code=example&state=fixture&iss=https%3A%2F%2Fbasecamp-ai-link-252782198398.web.app'}}
    return r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)})
   }
@@ -33,7 +33,7 @@ const ROOT=path.resolve(__dirname,'..');
  await page.getByLabel('Life & tasks',{exact:false}).check();await page.getByLabel('Health & wellness',{exact:false}).check();
  await page.getByRole('button',{name:'Authorize read access'}).click();
  await page.waitForURL(url=>url.origin==='https://claude.ai'&&url.pathname==='/api/mcp/auth_callback',{timeout:10000});
- assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','wellness'],consentVersion:2});
+ assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','wellness'],consentVersion:3});
  assert.deepEqual(errors,[]);
  console.log('Mobile consent UI fixture passed.');
  }finally{await browser.close()}

@@ -8,7 +8,7 @@ import {fixture} from './test-fixture.mjs';
 import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 let server,base,f;
 before(async()=>{
- f=fixture();const handler=createHandler({...f,reader:async(grant,category,date)=>({category,date,readOnly:true,records:{sample:'fixture'}})});
+ f=fixture();const handler=createHandler({...f,reader:async(grant,category,date,endDate,exerciseName)=>({category,date,endDate,exerciseName,readOnly:true,records:{sample:'fixture'}})});
  server=createServer(async(req,res)=>{const chunks=[];for await(const c of req)chunks.push(c);req.rawBody=Buffer.concat(chunks);await handler(req,res)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
 });
@@ -44,11 +44,11 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   const request=new URLSearchParams(new URL(auth.headers.get('location')).hash.slice(1)).get('request');
   const post=(path,body)=>fetch(base+path,{method:'POST',headers:{origin:APP,authorization:'Bearer firebase-owner','content-type':'application/json'},body:JSON.stringify(body)});
   const c=await (await post('/link/context',{request})).json();assert.equal(c.provider,provider);
-  const approval=await (await post('/link/decide',{request,approved:true,categories:['life'],consentVersion:2})).json();
+  const approval=await (await post('/link/decide',{request,approved:true,categories:['life'],consentVersion:3})).json();
   const code=new URL(approval.redirect).searchParams.get('code');
   const exchange=await fetch(base+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],grant_type:'authorization_code',code,code_verifier:verifier,resource:RESOURCE})});assert.equal(exchange.status,200);const tokens=await exchange.json();
   const client=new Client({name:provider+'-test',version:'1'},{versionNegotiation:{mode}});
-  try{await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));const names=(await client.listTools()).tools.map(t=>t.name);assert.deepEqual(names,['basecamp_link_status','basecamp_read_day']);const result=await client.callTool({name:'basecamp_link_status',arguments:{}});assert.equal(result.structuredContent.provider,provider);assert.equal(result.structuredContent.realDataEnabled,true);assert.equal(result.structuredContent.accountLinked,true);const allowed=await client.callTool({name:'basecamp_read_day',arguments:{category:'life',date:'2026-12-19'}});assert.equal(allowed.structuredContent.records.sample,'fixture');const denied=await client.callTool({name:'basecamp_read_day',arguments:{category:'fitness'}});assert.equal(denied.isError,true)}finally{await client.close()}
+  try{await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));const names=(await client.listTools()).tools.map(t=>t.name);assert.deepEqual(names,['basecamp_link_status','basecamp_read_day','basecamp_read_range']);const result=await client.callTool({name:'basecamp_link_status',arguments:{}});assert.equal(result.structuredContent.provider,provider);assert.equal(result.structuredContent.realDataEnabled,true);assert.equal(result.structuredContent.accountLinked,true);const allowed=await client.callTool({name:'basecamp_read_day',arguments:{category:'life',date:'2026-12-19'}});assert.equal(allowed.structuredContent.records.sample,'fixture');const denied=await client.callTool({name:'basecamp_read_day',arguments:{category:'fitness'}});assert.equal(denied.isError,true);const range=await client.callTool({name:'basecamp_read_range',arguments:{category:'life',startDate:'2026-12-13',endDate:'2026-12-19'}});assert.equal(range.structuredContent.endDate,'2026-12-19');const deniedRange=await client.callTool({name:'basecamp_read_range',arguments:{category:'fitness',startDate:'2026-12-13',endDate:'2026-12-19',exerciseName:'Sample'}});assert.equal(deniedRange.isError,true)}finally{await client.close()}
   const disconnect=await post('/link/disconnect',{provider});assert.equal(disconnect.status,200);
   const blocked=await fetch(base+'/mcp',{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json'},body:'{}'});assert.equal(blocked.status,401);assert.ok(blocked.headers.get('www-authenticate')?.includes(RESOURCE_METADATA));
  });
