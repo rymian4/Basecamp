@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#173650">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Basecamp · Personal ChatGPT Alpha 12.4.0</title>
+<style>
+:root{color-scheme:light;font:15px/1.5 system-ui,-apple-system,sans-serif;background:#e8eef6;color:#1d2939}
+*{box-sizing:border-box}body{margin:0}header{background:#173650;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:calc(16px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 16px max(16px,env(safe-area-inset-left));gap:10px}
+header a{color:white;text-decoration:none;min-height:44px;display:flex;align-items:center}header strong{font-size:18px}
+main{width:min(680px,100% - 30px);margin:24px auto;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+h1{font-size:27px;margin:0;letter-spacing:-.03em;line-height:1.2}h2{font-size:17px;line-height:1.25;margin:0 0 10px}p{margin:9px 0;color:#42566e}
+section{padding:18px;margin-top:14px;background:white;border:1px solid #cbd7e6;border-radius:15px;box-shadow:0 2px 8px #20334612}
+.notice{background:#dae6f3;border-color:#a7bdd5;box-shadow:none}
+.eyebrow{font-size:13px;font-weight:650;color:#40566f;margin:4px 0 0}
+ol{padding-left:22px;margin:0}li{padding:5px 0;color:#33465e}
+.prompt{padding:12px;border:1px solid #d6e0ec;border-radius:9px;margin:8px 0;background:#f1f5fa;color:#263d57;overflow-wrap:anywhere}
+.button{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:10px 15px;background:#245c9c;color:white;border-radius:10px;text-decoration:none;font-weight:700;margin-top:4px}
+small{color:#42566e}a:focus-visible{outline:3px solid #4383c7;outline-offset:3px}
+</style></head>
+<body><header><a href="./index.html">‹ Integrations Alpha</a><strong>Basecamp</strong></header>
+<main>
+<h1>Personal ChatGPT</h1><p class="eyebrow">Alpha 12.4.0 · MCP connectivity test</p>
+<section class="notice"><h2>Synthetic, read-only test</h2><p>This release exposes only invented sample records. It cannot access your Basecamp account, calendars, Firestore, groceries, real workouts or meals, and it cannot make changes. No sign-in or API key is required for this probe.</p></section>
+<section><h2>Connect your ChatGPT</h2><ol>
+<li>Deploy the isolated probe using the Cloud Shell instructions. Copy the printed MCP URL ending in <code>/mcp</code>.</li>
+<li>On ChatGPT web, open Plugins. If your account offers <strong>Add custom MCP server</strong>, create a personal plugin called <strong>Basecamp Alpha</strong>.</li>
+<li>Paste the MCP URL. Choose no authentication for this synthetic test only. Review the connection warning and install the plugin.</li>
+<li>Open a new conversation with plugin access and explicitly select Basecamp Alpha.</li>
+</ol><p><small>Private MCP creation depends on your plan and workspace. If that option is missing, do not create a public listing or share your login credentials.</small></p><a class="button" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a></section>
+<section><h2>Try these prompts</h2>
+<div class="prompt">Use Basecamp Alpha to check its synthetic connection. Is a real account linked? Are writes enabled?</div>
+<div class="prompt">Use Basecamp Alpha to retrieve the sample planner overview for all sections. Tell me the sample date and do not treat it as today.</div>
+<div class="prompt">Use Basecamp Alpha to list only open sample tasks.</div>
+<p><small>Expected: fictional date 2030-01-15, 2 open sample tasks, no account linked and no writes enabled. The actual test takes place in your ChatGPT conversation.</small></p></section>
+<section><h2>Next step</h2><p>After verifying real ChatGPT tool calls, Alpha 12.4.1 will focus on secure Basecamp account linking and granular authorization. This page does not indicate a successful connection until you have tested it.</p></section>
+</main></body></html>
