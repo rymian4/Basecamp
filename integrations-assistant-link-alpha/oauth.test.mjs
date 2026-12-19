@@ -19,7 +19,7 @@ test('DCR rejects arbitrary redirect and client authentication, not arbitrary me
 });
 test('authorize binds exact redirect, audience, PKCE S256, state and scope; no anonymous storage writes',()=>{
  const f=fixture(),id=f.register('chatgpt');
- for(const over of [{redirect_uri:CALLBACKS.claude},{resource:ISSUER},{code_challenge_method:'plain'},{state:''},{scope:'life:read'},{client_id:'forged'}])assert.throws(()=>f.start('chatgpt',id,over),OAuthError);
+ for(const over of [{redirect_uri:CALLBACKS.claude},{resource:ISSUER},{resource:ISSUER+'/mcp'},{code_challenge_method:'plain'},{state:''},{scope:'life:read'},{client_id:'forged'}])assert.throws(()=>f.start('chatgpt',id,over),OAuthError);
  assert.ok(f.start('chatgpt',id).request);assert.equal(f.data.size,0);
 });
 test('authorization code single-use under concurrency and wrong PKCE, resource, or client never consume it',async()=>{

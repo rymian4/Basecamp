@@ -1,0 +1,27 @@
+{
+  "issuer": "https://basecamp-ai-link-252782198398.web.app",
+  "authorization_endpoint": "https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/authorize",
+  "token_endpoint": "https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/token",
+  "registration_endpoint": "https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/register",
+  "revocation_endpoint": "https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/revoke",
+  "response_types_supported": [
+    "code"
+  ],
+  "grant_types_supported": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "code_challenge_methods_supported": [
+    "S256"
+  ],
+  "token_endpoint_auth_methods_supported": [
+    "none"
+  ],
+  "revocation_endpoint_auth_methods_supported": [
+    "none"
+  ],
+  "scopes_supported": [
+    "basecamp:link"
+  ],
+  "authorization_response_iss_parameter_supported": true
+}

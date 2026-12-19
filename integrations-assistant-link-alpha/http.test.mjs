@@ -1,10 +1,11 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {readFileSync} from 'node:fs';
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client';
 import {createHandler} from './http.mjs';
 import {fixture} from './test-fixture.mjs';
-import {APP,ISSUER,RESOURCE,CALLBACKS,SCOPE} from './oauth.mjs';
+import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 let server,base,f;
 before(async()=>{
  f=fixture();const handler=createHandler(f);
@@ -15,7 +16,17 @@ after(()=>new Promise(r=>server.close(r)));
 test('discovery and unauthenticated MCP challenge, no real records',async()=>{
  const md=await (await fetch(base+'/.well-known/oauth-authorization-server')).json();assert.equal(md.issuer,ISSUER);assert.deepEqual(md.code_challenge_methods_supported,['S256']);assert.deepEqual(md.token_endpoint_auth_methods_supported,['none']);
  const resource=await (await fetch(base+'/.well-known/oauth-protected-resource/mcp')).json();assert.equal(resource.resource,RESOURCE);
- const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.match(res.headers.get('www-authenticate'),/resource_metadata=/);
+ const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.equal(res.headers.get('www-authenticate'),'Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+SCOPE+'"');
+ assert.deepEqual(md,authorizationMetadata());assert.deepEqual(resource,resourceMetadata());
+ assert.equal(RESOURCE,API+'/mcp');assert.equal(md.authorization_endpoint,API+'/authorize');assert.equal(md.token_endpoint,API+'/token');
+});
+test('static issuer metadata matches the handler; no dynamic Hosting rewrites or hidden-file exclusion',()=>{
+ const root=new URL('../',import.meta.url);
+ const config=JSON.parse(readFileSync(new URL('firebase.assistant-link-alpha.json',root),'utf8'));
+ const staticMd=JSON.parse(readFileSync(new URL('assistant-link-hosting/.well-known/oauth-authorization-server',root),'utf8'));
+ assert.deepEqual(staticMd,authorizationMetadata());
+ assert.equal(config.hosting.site,'basecamp-ai-link-252782198398');assert.equal(config.hosting.rewrites,undefined);
+ assert.ok(!config.hosting.ignore.includes('**/.*'));assert.ok(config.hosting.headers.some(h=>h.source==='/.well-known/**'&&h.headers.some(v=>v.key==='Content-Type'&&v.value.startsWith('application/json'))));
 });
 test('consent browser routes require exact origin and Firebase bearer; untrusted requests fail closed',async()=>{
  const post=(path,body,headers={})=>fetch(base+path,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
@@ -39,6 +50,6 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   const client=new Client({name:provider+'-test',version:'1'},{versionNegotiation:{mode}});
   try{await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));const names=(await client.listTools()).tools.map(t=>t.name);assert.deepEqual(names,['basecamp_link_status']);const result=await client.callTool({name:'basecamp_link_status',arguments:{}});assert.equal(result.structuredContent.provider,provider);assert.equal(result.structuredContent.realDataEnabled,false);assert.equal(result.structuredContent.accountLinked,true)}finally{await client.close()}
   const disconnect=await post('/link/disconnect',{provider});assert.equal(disconnect.status,200);
-  const blocked=await fetch(base+'/mcp',{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json'},body:'{}'});assert.equal(blocked.status,401);
+  const blocked=await fetch(base+'/mcp',{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json'},body:'{}'});assert.equal(blocked.status,401);assert.ok(blocked.headers.get('www-authenticate')?.includes(RESOURCE_METADATA));
  });
 }
