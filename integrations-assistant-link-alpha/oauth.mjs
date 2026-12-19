@@ -1,5 +1,5 @@
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-export const VERSION='12.4.2',ISSUER='https://basecamp-ai-link-252782198398.web.app',API='https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink',RESOURCE=API+'/mcp',RESOURCE_METADATA=API+'/.well-known/oauth-protected-resource/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:read',CONSENT_VERSION=2;
+export const VERSION='12.4.3',ISSUER='https://basecamp-ai-link-252782198398.web.app',API='https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink',RESOURCE=API+'/mcp',RESOURCE_METADATA=API+'/.well-known/oauth-protected-resource/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:read',CONSENT_VERSION=3;
 export const CALLBACKS=Object.freeze({chatgpt:'https://chatgpt.com/connector_platform_oauth_redirect',claude:'https://claude.ai/api/mcp/auth_callback'});
 export const CATEGORIES=Object.freeze(['life','fitness','nutrition','wellness']);
 const DAY=86400000,ACCESS=600000,LINK=30*DAY,REQUEST=10*60000,CODE=2*60000;

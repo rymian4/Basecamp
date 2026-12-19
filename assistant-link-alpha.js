@@ -21,7 +21,7 @@ async function load(){
  if(!auth.currentUser){status('');return}
  el('email').textContent=auth.currentUser.email||'Signed in';
  try{
-  if(request){context=await call('/link/context',{request});if(!names[context.provider]||context.consentVersion!==2||context.realDataEnabled!==true)throw Error('Unsupported assistant.');el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false}
+  if(request){context=await call('/link/context',{request});if(!names[context.provider]||context.consentVersion!==3||context.realDataEnabled!==true)throw Error('Unsupported assistant.');el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false}
   else{
    const {connections}=await call('/link/status',{});const list=el('list');list.replaceChildren();
    for(const c of connections){if(!names[c.provider])continue;const row=document.createElement('div');row.className='row provider';const div=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('p');name.textContent=names[c.provider];detail.textContent=c.linked?'Connected · read-only: '+c.categories.join(', '):'Not connected';div.append(name,detail);row.append(div);
@@ -35,7 +35,7 @@ async function decide(approved){
  try{
   const categories=approved?[...document.querySelectorAll('fieldset input:checked')].map(x=>x.value):[];
   if(approved&&!categories.length)throw Error('Select at least one module to authorize.');
-  const result=await call('/link/decide',{request,approved,categories,consentVersion:2}),url=new URL(result.redirect);
+  const result=await call('/link/decide',{request,approved,categories,consentVersion:3}),url=new URL(result.redirect);
   const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}

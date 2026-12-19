@@ -33,14 +33,14 @@ test('authorization code single-use under concurrency and wrong PKCE, resource, 
 });
 test('denial, bad categories, and consent replay fail closed',async()=>{
  const f=fixture(),s=f.start('claude');
- await assert.rejects(f.oauth.decide(s.request,owner,true,['life','life'],2),OAuthError);
- await assert.rejects(f.oauth.decide(s.request,owner,true,['private'],2),OAuthError);
- const deny=await f.oauth.decide(s.request,owner,false,[],2);assert.match(deny.redirect,/error=access_denied/);
- await assert.rejects(f.oauth.decide(s.request,owner,true,['life'],2),OAuthError);
+ await assert.rejects(f.oauth.decide(s.request,owner,true,['life','life'],3),OAuthError);
+ await assert.rejects(f.oauth.decide(s.request,owner,true,['private'],3),OAuthError);
+ const deny=await f.oauth.decide(s.request,owner,false,[],3);assert.match(deny.redirect,/error=access_denied/);
+ await assert.rejects(f.oauth.decide(s.request,owner,true,['life'],3),OAuthError);
  assert.equal((await f.oauth.status(owner)).some(x=>x.linked),false);
 });
 test('request, code and access expiration; refresh rotates; no unlimited lifetime',async()=>{
- const f=fixture(),s=f.start('claude');f.advance(11*60000);await assert.rejects(f.oauth.decide(s.request,owner,true,['life'],2),OAuthError);
+ const f=fixture(),s=f.start('claude');f.advance(11*60000);await assert.rejects(f.oauth.decide(s.request,owner,true,['life'],3),OAuthError);
  const req=await f.approve('chatgpt');f.advance(3*60000);await assert.rejects(f.oauth.token(req),error('invalid_grant'));
  const c=await f.connect('chatgpt');f.advance(11*60000);await assert.rejects(f.oauth.access(c.tokens.access_token),error('invalid_token'));
  const refresh={client_id:c.req.client_id,grant_type:'refresh_token',refresh_token:c.tokens.refresh_token,resource:RESOURCE};
@@ -78,6 +78,21 @@ test('legacy authentication-only grants cannot read or refresh; no implicit cons
  await assert.rejects(f.oauth.token({client_id:a.req.client_id,grant_type:'refresh_token',refresh_token:a.tokens.refresh_token,resource:RESOURCE}),error('invalid_grant'));
  const start=f.start('claude');
  await assert.rejects(f.oauth.decide(start.request,owner,true,['life']),OAuthError);
- await assert.rejects(f.oauth.decide(start.request,owner,true,[],2),OAuthError);
+ await assert.rejects(f.oauth.decide(start.request,owner,true,[],3),OAuthError);
  await assert.rejects(f.oauth.decide(start.request,owner,true,['life'],1),OAuthError);
+});
+
+test('12.4.2 consent cannot authorize richer reads; existing basecamp:read client can re-consent independently',async()=>{
+ const f=fixture(),a=await f.connect('chatgpt',owner,['fitness']),b=await f.connect('claude',owner,['life']);
+ const old=[...f.data.entries()].find(([k,r])=>k.startsWith('grant/')&&r.value.provider==='chatgpt')[1].value;
+ old.consentVersion=2;
+ await assert.rejects(f.oauth.access(a.tokens.access_token),error('invalid_token'));
+ await assert.rejects(f.oauth.token({client_id:a.req.client_id,grant_type:'refresh_token',refresh_token:a.tokens.refresh_token,resource:RESOURCE}),error('invalid_grant'));
+ assert.equal((await f.oauth.status(owner)).find(x=>x.provider==='chatgpt').linked,false);
+ await f.oauth.access(b.tokens.access_token);
+ const start=f.start('chatgpt',a.req.client_id);assert.equal((await f.oauth.context(start.request,owner)).consentVersion,3);
+ await assert.rejects(f.oauth.decide(start.request,owner,true,['fitness'],2),OAuthError);
+ const req=await f.approve('chatgpt',owner,['fitness'],start),tokens=await f.oauth.token(req);
+ assert.deepEqual((await f.oauth.access(tokens.access_token)).status.selectedCategories,['fitness']);
+ await f.oauth.access(b.tokens.access_token);
 });
