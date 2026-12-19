@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; connect-src https://apis.google.com https://accounts.google.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://basecamp-ai-link-252782198398.web.app https://basecamp-app-beta.firebaseapp.com; frame-src https://basecamp-app-beta.firebaseapp.com https://accounts.google.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Basecamp · Connected assistants · Alpha 12.4.1</title>
+<link rel="stylesheet" href="./assistant-link-alpha.css">
+</head>
+<body>
+<header><a href="./">Basecamp</a><span>Alpha 12.4.1</span></header>
+<main>
+<h1>Connected assistants</h1>
+<section class="notice"><strong>Private authentication test</strong><p>Connect your existing Basecamp account to ChatGPT or Claude. This version cannot read or change planner records.</p></section>
+<section id="signin" class="card"><h2>Sign in to Basecamp</h2><p>Use your existing Basecamp Google account. This test is restricted to the verified beta owner.</p><button id="google" disabled>Continue with Google</button></section>
+<section class="card" id="account" hidden><div class="row"><div><h2>Basecamp account</h2><p id="email"></p></div><button id="logout" class="secondary">Sign out</button></div></section>
+<section class="card" id="consent" hidden>
+<h2 id="provider"></h2>
+<p>Authorize this assistant to check its Basecamp connection status. No personal planner records will be shared.</p>
+<fieldset><legend>Future data preferences (optional)</legend><p>These settings are preferences only. Actual data access will require a separate consent step in a later release.</p>
+<label><input type="checkbox" value="life"> Life &amp; tasks</label>
+<label><input type="checkbox" value="fitness"> Fitness</label>
+<label><input type="checkbox" value="nutrition"> Nutrition</label>
+<label><input type="checkbox" value="wellness"> Health &amp; wellness</label>
+</fieldset>
+<div class="row"><button id="deny" class="secondary">Cancel</button><button id="approve">Connect assistant</button></div>
+</section>
+<section id="connections" class="card" hidden><h2>Your connections</h2><div id="list"></div><p class="small">Disconnecting an assistant revokes its Basecamp tokens without affecting the other.</p></section>
+<p id="status" aria-live="polite" role="status"></p>
+<a href="./">Return to Basecamp</a>
+</main>
+<script type="module" src="./assistant-link-alpha.js"></script>
+</body></html>
