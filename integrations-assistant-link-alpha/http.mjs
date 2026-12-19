@@ -1,0 +1,78 @@
+import {createMcpHandler,McpServer} from '@modelcontextprotocol/server';
+import * as z from 'zod/v4';
+import {APP,ISSUER,RESOURCE,SCOPE,VERSION,OAuthError,authorizationMetadata,resourceMetadata} from './oauth.mjs';
+const MAX=16*1024;
+const browserRoutes=new Set(['/link/context','/link/decide','/link/status','/link/disconnect']);
+const allowedOrigins=new Set([APP,'https://chatgpt.com','https://claude.ai',ISSUER]);
+const headers={'cache-control':'private, no-store','pragma':'no-cache','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
+const challenge='Bearer resource_metadata="'+ISSUER+'/.well-known/oauth-protected-resource/mcp", scope="'+SCOPE+'"';
+function send(res,code,data,extra={}){res.writeHead(code,{'content-type':'application/json; charset=utf-8',...headers,...extra});res.end(data===undefined?'':JSON.stringify(data))}
+function bearer(req){const m=/^Bearer ([A-Za-z0-9._~-]{1,8192})$/.exec(req.headers.authorization||'');return m?.[1]}
+function reject(code='invalid_request',status=400){throw new OAuthError(code,status)}
+function map(params){const out=Object.create(null);for(const [k,v] of params){if(Object.hasOwn(out,k))reject();out[k]=v}return out}
+function fields(obj,keys){if(!obj||Object.getPrototypeOf(obj)!==Object.prototype||Object.keys(obj).some(k=>!keys.includes(k)))reject();return obj}
+function body(req,type){
+ if(!Buffer.isBuffer(req.rawBody)||req.rawBody.length>MAX||Number(req.headers['content-length'])>MAX)reject('invalid_request',413);
+ if(req.headers['content-encoding']&&req.headers['content-encoding']!=='identity')reject('invalid_request',415);
+ const ct=(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+ if(ct!==type)reject('invalid_request',415);
+ try{return type==='application/json'?JSON.parse(req.rawBody.toString('utf8')):map(new URLSearchParams(req.rawBody.toString('utf8')))}catch(e){if(e instanceof OAuthError)throw e;reject()}
+}
+async function mcp(req,res,status){
+ const handler=createMcpHandler(()=>{const s=new McpServer({name:'basecamp-assistant-link-alpha',version:VERSION},{instructions:'Authentication-only Basecamp alpha. No real planner data, account identifiers, or writes. Category selections are preferences, not permission to access data.'});
+ s.registerTool('basecamp_link_status',{title:'Check secure Basecamp connection',description:'Verify the linked Basecamp account and selected category preferences. Cannot read or modify personal planner records.',inputSchema:z.strictObject({}),annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:[SCOPE]}]}},async()=>({content:[{type:'text',text:JSON.stringify(status)}],structuredContent:status}));return s},{legacy:'stateless',responseMode:'json'});
+ try{
+  const parsed=body(req,'application/json');if(!parsed||Array.isArray(parsed)||typeof parsed!=='object'||['subscriptions/listen','events/stream'].includes(parsed.method))reject();
+  const h=new Headers();for(const [k,v] of Object.entries(req.headers))if((k==='accept'||k==='content-type'||k.startsWith('mcp-'))&&typeof v==='string')h.set(k,v);
+  const response=await handler.fetch(new Request(RESOURCE,{method:'POST',headers:h,body:req.rawBody,signal:AbortSignal.timeout(10000)}));
+  const out=Buffer.from(await response.arrayBuffer()),rh={...headers};for(const [k,v] of response.headers)if(k==='content-type'||k.startsWith('mcp-'))rh[k]=v;
+  res.writeHead(response.status,rh);res.end(out)
+ }finally{await handler.close()}
+}
+export function createHandler({oauth,identity}){
+ return async(req,res)=>{
+  try{
+   if(typeof req.url!=='string'||req.url.length>8192||!req.url.startsWith('/')||req.url.startsWith('//'))reject();
+   const u=new URL(req.url,ISSUER),path=u.pathname;
+   if(req.headers.origin&&!allowedOrigins.has(req.headers.origin))reject('invalid_origin',403);
+   const browser=browserRoutes.has(path);
+   const cors=browser&&req.headers.origin===APP?{'access-control-allow-origin':APP,'vary':'Origin'}:{};
+   for(const [k,v] of Object.entries(cors))res.setHeader(k,v);
+   if(browser){
+    if(req.headers.origin!==APP)reject('invalid_origin',403);
+    if(req.method==='OPTIONS'){res.writeHead(204,{...headers,...cors,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600'});return res.end()}
+   }
+   if(u.search&&path!=='/authorize')reject();
+   if(req.method==='GET'&&path==='/healthz')return send(res,200,{version:VERSION,mode:'authentication-only-alpha',providers:['chatgpt','claude'],realDataEnabled:false,writesEnabled:false});
+   if(req.method==='GET'&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp'].includes(path))return send(res,200,resourceMetadata());
+   if(req.method==='GET'&&path==='/.well-known/oauth-authorization-server')return send(res,200,authorizationMetadata());
+   if(req.method==='GET'&&path==='/authorize'){const location=oauth.authorize(map(u.searchParams));res.writeHead(302,{...headers,location});return res.end()}
+   if(path==='/mcp'){
+    const token=bearer(req);if(!token)reject('invalid_token',401);
+    const status=await oauth.access(token);
+    if(req.method!=='POST')return send(res,405,{error:'method_not_allowed'},{allow:'POST'});
+    return await mcp(req,res,status)
+   }
+   if(req.method!=='POST')return send(res,405,{error:'method_not_allowed'},{allow:'POST'});
+   if(path==='/register'&&!req.headers.authorization)return send(res,201,oauth.register(body(req,'application/json')));
+   if(path==='/token'&&!req.headers.authorization)return send(res,200,await oauth.token(body(req,'application/x-www-form-urlencoded')));
+   if(path==='/revoke'&&!req.headers.authorization){await oauth.revoke(body(req,'application/x-www-form-urlencoded'));return send(res,200,undefined)}
+   if(browser){
+    const token=bearer(req);if(!token)reject('invalid_token',401);
+    const who=await identity.verify(token);
+    if(!who)reject('invalid_token',401);
+    const b=body(req,'application/json');
+    if(path==='/link/context'){fields(b,['request']);return send(res,200,await oauth.context(b.request,who))}
+    if(path==='/link/decide'){fields(b,['request','approved','categories']);return send(res,200,await oauth.decide(b.request,who,b.approved,b.categories))}
+    if(path==='/link/status'){fields(b,[]);return send(res,200,{connections:await oauth.status(who)})}
+    if(path==='/link/disconnect'){fields(b,['provider']);return send(res,200,await oauth.disconnect(who,b.provider))}
+   }
+   return send(res,404,{error:'not_found'})
+  }catch(e){
+   if(res.headersSent){res.end();return}
+   const status=e instanceof OAuthError?e.status:503,code=e instanceof OAuthError?e.code:'temporarily_unavailable';
+   if(status===503)console.warn('Assistant link operation unavailable');
+   return send(res,status,{error:code},status===401&&req.url==='/mcp'?{'www-authenticate':challenge}:{}); 
+  }
+ }
+}

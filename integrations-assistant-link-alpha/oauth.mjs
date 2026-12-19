@@ -1,0 +1,122 @@
+import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
+export const VERSION='12.4.1',ISSUER='https://basecamp-ai-link-252782198398.web.app',RESOURCE=ISSUER+'/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:link';
+export const CALLBACKS=Object.freeze({chatgpt:'https://chatgpt.com/connector_platform_oauth_redirect',claude:'https://claude.ai/api/mcp/auth_callback'});
+export const CATEGORIES=Object.freeze(['life','fitness','nutrition','wellness']);
+const DAY=86400000,ACCESS=600000,LINK=30*DAY,REQUEST=10*60000,CODE=2*60000;
+const nonce=()=>randomBytes(32).toString('base64url'),hash=s=>createHash('sha256').update(s).digest('base64url');
+const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+const word=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
+const str=(s,n)=>typeof s==='string'&&s.length>0&&s.length<=n;
+const isObject=x=>x&&Object.getPrototypeOf(x)===Object.prototype;
+const validCategories=a=>Array.isArray(a)&&a.length<=CATEGORIES.length&&new Set(a).size===a.length&&a.every(x=>CATEGORIES.includes(x));
+export class OAuthError extends Error{constructor(code,status=400){super(code);this.code=code;this.status=status}}
+const fail=(code='invalid_request',status=400)=>{throw new OAuthError(code,status)};
+export const authorizationMetadata=()=>({issuer:ISSUER,authorization_endpoint:ISSUER+'/authorize',token_endpoint:ISSUER+'/token',registration_endpoint:ISSUER+'/register',revocation_endpoint:ISSUER+'/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],revocation_endpoint_auth_methods_supported:['none'],scopes_supported:[SCOPE],authorization_response_iss_parameter_supported:true});
+export const resourceMetadata=()=>({resource:RESOURCE,authorization_servers:[ISSUER],scopes_supported:[SCOPE],bearer_methods_supported:['header']});
+export const grantKey=(uid,provider)=>'grant/'+hash(uid+'\0'+provider);
+const grantId=(uid,p)=>grantKey(uid,p).slice(6);
+const scopeOK=s=>s===undefined||s===SCOPE;
+export function createOAuth({key,store,identity,clock=Date.now}){
+ if(typeof key!=='string'||!word(key))throw Error('Link signing key required');
+ const sign=(kind,data)=>{
+  const payload=Buffer.from(JSON.stringify({kind,...data})).toString('base64url');
+  return payload+'.'+createHmac('sha256',key).update(payload).digest('base64url');
+ };
+ const unpack=(token,kind)=>{
+  if(!str(token,4096)||!/^[-\w]+\.[-\w]{43}$/.test(token))return null;
+  const [payload,mac]=token.split('.');
+  if(!equal(mac,createHmac('sha256',key).update(payload).digest('base64url')))return null;
+  try{const x=JSON.parse(Buffer.from(payload,'base64url'));return x.kind===kind&&Number.isSafeInteger(x.exp)&&x.exp>clock()?x:null}catch{return null}
+ };
+ const client=id=>{
+  const c=unpack(id,'client');if(!c||!Object.hasOwn(CALLBACKS,c.provider)||!word(c.nonce))fail('invalid_client',401);return c
+ };
+ const request=id=>{const r=unpack(id,'request');if(!r||!word(r.nonce)||!Object.hasOwn(CALLBACKS,r.provider))fail('invalid_request');return r};
+ const redirect=(r,params)=>{const u=new URL(CALLBACKS[r.provider]);for(const [k,v] of Object.entries({...params,state:r.state,iss:ISSUER}))u.searchParams.set(k,v);return u.href};
+ const isActive=async g=>g&&!g.revoked&&g.exp>clock()&&await identity.active(g.uid,g.authTime);
+ const mint=(g)=>{
+  const access=sign('access',{id:g.id,nonce:nonce(),exp:Math.min(clock()+ACCESS,g.exp)});
+  const refresh=sign('refresh',{id:g.id,nonce:nonce(),exp:g.exp});
+  return {record:{...g,accessHash:hash(access),refreshHash:hash(refresh)},reply:{access_token:access,token_type:'Bearer',expires_in:Math.max(1,Math.floor((Math.min(clock()+ACCESS,g.exp)-clock())/1000)),refresh_token:refresh,scope:SCOPE}}
+ };
+ return {
+  register(body){
+   if(!isObject(body)||!Array.isArray(body.redirect_uris)||body.redirect_uris.length!==1||body.token_endpoint_auth_method!==undefined&&body.token_endpoint_auth_method!=='none')fail('invalid_client_metadata');
+   const provider=Object.keys(CALLBACKS).find(p=>CALLBACKS[p]===body.redirect_uris[0]);
+   if(!provider)fail('invalid_redirect_uri');
+   if(body.grant_types!==undefined&&(!Array.isArray(body.grant_types)||!body.grant_types.includes('authorization_code')||body.grant_types.some(x=>!['authorization_code','refresh_token'].includes(x))))fail('invalid_client_metadata');
+   if(body.response_types!==undefined&&(!Array.isArray(body.response_types)||body.response_types.length!==1||body.response_types[0]!=='code'))fail('invalid_client_metadata');
+   if(!scopeOK(body.scope))fail('invalid_scope');
+   const client_id=sign('client',{provider,nonce:nonce(),exp:clock()+365*DAY});
+   return {client_id,client_id_issued_at:Math.floor(clock()/1000),redirect_uris:[CALLBACKS[provider]],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none',scope:SCOPE}
+  },
+  authorize(q){
+   const c=client(q.client_id);
+   if(q.redirect_uri!==CALLBACKS[c.provider])fail('invalid_request');
+   if(q.response_type!=='code'||q.code_challenge_method!=='S256'||!word(q.code_challenge)||!str(q.state,1024)||q.resource!==RESOURCE||!scopeOK(q.scope))fail('invalid_request');
+   const r=sign('request',{nonce:nonce(),provider:c.provider,client:q.client_id,state:q.state,challenge:q.code_challenge,exp:clock()+REQUEST});
+   return LINK_PAGE+'#request='+encodeURIComponent(r)
+  },
+  async context(id,who){
+   const r=request(id);return {provider:r.provider,scope:SCOPE,categories:CATEGORIES,account:who.email,expiresAt:r.exp,realDataEnabled:false}
+  },
+  async decide(id,who,approved,categories){
+   const r=request(id);
+   if(typeof approved!=='boolean'||!validCategories(categories)||!approved&&categories.length)fail();
+   const key=grantKey(who.uid,r.provider),old=await store.read(key);
+   const code=sign('code',{id:r.nonce,nonce:nonce(),exp:clock()+CODE});
+   const put=await store.write('code/'+r.nonce,{codeHash:hash(code),used:!approved,exp:clock()+CODE,uid:who.uid,authTime:who.authTime,provider:r.provider,client:r.client,challenge:r.challenge,expectedGeneration:old?.generation||0,categories},0);
+   if(!put)fail('invalid_request');
+   return {redirect:redirect(r,approved?{code}:{error:'access_denied'})}
+  },
+  async token(q){
+   const c=client(q.client_id);
+   if(q.resource!==RESOURCE||!scopeOK(q.scope)||q.client_secret!==undefined)fail('invalid_request');
+   if(q.grant_type==='authorization_code'){
+    const code=unpack(q.code,'code');
+    if(!code||!word(code.id)||!word(code.nonce)||q.redirect_uri!==CALLBACKS[c.provider]||typeof q.code_verifier!=='string'||!/^[-._~A-Za-z0-9]{43,128}$/.test(q.code_verifier))fail('invalid_grant');
+    const key='code/'+code.id,row=await store.read(key),r=row?.value;
+    if(!r||r.used||r.exp<=clock()||r.provider!==c.provider||r.client!==q.client_id||!equal(r.codeHash,hash(q.code))||!equal(r.challenge,hash(q.code_verifier))||!await identity.active(r.uid,r.authTime))fail('invalid_grant');
+    if(!await store.write(key,{used:true,exp:r.exp},row.generation))fail('invalid_grant');
+    const g={id:grantId(r.uid,r.provider),uid:r.uid,authTime:r.authTime,provider:r.provider,client:r.client,categories:r.categories,scope:SCOPE,audience:RESOURCE,exp:clock()+LINK,revoked:false};
+    const next=mint(g);
+    if(!await store.write('grant/'+g.id,next.record,r.expectedGeneration))fail('invalid_grant');
+    return next.reply
+   }
+   if(q.grant_type==='refresh_token'){
+    const t=unpack(q.refresh_token,'refresh');if(!t||!word(t.id)||!word(t.nonce))fail('invalid_grant');
+    const key='grant/'+t.id,row=await store.read(key),g=row?.value;
+    if(!g||g.client!==q.client_id||g.provider!==c.provider||g.audience!==RESOURCE||g.scope!==SCOPE||!equal(g.refreshHash,hash(q.refresh_token))||!await isActive(g))fail('invalid_grant');
+    const next=mint(g);if(!await store.write(key,next.record,row.generation))fail('invalid_grant');
+    return next.reply
+   }
+   fail('unsupported_grant_type')
+  },
+  async access(token){
+   const t=unpack(token,'access');if(!t||!word(t.id)||!word(t.nonce))fail('invalid_token',401);
+   const row=await store.read('grant/'+t.id),g=row?.value;
+   if(!g||g.audience!==RESOURCE||g.scope!==SCOPE||!equal(g.accessHash,hash(token))||!await isActive(g))fail('invalid_token',401);
+   return {version:VERSION,provider:g.provider,accountLinked:true,selectedCategories:g.categories,permissions:[SCOPE],realDataEnabled:false,writesEnabled:false,notice:'Authentication-only alpha. No real planner records are available.'}
+  },
+  async status(who){
+   const result=[];for(const provider of Object.keys(CALLBACKS)){const row=await store.read(grantKey(who.uid,provider)),g=row?.value;const linked=!!(g&&g.uid===who.uid&&await isActive(g));result.push({provider,linked,categories:linked?g.categories:[]})}return result
+  },
+  async disconnect(who,provider){
+   if(!Object.hasOwn(CALLBACKS,provider))fail();
+   const key=grantKey(who.uid,provider);
+   for(let n=0;n<4;n++){const row=await store.read(key);if(await store.write(key,{revoked:true,exp:clock()+LINK},row?.generation||0))return {revoked:true,provider}}
+   fail('temporarily_unavailable',503)
+  },
+  async revoke(q){
+   const c=client(q.client_id);if(!str(q.token,4096))fail();
+   const t=unpack(q.token,'access')||unpack(q.token,'refresh');
+   if(!t||!word(t.id))return {};
+   const key='grant/'+t.id;
+   for(let n=0;n<4;n++){
+    const row=await store.read(key),g=row?.value;if(!g||g.client!==q.client_id||g.provider!==c.provider||!(equal(g.accessHash,hash(q.token))||equal(g.refreshHash,hash(q.token))))return {};
+    if(await store.write(key,{revoked:true,exp:clock()+LINK},row.generation))return {}
+   }
+   fail('temporarily_unavailable',503)
+  }
+ }
+}

@@ -1,0 +1,44 @@
+import {test,before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client';
+import {createHandler} from './http.mjs';
+import {fixture} from './test-fixture.mjs';
+import {APP,ISSUER,RESOURCE,CALLBACKS,SCOPE} from './oauth.mjs';
+let server,base,f;
+before(async()=>{
+ f=fixture();const handler=createHandler(f);
+ server=createServer(async(req,res)=>{const chunks=[];for await(const c of req)chunks.push(c);req.rawBody=Buffer.concat(chunks);await handler(req,res)});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
+});
+after(()=>new Promise(r=>server.close(r)));
+test('discovery and unauthenticated MCP challenge, no real records',async()=>{
+ const md=await (await fetch(base+'/.well-known/oauth-authorization-server')).json();assert.equal(md.issuer,ISSUER);assert.deepEqual(md.code_challenge_methods_supported,['S256']);assert.deepEqual(md.token_endpoint_auth_methods_supported,['none']);
+ const resource=await (await fetch(base+'/.well-known/oauth-protected-resource/mcp')).json();assert.equal(resource.resource,RESOURCE);
+ const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.match(res.headers.get('www-authenticate'),/resource_metadata=/);
+});
+test('consent browser routes require exact origin and Firebase bearer; untrusted requests fail closed',async()=>{
+ const post=(path,body,headers={})=>fetch(base+path,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)});
+ assert.equal((await post('/link/status',{},{})).status,403);assert.equal((await post('/link/status',{},{origin:APP})).status,401);
+ assert.equal((await post('/link/status',{},{origin:'https://evil.invalid',authorization:'Bearer firebase-owner'})).status,403);
+ const options=await fetch(base+'/link/status',{method:'OPTIONS',headers:{origin:APP}});assert.equal(options.status,204);assert.equal(options.headers.get('access-control-allow-origin'),APP);
+ assert.equal((await post('/link/disconnect',{provider:'claude',uid:'other'},{origin:APP,authorization:'Bearer firebase-owner'})).status,400);
+});
+for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
+ test(provider+' end-to-end HTTP registration, authorization, consent, token and actual SDK MCP '+mode,async()=>{
+  const register=await fetch(base+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[CALLBACKS[provider]],token_endpoint_auth_method:'none'})});assert.equal(register.status,201);const {client_id}=await register.json();
+  const {createHash}=await import('node:crypto');const verifier='v'.repeat(64),challenge=createHash('sha256').update(verifier).digest('base64url');
+  const q=new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],response_type:'code',code_challenge_method:'S256',code_challenge:challenge,state:'state',resource:RESOURCE,scope:SCOPE});
+  const auth=await fetch(base+'/authorize?'+q,{redirect:'manual'});assert.equal(auth.status,302);
+  const request=new URLSearchParams(new URL(auth.headers.get('location')).hash.slice(1)).get('request');
+  const post=(path,body)=>fetch(base+path,{method:'POST',headers:{origin:APP,authorization:'Bearer firebase-owner','content-type':'application/json'},body:JSON.stringify(body)});
+  const c=await (await post('/link/context',{request})).json();assert.equal(c.provider,provider);
+  const approval=await (await post('/link/decide',{request,approved:true,categories:['life']})).json();
+  const code=new URL(approval.redirect).searchParams.get('code');
+  const exchange=await fetch(base+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],grant_type:'authorization_code',code,code_verifier:verifier,resource:RESOURCE})});assert.equal(exchange.status,200);const tokens=await exchange.json();
+  const client=new Client({name:provider+'-test',version:'1'},{versionNegotiation:{mode}});
+  try{await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));const names=(await client.listTools()).tools.map(t=>t.name);assert.deepEqual(names,['basecamp_link_status']);const result=await client.callTool({name:'basecamp_link_status',arguments:{}});assert.equal(result.structuredContent.provider,provider);assert.equal(result.structuredContent.realDataEnabled,false);assert.equal(result.structuredContent.accountLinked,true)}finally{await client.close()}
+  const disconnect=await post('/link/disconnect',{provider});assert.equal(disconnect.status,200);
+  const blocked=await fetch(base+'/mcp',{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json'},body:'{}'});assert.equal(blocked.status,401);
+ });
+}

@@ -1,0 +1,31 @@
+name: Basecamp 12.4.1 assistant account linking
+on:
+  push:
+    branches: [alpha-assistant-link-12.4.1]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check assistant-link-alpha.js
+          cd integrations-assistant-link-alpha
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          bash -n deploy.sh
+          node --input-type=module -e 'import {basecampAssistantLink as f} from "./index.mjs";const e=f.__endpoint;if(e.platform!=="gcfv2"||e.serviceAccountEmail!=="basecamp-assistant-link@basecamp-app-beta.iam.gserviceaccount.com"||e.maxInstances!==1||e.secretEnvironmentVariables[0].key!=="BASECAMP_ASSISTANT_LINK_KEY")throw Error("Invalid isolated function export");console.log("Gen2 export verified")'
+      - name: Mobile consent UI (mocked sign-in)
+        run: |
+          npm --prefix integrations-assistant-link-alpha install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            npx --prefix integrations-assistant-link-alpha playwright install --with-deps chromium
+          fi
+          node review/assistant-link-1241-ui.cjs
