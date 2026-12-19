@@ -1,0 +1,25 @@
+name: Basecamp 12.4.0 Firebase HTTPS route fallback
+on:
+  push:
+    branches: [alpha-chatgpt-firebase-route-12.4.0]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          cmp integrations-chatgpt-functions-probe/fixtures.mjs integrations-chatgpt-probe/fixtures.mjs
+          cmp integrations-chatgpt-functions-probe/mcp.mjs integrations-chatgpt-probe/mcp.mjs
+          cd integrations-chatgpt-functions-probe
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          bash -n deploy.sh
+      - run: |
+          cd integrations-chatgpt-functions-probe
+          node --input-type=module -e 'import {basecampChatGPTProbe as f} from "./index.mjs"; if(f.__endpoint.platform!=="gcfv2")throw Error("Not Gen 2"); if(f.__endpoint.httpsTrigger.invoker[0]!=="public")throw Error("Missing probe invoker"); console.log("Gen2 HTTPS function export verified")'

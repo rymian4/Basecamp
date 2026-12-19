@@ -1,0 +1,1 @@
+{"functions":[{"source":"integrations-chatgpt-functions-probe","codebase":"basecamp-chatgpt-functions-probe","runtime":"nodejs22","ignore":["node_modules",".git","firebase-debug*.log","*.test.mjs","README.md","smoke.mjs","deploy.sh"]}]}
