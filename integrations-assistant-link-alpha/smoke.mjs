@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,VERSION,CALLBACKS,SCOPE,LINK_PAGE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 const request=(url,options={})=>fetch(url,{...options,redirect:'manual',signal:AbortSignal.timeout(15000)});
 const json=async(response,status)=>{assert.equal(response.status,status);assert.match(response.headers.get('content-type')||'',/^application\/json\b/i);return response.json()};
-const health=await json(await request(API+'/healthz'),200);assert.equal(health.version,VERSION);assert.equal(health.routing,'direct-functions');assert.equal(health.realDataEnabled,false);assert.equal(health.writesEnabled,false);
+const health=await json(await request(API+'/healthz'),200);assert.equal(health.version,VERSION);assert.equal(health.routing,'direct-functions');assert.equal(health.realDataEnabled,true);assert.equal(health.writesEnabled,false);
 // Follow the exact discovery chain a real MCP client uses, rather than assuming
 // that the metadata and dynamic endpoints live at the same origin.
 const protectedResponse=await request(RESOURCE,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(protectedResponse.status,401);

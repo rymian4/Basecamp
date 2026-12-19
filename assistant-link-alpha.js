@@ -21,10 +21,10 @@ async function load(){
  if(!auth.currentUser){status('');return}
  el('email').textContent=auth.currentUser.email||'Signed in';
  try{
-  if(request){context=await call('/link/context',{request});if(!names[context.provider])throw Error('Unsupported assistant.');el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false}
+  if(request){context=await call('/link/context',{request});if(!names[context.provider]||context.consentVersion!==2||context.realDataEnabled!==true)throw Error('Unsupported assistant.');el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false}
   else{
    const {connections}=await call('/link/status',{});const list=el('list');list.replaceChildren();
-   for(const c of connections){if(!names[c.provider])continue;const row=document.createElement('div');row.className='row provider';const div=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('p');name.textContent=names[c.provider];detail.textContent=c.linked?'Connected · authentication only':'Not connected';div.append(name,detail);row.append(div);
+   for(const c of connections){if(!names[c.provider])continue;const row=document.createElement('div');row.className='row provider';const div=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('p');name.textContent=names[c.provider];detail.textContent=c.linked?'Connected · read-only: '+c.categories.join(', '):'Not connected';div.append(name,detail);row.append(div);
     if(c.linked){const b=document.createElement('button');b.className='secondary';b.textContent='Disconnect';b.onclick=async()=>{if(busy||!confirm('Disconnect '+names[c.provider]+' from Basecamp?'))return;setBusy(true);try{await call('/link/disconnect',{provider:c.provider});await load();status(names[c.provider]+' disconnected.')}catch(e){status(e.message)}finally{setBusy(false)}};row.append(b)}list.append(row)}
    el('connections').hidden=false
   }status('')
@@ -34,7 +34,8 @@ async function decide(approved){
  if(busy||!context)return;setBusy(true);
  try{
   const categories=approved?[...document.querySelectorAll('fieldset input:checked')].map(x=>x.value):[];
-  const result=await call('/link/decide',{request,approved,categories}),url=new URL(result.redirect);
+  if(approved&&!categories.length)throw Error('Select at least one module to authorize.');
+  const result=await call('/link/decide',{request,approved,categories,consentVersion:2}),url=new URL(result.redirect);
   const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}
