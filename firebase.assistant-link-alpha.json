@@ -1,4 +1,45 @@
 {
-  "functions": [{"source":"integrations-assistant-link-alpha","codebase":"basecamp-assistant-link-alpha","runtime":"nodejs22","ignore":["node_modules",".git","*.test.mjs","test-fixture.mjs","deploy.sh","smoke.mjs","README.md"]}],
-  "hosting": {"site":"basecamp-ai-link-252782198398","public":"assistant-link-hosting","ignore":["**/.*"],"rewrites":[{"source":"**","function":{"functionId":"basecampAssistantLink","region":"us-central1"}}]}
+  "functions": [
+    {
+      "source": "integrations-assistant-link-alpha",
+      "codebase": "basecamp-assistant-link-alpha",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.mjs",
+        "test-fixture.mjs",
+        "deploy.sh",
+        "smoke.mjs",
+        "README.md"
+      ]
+    }
+  ],
+  "hosting": {
+    "site": "basecamp-ai-link-252782198398",
+    "public": "assistant-link-hosting",
+    "ignore": [
+      "**/node_modules/**",
+      "firebase.json"
+    ],
+    "headers": [
+      {
+        "source": "/.well-known/**",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=utf-8"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          }
+        ]
+      }
+    ]
+  }
 }

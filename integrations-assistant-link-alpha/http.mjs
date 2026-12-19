@@ -1,11 +1,11 @@
 import {createMcpHandler,McpServer} from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import {APP,ISSUER,RESOURCE,SCOPE,VERSION,OAuthError,authorizationMetadata,resourceMetadata} from './oauth.mjs';
+import {APP,ISSUER,RESOURCE,RESOURCE_METADATA,SCOPE,VERSION,OAuthError,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 const MAX=16*1024;
 const browserRoutes=new Set(['/link/context','/link/decide','/link/status','/link/disconnect']);
 const allowedOrigins=new Set([APP,'https://chatgpt.com','https://claude.ai',ISSUER]);
 const headers={'cache-control':'private, no-store','pragma':'no-cache','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
-const challenge='Bearer resource_metadata="'+ISSUER+'/.well-known/oauth-protected-resource/mcp", scope="'+SCOPE+'"';
+const challenge='Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+SCOPE+'"';
 function send(res,code,data,extra={}){res.writeHead(code,{'content-type':'application/json; charset=utf-8',...headers,...extra});res.end(data===undefined?'':JSON.stringify(data))}
 function bearer(req){const m=/^Bearer ([A-Za-z0-9._~-]{1,8192})$/.exec(req.headers.authorization||'');return m?.[1]}
 function reject(code='invalid_request',status=400){throw new OAuthError(code,status)}
@@ -43,7 +43,7 @@ export function createHandler({oauth,identity}){
     if(req.method==='OPTIONS'){res.writeHead(204,{...headers,...cors,'access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type','access-control-max-age':'600'});return res.end()}
    }
    if(u.search&&path!=='/authorize')reject();
-   if(req.method==='GET'&&path==='/healthz')return send(res,200,{version:VERSION,mode:'authentication-only-alpha',providers:['chatgpt','claude'],realDataEnabled:false,writesEnabled:false});
+   if(req.method==='GET'&&path==='/healthz')return send(res,200,{version:VERSION,routing:'direct-functions',mode:'authentication-only-alpha',providers:['chatgpt','claude'],realDataEnabled:false,writesEnabled:false});
    if(req.method==='GET'&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp'].includes(path))return send(res,200,resourceMetadata());
    if(req.method==='GET'&&path==='/.well-known/oauth-authorization-server')return send(res,200,authorizationMetadata());
    if(req.method==='GET'&&path==='/authorize'){const location=oauth.authorize(map(u.searchParams));res.writeHead(302,{...headers,location});return res.end()}

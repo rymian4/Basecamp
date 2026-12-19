@@ -1,7 +1,7 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
 import {getAuth,inMemoryPersistence,setPersistence,signInWithPopup,GoogleAuthProvider,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 const app=initializeApp({apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"},"basecamp-assistant-link-alpha");
-const auth=getAuth(app),API='https://basecamp-ai-link-252782198398.web.app';
+const auth=getAuth(app),ISSUER='https://basecamp-ai-link-252782198398.web.app',API='https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink';
 const callbacks={chatgpt:'https://chatgpt.com/connector_platform_oauth_redirect',claude:'https://claude.ai/api/mcp/auth_callback'};
 const names={chatgpt:'ChatGPT',claude:'Claude'};
 const el=id=>document.getElementById(id),status=t=>el('status').textContent=t;
@@ -35,7 +35,7 @@ async function decide(approved){
  try{
   const categories=approved?[...document.querySelectorAll('fieldset input:checked')].map(x=>x.value):[];
   const result=await call('/link/decide',{request,approved,categories}),url=new URL(result.redirect);
-  const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==API)throw Error('Unexpected callback; stop and retry.');
+  const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}
 }

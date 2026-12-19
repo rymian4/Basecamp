@@ -4,11 +4,16 @@ Authentication-only owner alpha for ChatGPT and Claude. Both 12.4.0 demo
 endpoints and production 6.1.15 remain unchanged.
 
 ## Separate resources
-- MCP / OAuth issuer: https://basecamp-ai-link-252782198398.web.app
+- MCP: https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp
+- OAuth issuer (static RFC 8414 discovery): https://basecamp-ai-link-252782198398.web.app
 - Hosted sign-in/consent and connection management:
   https://rymian4.github.io/Basecamp/assistant-link-alpha.html
 - Exclusive function codebase and service account; root-level OAuth discovery
-  routes are forwarded by the isolated Hosting site.
+  metadata is served as a static JSON file by the isolated Hosting site. All
+  dynamic MCP, consent, and OAuth endpoints use the verified Functions gateway
+  directly because the Hosting-to-Cloud-Run rewrite returned a Google edge 404.
+  The protected-resource challenge advertises the exact resource metadata URL;
+  its resource identifier and all token audiences match the new MCP URL.
 - Only the existing verified beta owner's Firebase identity is accepted.
   The deploy script reads the configured owner email without printing it.
   Google sign-in is the UI path for this alpha.

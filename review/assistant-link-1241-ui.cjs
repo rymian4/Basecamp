@@ -13,11 +13,11 @@ const ROOT=path.resolve(__dirname,'..');
   }
   if(u.hostname==='www.gstatic.com'&&p.endsWith('firebase-app.js'))return r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:'export const initializeApp=()=>({});'});
   if(u.hostname==='www.gstatic.com'&&p.endsWith('firebase-auth.js'))return r.fulfill({contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},body:`const a={currentUser:null};let cb;export const getAuth=()=>a,inMemoryPersistence={},setPersistence=async()=>{},onAuthStateChanged=(auth,c)=>{cb=c;c(null)},GoogleAuthProvider=class{setCustomParameters(){}},signInWithPopup=async()=>{a.currentUser={email:'fixture@example.invalid',getIdToken:async()=> 'fixture'};await cb(a.currentUser)},signOut=async()=>{a.currentUser=null;cb(null)};`});
-  if(u.origin==='https://basecamp-ai-link-252782198398.web.app'){
+  if(u.origin==='https://us-central1-basecamp-app-beta.cloudfunctions.net'&&p.startsWith('/basecampAssistantLink/link/')){
    const headers={'access-control-allow-origin':'https://rymian4.github.io','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'};
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
    let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:link',realDataEnabled:false};
-   if(p==='/link/decide'){consent=r.request().postDataJSON();body={redirect:'https://claude.ai/api/mcp/auth_callback?code=example&state=fixture&iss=https%3A%2F%2Fbasecamp-ai-link-252782198398.web.app'}}
+   if(p==='/basecampAssistantLink/link/decide'){consent=r.request().postDataJSON();body={redirect:'https://claude.ai/api/mcp/auth_callback?code=example&state=fixture&iss=https%3A%2F%2Fbasecamp-ai-link-252782198398.web.app'}}
    return r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)})
   }
   if(u.hostname==='claude.ai')return r.fulfill({contentType:'text/html',body:'<p>Fixture callback</p>'});

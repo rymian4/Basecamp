@@ -64,8 +64,8 @@ unset TOKEN
 # Only the named authentication-only function and its isolated site.
 npx -y firebase-tools@latest deploy --project="$PROJECT" --config firebase.assistant-link-alpha.json --only functions:basecamp-assistant-link-alpha:basecampAssistantLink --non-interactive
 npx -y firebase-tools@latest deploy --project="$PROJECT" --config firebase.assistant-link-alpha.json --only hosting --non-interactive
-URL="https://$SITE.web.app"
-for i in {1..12}; do if curl -fsS --max-time 8 "$URL/healthz" >/dev/null; then break; fi; sleep 5; done
+URL="https://us-central1-$PROJECT.cloudfunctions.net/basecampAssistantLink"
+for i in {1..12}; do if curl -fsS --max-time 8 "$URL/healthz" | jq -e ' .routing == "direct-functions" ' >/dev/null; then break; fi; sleep 5; done
 node integrations-assistant-link-alpha/smoke.mjs
 echo "ALPHA MCP URL: $URL/mcp"
 echo "Account linking and revocation require a real owner sign-in test before promotion."

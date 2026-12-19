@@ -1,5 +1,5 @@
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-export const VERSION='12.4.1',ISSUER='https://basecamp-ai-link-252782198398.web.app',RESOURCE=ISSUER+'/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:link';
+export const VERSION='12.4.1',ISSUER='https://basecamp-ai-link-252782198398.web.app',API='https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink',RESOURCE=API+'/mcp',RESOURCE_METADATA=API+'/.well-known/oauth-protected-resource/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:link';
 export const CALLBACKS=Object.freeze({chatgpt:'https://chatgpt.com/connector_platform_oauth_redirect',claude:'https://claude.ai/api/mcp/auth_callback'});
 export const CATEGORIES=Object.freeze(['life','fitness','nutrition','wellness']);
 const DAY=86400000,ACCESS=600000,LINK=30*DAY,REQUEST=10*60000,CODE=2*60000;
@@ -11,7 +11,7 @@ const isObject=x=>x&&Object.getPrototypeOf(x)===Object.prototype;
 const validCategories=a=>Array.isArray(a)&&a.length<=CATEGORIES.length&&new Set(a).size===a.length&&a.every(x=>CATEGORIES.includes(x));
 export class OAuthError extends Error{constructor(code,status=400){super(code);this.code=code;this.status=status}}
 const fail=(code='invalid_request',status=400)=>{throw new OAuthError(code,status)};
-export const authorizationMetadata=()=>({issuer:ISSUER,authorization_endpoint:ISSUER+'/authorize',token_endpoint:ISSUER+'/token',registration_endpoint:ISSUER+'/register',revocation_endpoint:ISSUER+'/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],revocation_endpoint_auth_methods_supported:['none'],scopes_supported:[SCOPE],authorization_response_iss_parameter_supported:true});
+export const authorizationMetadata=()=>({issuer:ISSUER,authorization_endpoint:API+'/authorize',token_endpoint:API+'/token',registration_endpoint:API+'/register',revocation_endpoint:API+'/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],revocation_endpoint_auth_methods_supported:['none'],scopes_supported:[SCOPE],authorization_response_iss_parameter_supported:true});
 export const resourceMetadata=()=>({resource:RESOURCE,authorization_servers:[ISSUER],scopes_supported:[SCOPE],bearer_methods_supported:['header']});
 export const grantKey=(uid,provider)=>'grant/'+hash(uid+'\0'+provider);
 const grantId=(uid,p)=>grantKey(uid,p).slice(6);

@@ -1,7 +1,7 @@
 name: Basecamp 12.4.1 assistant account linking
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing]
 permissions:
   contents: read
 jobs:
