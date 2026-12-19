@@ -4,10 +4,10 @@ import {CALLBACKS,RESOURCE,ISSUER,SCOPE,OAuthError} from './oauth.mjs';
 import {firebaseIdentity} from './identity.mjs';
 import {fixture,owner,other} from './test-fixture.mjs';
 const error=code=>e=>e instanceof OAuthError&&e.code===code;
-test('both providers link independently, no records or identity exposed in tokens or tool output',async()=>{
+test('both providers link independently, no identity exposed in connection status',async()=>{
  const f=fixture(),a=await f.connect('chatgpt',owner,['fitness']),b=await f.connect('claude',owner,['life','wellness']);
- const aa=await f.oauth.access(a.tokens.access_token),bb=await f.oauth.access(b.tokens.access_token);
- assert.deepEqual(aa.selectedCategories,['fitness']);assert.deepEqual(bb.selectedCategories,['life','wellness']);assert.equal(aa.provider,'chatgpt');assert.equal(bb.provider,'claude');assert.equal(aa.realDataEnabled,false);assert.equal(aa.writesEnabled,false);assert.deepEqual(aa.permissions,[SCOPE]);assert.doesNotMatch(JSON.stringify(aa),/fixture-owner|owner@example/);
+ const aa=(await f.oauth.access(a.tokens.access_token)).status,bb=(await f.oauth.access(b.tokens.access_token)).status;
+ assert.deepEqual(aa.selectedCategories,['fitness']);assert.deepEqual(bb.selectedCategories,['life','wellness']);assert.equal(aa.provider,'chatgpt');assert.equal(bb.provider,'claude');assert.equal(aa.realDataEnabled,true);assert.equal(aa.writesEnabled,false);assert.deepEqual(aa.permissions,[SCOPE]);assert.doesNotMatch(JSON.stringify(aa),/fixture-owner|owner@example/);
  assert.ok([...f.data.values()].every(r=>!JSON.stringify(r).includes(a.tokens.access_token)&&!JSON.stringify(r).includes(a.tokens.refresh_token)));
  assert.equal((await f.oauth.status(owner)).filter(x=>x.linked).length,2);
  assert.equal((await f.oauth.status(other)).some(x=>x.linked),false);
@@ -33,14 +33,14 @@ test('authorization code single-use under concurrency and wrong PKCE, resource, 
 });
 test('denial, bad categories, and consent replay fail closed',async()=>{
  const f=fixture(),s=f.start('claude');
- await assert.rejects(f.oauth.decide(s.request,owner,true,['life','life']),OAuthError);
- await assert.rejects(f.oauth.decide(s.request,owner,true,['private']),OAuthError);
- const deny=await f.oauth.decide(s.request,owner,false,[]);assert.match(deny.redirect,/error=access_denied/);
- await assert.rejects(f.oauth.decide(s.request,owner,true,['life']),OAuthError);
+ await assert.rejects(f.oauth.decide(s.request,owner,true,['life','life'],2),OAuthError);
+ await assert.rejects(f.oauth.decide(s.request,owner,true,['private'],2),OAuthError);
+ const deny=await f.oauth.decide(s.request,owner,false,[],2);assert.match(deny.redirect,/error=access_denied/);
+ await assert.rejects(f.oauth.decide(s.request,owner,true,['life'],2),OAuthError);
  assert.equal((await f.oauth.status(owner)).some(x=>x.linked),false);
 });
 test('request, code and access expiration; refresh rotates; no unlimited lifetime',async()=>{
- const f=fixture(),s=f.start('claude');f.advance(11*60000);await assert.rejects(f.oauth.decide(s.request,owner,true,[]),OAuthError);
+ const f=fixture(),s=f.start('claude');f.advance(11*60000);await assert.rejects(f.oauth.decide(s.request,owner,true,['life'],2),OAuthError);
  const req=await f.approve('chatgpt');f.advance(3*60000);await assert.rejects(f.oauth.token(req),error('invalid_grant'));
  const c=await f.connect('chatgpt');f.advance(11*60000);await assert.rejects(f.oauth.access(c.tokens.access_token),error('invalid_token'));
  const refresh={client_id:c.req.client_id,grant_type:'refresh_token',refresh_token:c.tokens.refresh_token,resource:RESOURCE};
@@ -65,9 +65,19 @@ test('disabled or revoked Firebase identity blocks existing link and refresh',as
 test('Firebase identity adapter requires verified owner, supported provider, recent auth, active account and token revocation check',async()=>{
  const now=100000000,valid={uid:owner.uid,email:'owner@example.invalid',email_verified:true,auth_time:Math.floor(now/1000),firebase:{sign_in_provider:'google.com'}};
  let decoded=valid,user={email:valid.email,emailVerified:true,disabled:false,tokensValidAfterTime:new Date(now-1000).toISOString()},checked=false;
- const id=firebaseIdentity({async verifyIdToken(t,rev){checked=rev;return decoded},async getUser(){return user}},valid.email,()=>now);
+ const id=firebaseIdentity({async verifyIdToken(t,rev){checked=rev;return decoded},async getUser(){return user}},valid.email,owner.uid,()=>now);
  assert.ok(await id.verify('mock'));assert.equal(checked,true);
  for(const override of [{email_verified:false},{email:'other@example.invalid'},{firebase:{sign_in_provider:'anonymous'}},{auth_time:1}]){decoded={...valid,...override};assert.equal(await id.verify('mock'),null)}
  decoded=valid;user={...user,disabled:true};assert.equal(await id.verify('mock'),null);assert.equal(await id.active(owner.uid,valid.auth_time),false);
  user={...user,disabled:false,tokensValidAfterTime:new Date(now+1000).toISOString()};assert.equal(await id.active(owner.uid,valid.auth_time),false);
+});
+test('legacy authentication-only grants cannot read or refresh; no implicit consent or empty categories',async()=>{
+ const f=fixture(),a=await f.connect('chatgpt');
+ const g=[...f.data.entries()].find(([k])=>k.startsWith('grant/'));g[1].value.scope='basecamp:link';delete g[1].value.consentVersion;
+ await assert.rejects(f.oauth.access(a.tokens.access_token),error('invalid_token'));
+ await assert.rejects(f.oauth.token({client_id:a.req.client_id,grant_type:'refresh_token',refresh_token:a.tokens.refresh_token,resource:RESOURCE}),error('invalid_grant'));
+ const start=f.start('claude');
+ await assert.rejects(f.oauth.decide(start.request,owner,true,['life']),OAuthError);
+ await assert.rejects(f.oauth.decide(start.request,owner,true,[],2),OAuthError);
+ await assert.rejects(f.oauth.decide(start.request,owner,true,['life'],1),OAuthError);
 });

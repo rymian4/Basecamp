@@ -1,4 +1,4 @@
-// Dedicated alpha bucket; no Firestore client and no planner permissions.
+// Dedicated alpha bucket; auth state only, never planner records.
 export const BUCKET='basecamp-assistant-link-252782198398';
 const safe=name=>{if(!/^(code|grant)\/[A-Za-z0-9_-]{43}$/.test(name))throw Error('Invalid storage key');return name};
 export function cloudStore(bucket){

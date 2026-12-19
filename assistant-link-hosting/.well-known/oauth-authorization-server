@@ -21,7 +21,7 @@
     "none"
   ],
   "scopes_supported": [
-    "basecamp:link"
+    "basecamp:read"
   ],
   "authorization_response_iss_parameter_supported": true
 }
