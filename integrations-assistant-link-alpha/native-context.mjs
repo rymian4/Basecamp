@@ -5,6 +5,15 @@ import {OAuthError} from './oauth.mjs';
 export const analysisCategories=['life','fitness','nutrition','wellness'];
 const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d=>{const t=Date.parse(d+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===d});
 export const contextSpec=z.strictObject({category:z.enum(analysisCategories),date:day,endDate:day.optional()}).refine(x=>!x.endDate||x.endDate>=x.date&&(Date.parse(x.endDate)-Date.parse(x.date))/86400000<=6);
+export const multiContextSpec=z.strictObject({categories:z.array(z.enum(analysisCategories)).min(2).max(4),date:day,endDate:day.optional()}).refine(x=>new Set(x.categories).size===x.categories.length&&(!x.endDate||x.endDate>=x.date&&(Date.parse(x.endDate)-Date.parse(x.date))/86400000<=6));
+export const followUpSpec=z.union([contextSpec,multiContextSpec]);
+export const contextCategories=spec=>spec.categories??[spec.category];
+export function multiSnapshot(spec,snapshots){
+ if(!multiContextSpec.safeParse(spec).success||!Array.isArray(snapshots)||snapshots.length!==spec.categories.length||snapshots.some((s,i)=>s.category!==spec.categories[i]||s.date!==spec.date||s.endDate!==spec.endDate||s.readOnly!==true))throw new OAuthError('native_context_invalid',503);
+ const context={...spec,snapshots,readOnly:true,source:'saved Basecamp planner',coverage:'All categories cover the same requested dates. Compare only recorded values with their coverage; no missing values are zero, no causal or medical claims.'};
+ if(Buffer.byteLength(JSON.stringify(context))>48000)throw new OAuthError('native_context_too_large',413);
+ return context
+}
 const common=['date','days','summary','truncated'];
 const fields={
  life:['tasks','habits','title','dueDate','kind','status','oneOffOpen','oneOffCompleted','habitCount','habitsDone','habitOccurrences'],

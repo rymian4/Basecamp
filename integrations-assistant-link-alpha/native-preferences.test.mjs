@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {choiceKey,validateChoices,loadChoices,saveChoices,forgetChoices} from '../integrations-alpha/intelligence-preferences.mjs';
+const choices={version:1,read:['life','fitness','wellness'],write:['life'],analysis:['fitness','wellness'],workflows:true};
+const fakeStorage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)}};
+test('device choices are versioned, isolated by hashed account and removable; no live session or record persisted',async()=>{
+ const a=await choiceKey('fixture-owner',webcrypto),b=await choiceKey('fixture-other',webcrypto),s=fakeStorage();
+ assert.notEqual(a,b);assert.equal(a,await choiceKey('fixture-owner',webcrypto));assert.ok(!a.includes('fixture-owner'));
+ assert.equal(loadChoices(s,a),null);assert.equal(saveChoices(s,a,choices),true);assert.deepEqual(loadChoices(s,a),choices);assert.equal(loadChoices(s,b),null);
+ assert.deepEqual(Object.keys(JSON.parse(s.rows.get(a))).sort(),Object.keys(choices).sort());
+ assert.equal(forgetChoices(s,a),true);assert.equal(loadChoices(s,a),null);
+});
+test('device choices reject malformed, injected, unsupported or invalid dependent permissions',()=>{
+ const s=fakeStorage();
+ for(const x of [{...choices,session:'live-token'},{...choices,read:['life'],analysis:['wellness']},{...choices,read:['life','life']},{...choices,write:['wellness']},{...choices,analysis:['calendar']},{...choices,version:2},{...choices,workflows:'true'}]){
+  assert.equal(validateChoices(x),null);assert.equal(saveChoices(s,'test',x),false);
+ }
+ s.setItem('test','{"version":1,"read":"invalid"}');assert.equal(loadChoices(s,'test'),null);
+ s.setItem('test','x'.repeat(3001));assert.equal(loadChoices(s,'test'),null);
+});
+test('storage failures do not automatically grant permissions or prevent sign-in',async()=>{
+ const s={getItem(){throw Error()},setItem(){throw Error()},removeItem(){throw Error()}};
+ assert.equal(loadChoices(s,'x'),null);assert.equal(saveChoices(s,'x',choices),false);assert.equal(forgetChoices(s,'x'),false);
+ assert.equal(await choiceKey(undefined,webcrypto),null);assert.equal(await choiceKey('x',null),null);
+});
