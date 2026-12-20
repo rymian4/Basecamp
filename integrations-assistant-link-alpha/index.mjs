@@ -52,7 +52,7 @@ export const basecampNativeIntelligence=onRequest({
    const credential=applicationDefault(),getToken=async()=>(await credential.getAccessToken()).access_token;
    const reader=createScopedReader({getToken}),actions=createScopedActions({store,getToken});
    const calendar=createCalendarActions({store,call:async data=>createCalendarClient({url:bridgeUrl.value()})(data)});
-   nativeHandler=createNativeHandler({identity,native:createNativeIntelligence({store,reader,actions,calendar,route:createNativeRouter({apiKey:()=>nativeModelKey.value()})})});
+   nativeHandler=createNativeHandler({identity:{verify:token=>identity.verifyNative(token)},native:createNativeIntelligence({store,reader,actions,calendar,route:createNativeRouter({apiKey:()=>nativeModelKey.value()})})});
   }
   await nativeHandler(req,res)
  }catch{if(!res.headersSent)res.status(503).json({error:'temporarily_unavailable'})}

@@ -194,3 +194,13 @@ test('all action scopes require explicit opt-in and independent workflow consent
  const c=(await f.oauth.status(owner))[0];await f.oauth.editPermissions(owner,{provider:'chatgpt',categories:['life'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1});
  const after=await f.oauth.access(tokens.access_token);assert.equal(after.status.fitnessActions,false);assert.equal(after.status.nutritionActions,false);assert.equal(after.status.workflowActions,false);
 });
+
+test('native existing-session verifier is owner-only and revocation checked; connector recency is unchanged',async()=>{
+ const now=100000000,valid={uid:owner.uid,email:'owner@example.invalid',email_verified:true,auth_time:Math.floor(now/1000)-86400,firebase:{sign_in_provider:'google.com'}};
+ let decoded=valid,user={email:valid.email,emailVerified:true,disabled:false,tokensValidAfterTime:new Date((valid.auth_time-1)*1000).toISOString()},revoked=false,calls=0;
+ const id=firebaseIdentity({async verifyIdToken(_t,check){assert.equal(check,true);calls++;if(revoked)throw Error('revoked');return decoded},async getUser(){return user}},valid.email,owner.uid,()=>now);
+ assert.ok(await id.verifyNative('mock'));assert.equal(await id.verify('mock'),null);
+ for(const override of [{uid:'fixture-other'},{email_verified:false},{email:'other@example.invalid'},{firebase:{sign_in_provider:'anonymous'}},{auth_time:0},{auth_time:Math.floor(now/1000)+61}]){decoded={...valid,...override};assert.equal(await id.verifyNative('mock'),null)}
+ decoded=valid;user.disabled=true;assert.equal(await id.verifyNative('mock'),null);user.disabled=false;revoked=true;assert.equal(await id.verifyNative('mock'),null);revoked=false;
+ user.tokensValidAfterTime=new Date(now).toISOString();assert.equal(await id.verifyNative('mock'),null);assert.ok(calls>=10);
+});
