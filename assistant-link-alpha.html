@@ -4,20 +4,20 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; connect-src https://apis.google.com https://accounts.google.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://us-central1-basecamp-app-beta.cloudfunctions.net https://basecamp-app-beta.firebaseapp.com; frame-src https://basecamp-app-beta.firebaseapp.com https://accounts.google.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>Basecamp · Connected assistants · Alpha 12.5.4</title>
-<link rel="stylesheet" href="./assistant-link-alpha.css?v=12.5.4">
+<title>Basecamp · Connected assistants · Alpha 12.6.0</title>
+<link rel="stylesheet" href="./assistant-link-alpha.css?v=12.6.0">
 </head>
 <body>
-<header><a id="header-back" href="./integrations-alpha/#connections">‹ Integrations</a><span>Alpha 12.5.4</span></header>
+<header><a id="header-back" href="./integrations-alpha/#connections">‹ Integrations</a><span>Alpha 12.6.0</span></header>
 <main>
 <h1>Connected assistants</h1>
 <section class="notice"><strong>Choose what assistants can do</strong><p>Read access is separate from optional confirmed Life, grocery, Fitness and Nutrition actions and combined workflows. Connections are independent; sample Alpha profiles stay separate.</p></section>
-<section id="signin" class="card"><h2>Sign in to Basecamp</h2><p>Use your existing Basecamp Google account. This test is restricted to the verified beta owner.</p><button id="google" disabled>Continue with Google</button></section>
+<section id="signin" class="card"><h2>Sign in to Basecamp</h2><p>Use your existing Basecamp Google account. Access is restricted to individually invited, verified Basecamp accounts.</p><button id="google" disabled>Continue with Google</button></section>
 <section class="card" id="account" hidden><div class="row"><div><h2>Basecamp account</h2><p id="email"></p></div><button id="logout" class="secondary">Sign out</button></div></section>
 <section class="card" id="consent" hidden>
 <h2 id="provider"></h2>
 <p>Authorize this assistant to read selected saved records. The assistant provider receives returned data when a read is requested. Access expires after 30 days and can be revoked at any time. Previously returned data may remain in assistant conversations.</p>
-<fieldset><legend>Choose data to share</legend><p>Nothing is selected by default. Select at least one module; this grants live read access to dates up to 90 days back and 7 days ahead. Current saved targets are not historical targets. No private notes, profile or body measurements are shared. </p>
+<label class="url-label" for="calendar-zone">Calendar timezone</label><input id="calendar-zone" type="text" maxlength="80" autocomplete="off" spellcheck="false"><p class="small">Used to interpret today and tomorrow for this assistant. Starts with your device timezone; reconnect to change it.</p><fieldset><legend>Choose data to share</legend><p>Nothing is selected by default. Select at least one module; this grants live read access to dates up to 90 days back and 7 days ahead. Current saved targets are not historical targets. No private notes, profile or body measurements are shared. </p>
 <label><input type="checkbox" value="life"> Life &amp; tasks — task titles, dates, habit outcomes and habit completion target</label>
 <label><input type="checkbox" value="fitness"> Fitness — session and exercise titles, prescriptions, recorded checked-set weight, reps, duration and distance, and current workout and exercise goals</label>
 <label><input type="checkbox" value="nutrition"> Nutrition — meal names, logged status, saved macros, recipe ingredients, quantities, portions and nutrition targets (no recipe instructions)</label>
@@ -30,5 +30,5 @@
 <p id="status" aria-live="polite" role="status"></p>
 <a id="return-link" href="./integrations-alpha/#connections">Return to Integrations</a>
 </main>
-<script type="module" src="./assistant-link-alpha.js?v=12.5.4-settings"></script>
+<script type="module" src="./assistant-link-alpha.js?v=12.6.0-settings"></script>
 </body></html>

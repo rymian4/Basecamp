@@ -1,28 +1,27 @@
-# Alpha 12.5.4 — confirmed Fitness, Nutrition, Life, grocery and combined actions
+# Alpha 12.6.0 — invited assistants and settings
 
 ChatGPT and Claude share one MCP backend:
 https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp
 
-This upgrades the isolated 12.5.0 function, management/consent page, static OAuth
+This upgrades the isolated 12.5.4 function, management/consent page, static OAuth
 issuer and Integrations Alpha settings entry. Production 6.1.15 and synthetic
-demo endpoints are untouched. Existing 12.5.0 links and permissions remain valid. New permissions default off.
+demo endpoints are untouched. Existing 12.5.4 links and permissions remain valid. New permissions default off.
 
 ## Permissions and scope
 - PKCE OAuth consent under `basecamp:read` (consent version 3) is
   mandatory. Version 2 grants, codes and pending authorizations cannot acquire
   expanded read access. Existing registered `basecamp:read` client IDs remain
-  valid; reconnect each provider and select categories again. Old
+  valid; reconnect only if expired or disconnected. Old
   `basecamp:link` clients remain unsupported.
-- Scope is limited to the verified original owner email **and** Firebase UID
-  pinned from the existing personal-sync jobs. No per-request account ID or path.
+- The original owner remains pinned by verified email and Firebase UID from the existing personal-sync jobs. Individually invited accounts must match an active, unexpired invitation, verified email and exact Firebase UID. No per-request account ID or path.
 - User approved live reads. The dedicated custom role contains exactly
   `datastore.entities.get` conditional on the default database. IAM does **not**
   enforce row-level ownership inside that database; the service account could
   technically get other documents if their paths were known. Application guards
-  allow only the one pinned owner planner document, and mask selection is hardcoded.
-  No list/query, document creation or deletion permission, and no planner security-rules changes. The separately authorized update role below is the only new permission.
+  construct a fresh pinned adapter for the signed-in grant’s own planner document on every call; mask selection remains hardcoded.
+  No list/query, document creation or deletion permission, and no planner security-rules changes. The existing separately authorized update role below is unchanged.
 - Read returns a single detailed day or inclusive range of up to seven days
-  (America/Denver owner time, 90 days back through 7 days ahead). Range requests
+  (the connection’s explicitly selected calendar timezone, 90 days back through 7 days ahead; legacy owner grants default to America/Denver). Range requests
   use one masked document GET and return daily summaries and recorded-only
   aggregates; optional exact exercise name returns checked set history. No raw document, record identifiers, preferences,
   profile, free-form notes or body measurements; no planner data stored or logged.
@@ -50,13 +49,13 @@ demo endpoints are untouched. Existing 12.5.0 links and permissions remain valid
   lookup, isolated Storage object access, isolated signing secret access.
 
 ## Connection management
-- Open the Integrations Alpha planner, then **Settings → Integrations → Connected assistants** (also available in the Connections · Alpha sheet). The trusted settings document opens at top level; its return link reopens the connection sheet. The isolated sample planner does not receive real user IDs, auth state or records.
-- Verify the existing Basecamp owner via Google sign-in. View provider status, allowed categories and expiration. Edit one provider’s categories with explicit approval; at least one module is required or disconnect instead.
+- Open the Integrations Alpha planner, then **Settings → Intelligence & assistants → Connected assistants** (also available in the Connections · Alpha sheet). The trusted settings document opens at top level; its return link reopens the connection sheet. The isolated sample planner does not receive real user IDs, auth state or records.
+- Verify the existing Basecamp account via Google sign-in. View provider status, allowed categories and expiration. Edit one provider’s categories with explicit approval; at least one module is required or disconnect instead.
 - Authenticated browser-only `/link/permissions` checks the owner, consent version and opaque permission revision, then uses optimistic compare-and-swap on the existing isolated grant record. Refresh rotations preserve permission revisions; concurrent edits, disconnects and reauthorizations cannot silently overwrite reviewed grants. The live grant is consulted before and after reads. The permission editor can toggle confirmed Life actions only after separately authorizing the new write scope.
 - Existing OAuth categories may be changed without re-registering or reauthorizing the provider. Expiry does not extend. Old data already returned to assistants is not deleted. Read consent remains at version 3; write consent is separate and defaults off.
 - Disconnected providers can be connected from the assistant with the copyable existing MCP URL. No simulated account linkage.
 
-## Confirmed actions (owner-only)
+## Confirmed actions (owner or invited, consented account)
 - New OAuth scope `basecamp:write:life` requires separate explicit opt-in and
   Life read permission, independently for ChatGPT and Claude. Older read grants never gain write access.
   Recreate/reconnect the provider if its existing registration requests only the read scope.
@@ -122,7 +121,7 @@ owner UID across five personal sync jobs, IAM roles/conditions, then deploys onl
 the isolated function and site. It tests public discovery and both registration
 and consent redirects with no personal data retrieved.
 
-Existing 12.5.0 read and Life write grants are unchanged. New expanded-task and grocery permissions are not automatically enabled. First view both
+Existing 12.5.4 grants are unchanged. No new permissions are automatically enabled. First view both
 connections in Integrations Alpha settings, then edit one provider to Fitness
 only and check that requesting Life fails. Restore desired categories and
 verify the other provider remains unchanged. Reconnect only if expired or
@@ -145,7 +144,7 @@ approvals; verify native records. Disable grocery access and attempt read/previe
 they must fail while Life permissions and the other assistant remain unchanged.
 No live records are changed by deployment or smoke tests.
 Disconnect one in the management page and verify the other remains connected.
-Only signed-in owner, no other users yet.
+No account is automatically invited by deployment. See invitation procedure below.
 
 ## Rollback
 First disable action permission for both providers, then remove the new role binding
@@ -155,11 +154,8 @@ from the dedicated service account to disable writes. Remove the role binding `b
 disable live reads. Do not remove the existing identity role or any production
 role. Redeploy the prior authentication-only alpha if needed.
 
-## Complete 12.5 action release (12.5.4)
-Existing grants remain valid and do not inherit new action permissions. Recreate both
-custom connectors at the same MCP URL with the new fitness and nutrition OAuth scopes,
-then separately opt in to each action permission and combined workflows. There is no
-change to the production app or database IAM beyond the existing 12.5 update role.
+## Previously available 12.5.4 actions
+Existing grants remain valid and do not inherit new action permissions. The MCP URL and OAuth scopes are unchanged. No change to production or database IAM.
 
 - Fitness: create/replace an unstarted workout, check/uncheck an exact set, log only
   supplied actuals, complete an exercise, skip/restore/add/swap/edit an exercise, finish
@@ -176,7 +172,39 @@ change to the production app or database IAM beyond the existing 12.5 update rol
   the server cannot independently verify the conversation or the user's affirmative
   reply. Revocation is checked before commit; a write already in flight may finish.
 - Tests use synthetic fixtures and intercepted HTTP. Live owner tests on both clients
-  are still required before promotion. The original 12.5.1 grocery live test is pending.
+  and invited-tester live tests are required before production promotion.
 
 The native workout/nutrition planners are isolated copies of the pure Basecamp native
 action planners, with narrow input/output adapters. No provider calls or extra permissions.
+
+## Individually invited beta testers
+After the 12.6.0 deployment, the operator can run:
+```sh
+bash integrations-assistant-link-alpha/invite.sh invite
+```
+Enter an exact existing verified Basecamp email, then type INVITE. The script
+verifies the project, deployment, private auth bucket, and protects the original
+owner account. An invitation enables eligibility for all individually confirmed
+action domains, not permissions themselves. The tester creates a custom OAuth
+connector in each assistant using the unchanged MCP URL, signs into their own
+Basecamp account, and selects categories and action permissions independently.
+Invitations expire after 30 days; re-inviting rotates the enrollment and requires
+new authorizations. Revoke with `invite.sh revoke` (email) or `invite.sh revoke-uid`
+(deleted identity). Revocation takes effect at the next authorization check;
+previously shared data or an in-flight save is not erased. Existing owner links
+are independent and need not be recreated. Invite metadata is access-controlled
+in the same private bucket and is never exposed to assistants.
+Test two real consenting accounts before further promotion by reading the same
+module, previewing distinct disposable tasks, confirming only the intended
+account’s task, and revoking one invite to verify the other still works.
+
+## Preferred assistant and settings
+The isolated Integrations Alpha planner groups settings, keeps native sub-options
+and exposes a per-sample-profile preferred assistant selector. Its Intelligence
+button opens the built-in demo or a launcher for ChatGPT or Claude. External
+launches use fixed HTTPS links; they neither send a prompt nor automatically
+share data. Basecamp's real secure connection management is a separate
+top-level page. No personal assistant subscription/API credentials are used
+inside Basecamp, and production built-in Intelligence does not change. Provider
+marks: Simple Icons OpenAI (14.0.0) and Claude (develop); trademark rights belong
+to their respective owners.

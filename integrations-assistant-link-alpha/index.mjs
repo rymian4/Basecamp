@@ -6,12 +6,11 @@ import {Storage} from '@google-cloud/storage';
 import {createOAuth} from './oauth.mjs';
 import {firebaseIdentity} from './identity.mjs';
 import {cloudStore,BUCKET} from './storage.mjs';
-import {createLiveReader} from './planner-read.mjs';
-import {createActionService} from './planner-actions.mjs';
+import {createScopedReader,createScopedActions} from './scope-routing.mjs';
 import {createHandler} from './http.mjs';
 const key=defineSecret('BASECAMP_ASSISTANT_LINK_KEY');
 const PROJECT='basecamp-app-beta';
-// Owner-only, narrow read and confirmed Life leaf updates; no list or document creation.
+// Invite-gated per-account reads; confirmed actions require invited eligibility and consent. No query/create/delete.
 const owner=defineString('BASECAMP_ASSISTANT_ALPHA_OWNER_EMAIL');
 const uid=defineString('BASECAMP_ASSISTANT_ALPHA_OWNER_UID');
 let handler;
@@ -21,10 +20,10 @@ export const basecampAssistantLink=onRequest({
  secrets:[key],memory:'256MiB',cpu:1,minInstances:0,maxInstances:1,concurrency:8,timeoutSeconds:30
 },async(req,res)=>{
  try{
-  if(!handler){const app=getApps()[0]||initializeApp({projectId:PROJECT}),identity=firebaseIdentity(getAuth(app),owner.value().trim().toLowerCase(),uid.value());
-   const store=cloudStore(new Storage({projectId:PROJECT}).bucket(BUCKET));
-   const credential=applicationDefault(),reader=createLiveReader({ownerUid:uid.value(),getToken:async()=>(await credential.getAccessToken()).access_token});
-   const actions=createActionService({ownerUid:uid.value(),store,getToken:async()=>(await credential.getAccessToken()).access_token});
+  if(!handler){const app=getApps()[0]||initializeApp({projectId:PROJECT});
+   const store=cloudStore(new Storage({projectId:PROJECT}).bucket(BUCKET)),identity=firebaseIdentity(getAuth(app),owner.value().trim().toLowerCase(),uid.value(),Date.now,{readInvite:k=>store.read(k)});
+   const credential=applicationDefault(),reader=createScopedReader({getToken:async()=>(await credential.getAccessToken()).access_token});
+   const actions=createScopedActions({store,getToken:async()=>(await credential.getAccessToken()).access_token});
    handler=createHandler({oauth:createOAuth({key:key.value(),store,identity}),identity,reader,actions})
   }
   await handler(req,res)

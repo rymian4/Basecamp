@@ -5,7 +5,7 @@ import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';
 import {mountReleaseNotes} from '../releases/6.1.10/release-notes.js';
 import {readPlanner,equal,proposedPlanner} from '../releases/6.1.10/alpha-sync.js';
 import {encodePlanner} from '../releases/6.1.10/alpha-codec.js';
-import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.5.4';
+import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.6.0';
 import {createAlphaSession} from './store.mjs';
 import {mountIntegrationPanel} from './panel.mjs?v=12.3.1';
 import {createCalendarStore} from './calendars.mjs';
@@ -13,6 +13,15 @@ import {mountCalendarPanel} from './calendar-panel.mjs?v=12.2.9';
 import {readGuideState,dismissGuide,setShellTheme,GUIDE_IDS,readLaunchRoute} from '../releases/6.1.10/guide.js';
 import {readNotices,saveNotices,readSnoozes,setNoticeSnooze} from '../releases/6.1.10/briefing.js';
 const by=id=>document.getElementById(id),DEMO_UID=activeProfile(sessionStorage),demo=createAlphaSession(sessionStorage,DEMO_UID);
+const assistantProviders=Object.freeze({chatgpt:{name:'ChatGPT',url:'https://chatgpt.com/',logo:'../assistant-assets/chatgpt.svg'},claude:{name:'Claude',url:'https://claude.ai/',logo:'../assistant-assets/claude.svg'}});
+function preferredAssistant(){const value=demo.device.getItem('preferred-assistant');return Object.hasOwn(assistantProviders,value)?value:'basecamp'}
+function chooseAssistant(){for(const input of document.querySelectorAll('[name="preferred-assistant"]'))input.checked=input.value===preferredAssistant();by('assistant-preference-dialog').showModal()}
+function openIntelligence(){const key=preferredAssistant();if(key==='basecamp'){by('demo-ai-dialog').showModal();return}const p=assistantProviders[key];by('assistant-launch-name').textContent=p.name;by('assistant-launch-logo').src=p.logo;const link=by('assistant-launch-link');link.href=p.url;link.textContent='Open '+p.name;by('assistant-launch-dialog').showModal()}
+for(const input of document.querySelectorAll('[name="preferred-assistant"]'))input.addEventListener('change',()=>{if(input.checked&&(input.value==='basecamp'||Object.hasOwn(assistantProviders,input.value)))demo.device.setItem('preferred-assistant',input.value)});
+by('assistant-preference-done').onclick=()=>by('assistant-preference-dialog').close();
+by('assistant-launch-done').onclick=()=>by('assistant-launch-dialog').close();
+by('assistant-launch-fallback').onclick=()=>{by('assistant-launch-dialog').close();by('demo-ai-dialog').showModal()};
+by('assistant-launch-settings').onclick=()=>{by('assistant-launch-dialog').close();chooseAssistant()};
 const connections=createConnectionService({storage:sessionStorage,profile:DEMO_UID});
 const calendarStore=createCalendarStore({profile:DEMO_UID,device:demo.device,connections});
 const integrations=mountIntegrationPanel({doc:document,service:connections,profile:DEMO_UID,onCalendar:(view)=>calendars.open(view),onSwitch:id=>{selectProfile(sessionStorage,id);location.reload()},onClose:()=>post({type:'focus'})});
@@ -84,7 +93,8 @@ window.addEventListener('message',event=>{
   if(msg.type==='demo-open'){reset();return}
   if(msg.type==='automation-tip-dismiss'&&Object.keys(msg).length===1){demo.device.setItem('automation-tip','dismissed');syncAutomation();return}
   if(msg.type==='automations-open'&&Object.keys(msg).length===1){by('demo-automations-dialog').showModal();return}
-  if(msg.type==='intelligence'){by('demo-ai-dialog').showModal();return}
+  if(msg.type==='assistant-preference-open'&&Object.keys(msg).length===1){chooseAssistant();return}
+  if(msg.type==='intelligence'){openIntelligence();return}
   if(msg.type==='access'){access();return}
   if(msg.type==='guide-dismiss'&&GUIDE_IDS.includes(msg.chapter)){dismissGuide(demo.device,DEMO_UID,msg.chapter);return}
   if(msg.type==='notices-read'){saveNotices(demo.device,DEMO_UID,msg);syncNotices();return}
@@ -97,7 +107,7 @@ async function open(){
  try{const data=demo.read()||demo.start();planner=readPlanner({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
   const response=await fetch('../planner-6.1.10.json',{credentials:'omit',redirect:'error'});if(!response.ok)throw Error();
   const html=addIntegrationSettings(await releaseEditor(await response.text()));
-  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.5.4 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
+  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.6.0 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
   setTimeout(()=>{if(!ready&&!failed)fail()},25000);
  }catch{fail()}
 }

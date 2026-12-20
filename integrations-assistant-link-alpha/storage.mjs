@@ -1,10 +1,10 @@
 // Dedicated alpha bucket; auth state only, never planner records.
 export const BUCKET='basecamp-assistant-link-252782198398';
-const safe=name=>{if(!/^(code|grant)\/[A-Za-z0-9_-]{43}$/.test(name))throw Error('Invalid storage key');return name};
+const safe=(name,read=false)=>{if(!(read?/^(code|grant|invite)\/[A-Za-z0-9_-]{43}$/:/^(code|grant)\/[A-Za-z0-9_-]{43}$/).test(name))throw Error('Invalid storage key');return name};
 export function cloudStore(bucket){
  return {
   async read(name){
-   const file=bucket.file(safe(name));
+   const file=bucket.file(safe(name,true));
    try{
     const [meta]=await file.getMetadata();
     const generation=String(meta.generation);

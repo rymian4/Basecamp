@@ -134,7 +134,7 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
  });
 }
 for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
- test(provider+' full 12.5.4 HTTP consent and MCP domain/workflow confirmation '+mode,async()=>{
+ test(provider+' full 12.6.0 HTTP consent and MCP domain/workflow confirmation '+mode,async()=>{
   const reg=await fetch(base+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[CALLBACKS[provider]],token_endpoint_auth_method:'none'})});
   const {client_id}=await reg.json(),{createHash}=await import('node:crypto'),verifier='v'.repeat(64);
   const q=new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url'),state:'state',resource:RESOURCE,scope:ALL_SCOPE});
