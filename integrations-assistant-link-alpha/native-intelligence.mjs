@@ -48,7 +48,9 @@ function routingSchema(r){
  return z.union([readOnly,readSchema,...(list.length?[z.strictObject({kind:z.literal('action'),command:z.union(list)})]:[])]);
 }
 function calendarKind(c){return ['create_calendar_event','update_calendar_event','cancel_calendar_event'].includes(c?.type)}
-const safeMessage=z.string().trim().min(1).max(800).refine(x=>!/[\u0000-\u001f\u007f]/.test(x.replace(/\n/g,''))&&!/https?:\/\/|\b(?:\d[ -]?){13,19}\b|\b(?:password|api key|access token|client secret)\s*[:=]/i.test(x));
+// Same obvious-secret guard as the existing native chat; not a complete privacy detector.
+const privateInput=x=>/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(x)||/\bsk-(?:proj-)?[A-Za-z0-9_-]{16,}\b/.test(x)||/\bAIza[A-Za-z0-9_-]{30,}\b/.test(x)||/\b\d{3}-\d{2}-\d{4}\b/.test(x)||/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(x);
+const safeMessage=z.string().trim().min(1).max(800).refine(x=>!privateInput(x)&&!/[\u0000-\u001f\u007f]/.test(x.replace(/\n/g,''))&&!/https?:\/\/|\b(?:\d[ -]?){13,19}\b|\b(?:password|api key|access token|client secret)\s*[:=]/i.test(x));
 export function createNativeRouter({apiKey,fetchImpl=fetch,model='gpt-6.1-terra'}){
  return async({message,today,timeZone,read,write,workflows,schema})=>{
   const structure=z.toJSONSchema(schema,{io:'input',unrepresentable:'any'});

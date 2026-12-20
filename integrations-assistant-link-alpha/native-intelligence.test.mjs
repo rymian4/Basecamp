@@ -92,3 +92,9 @@ test('native actual HTTP rejects connector token, unknown origin, extra path/que
  const post=(p,token='fixture-firebase',origin='https://rymian4.github.io')=>fetch(url+p,{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(input(['life'],[]))});
  try{assert.equal((await post('/session','oauth-token')).status,403);assert.equal((await post('/session','invited')).status,403);assert.equal((await post('/session','fixture-firebase','https://evil.invalid')).status,403);assert.equal((await post('/session?uid=other')).status,403);assert.equal((await post('/session')).status,200);assert.equal((await fetch(url+'/healthz')).status,200)}finally{await new Promise(r=>server.close(r))}
 });
+
+test('obvious credentials and account identifiers never enter the model',async()=>{
+ const t=setup(),s=await t.start([],[]);
+ for(const message of ['email fixture@example.invalid','SSN 123-45-6789','sk-proj-abcdefghijklmnopqrstuv','-----BEGIN PRIVATE KEY-----','https://example.invalid/private'])await assert.rejects(t.ask(s.session,message));
+ assert.equal(t.calls.length,0);
+});
