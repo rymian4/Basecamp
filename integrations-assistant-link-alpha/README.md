@@ -252,3 +252,46 @@ action. Repeat independently with the other assistant. Revoke one write
 permission and verify that the assistant can still read its selected category
 but cannot preview or confirm a mutation. Do not manually alter tokens or
 firestore records to test auth.
+
+## Alpha 12.7.3 — complete 12.7 bundled deployment
+
+Includes 12.7.0 plus the remaining library, list, habit and wellness work. Use
+the same deployment and MCP URL once. Recreate both connectors once to ask
+for the newly advertised optional scopes. No new Firestore IAM, project,
+storage location, Calendar permission, production app or Intelligence change.
+
+Each new category has a separate read opt-in and optional confirmed write
+scope. Other grants and beta invite settings keep their existing meaning.
+
+| Module | Confirmed actions |
+| --- | --- |
+| Fitness library | Create, rename, replace supported template prescriptions, favorite templates, add/update saved exercise catalog records and favorites. Stored as the app's native synchronized JSON leaves; preserve other library rows and storage keys. |
+| Nutrition library | Create saved meals and food references, edit food references and standalone saved-meal nutrition, create reusable recipes from exact saved-food names and explicit quantities, rename/favorite meals, foods and recipes. Recipe nutrition is calculated from recorded food values only; missing values remain unknown. Existing snapshots remain unchanged. |
+| Custom lists | Create four list types, rename, archive/restore, add/edit/check/uncheck checklist and shopping items, create/edit/complete/reopen one-time custom tasks. |
+| Habits & routines | Create daily/weekly/monthly/yearly repeating habits, rename without losing history, edit unstarted schedules, record done/missed/pending on due dates or previously logged dates. |
+| Wellness check-ins | Read and record structured sleep duration/quality, energy, soreness and mood; clear individual fields explicitly, without modifying notes, device health data or other fields. |
+
+All writes use an exact five-minute single-use preview, rechecked permissions,
+pinned user document, native field masks and an update-time precondition.
+New domains are not enabled in combined workflows yet. Library JSON leaves
+are replaced atomically because the existing client stores each library as
+one serialized string. Other records use leaf patches. No permanent library
+deletion, whole-record check-in replacement, modification of logged workout
+history, editing component-derived meal nutrition, or retrospective habit
+schedule rewrite. The read tools return bounded results and support a name
+query (except dated check-ins). Workout history derived exercise entries are
+not included in the explicit saved catalog view.
+
+Suggested owner checks on both assistants (review only first):
+- Read the saved fitness and nutrition library, filter by a known record.
+- Preview creating a disposable workout template, a disposable custom list
+  and a daily habit. Confirm only intentionally, then verify in the app.
+- Preview a check-in field change using an actual self-reported value.
+- Revoke one new write permission and verify read access is still available
+  for that selected category, but action preview is denied.
+- Check that existing 12.5/12.6 actions remain available.
+
+The server enforces the exact review, revision and single-use token, but cannot
+independently inspect the external assistant's conversation to verify the
+user's affirmative reply. The client is instructed to wait for explicit
+confirmation of each preview.

@@ -2,6 +2,7 @@
 // document, batch, query, or model-supplied path. Existing document only.
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {domainType,normalizeDomain,domainFields,buildDomainPlan,nativeMutation} from './domain-actions.mjs';
+import {extensionType,normalizeExtension,extensionFields,buildExtensionPlan} from './extended-actions.mjs';
 import {setupType,normalizeSetup,setupFields,buildSetupPlan} from './setup-actions.mjs';
 import {OAuthError} from './oauth.mjs';
 import {DEFAULT_ZONE,normalizeZone} from './timezone.mjs';
@@ -31,6 +32,7 @@ function normalize(command,today){
  if(!map(command))fail();
  const t=command.type;
  if(t==='workflow'){if(!exact(command,['type','commands'])||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type))||new Set(command.commands.map(c=>domain(c.type))).size!==command.commands.length)fail();return {type:t,commands:command.commands.map(c=>normalize(c,today))}}
+ if(extensionType(t))return normalizeExtension(command,today);
  if(setupType(t))return normalizeSetup(command);
  if(domainType(t))return normalizeDomain(command,today);
  if(groceryType(t)){
@@ -144,6 +146,7 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
   const type=typeof command==='string'?command:command?.type;
   if(grant?.uid!==ownerUid||grant.status?.accountMode==='read-only'||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
   if(type==='workflow'){if(grant.status.workflowActions!==true||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type)))fail('insufficient_write_permission',403);for(const c of command.commands)authorized(grant,c)}
+  else if(extensionType(type)){const d=extensionType(type);if(grant.extensionScopes?.[d]!==true||grant.status.extensionActions?.[d]!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
   else if(domainType(type)||setupType(type)){const d=domainType(type)||setupType(type);if(grant[d+'Scope']!==true||grant.status[d+'Actions']!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
   else if(groceryType(type)){if(grant.groceryScope!==true||grant.status.groceryActions!==true||!grant.status.selectedCategories?.includes('nutrition')||!grant.status.selectedWriteCategories?.includes('groceries'))fail('insufficient_write_permission',403)}
   else if(grant.writeScope!==true||!grant.status.selectedCategories?.includes('life')||!grant.status.selectedWriteCategories?.includes('life')||expandedType(type)&&grant.status.expandedTaskActions!==true)fail('insufficient_write_permission',403);
@@ -160,8 +163,8 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
   }
   fail('temporarily_unavailable',503)
  }
- function maskFor(c){return c.type==='workflow'?c.commands.flatMap(maskFor):groceryType(c.type)?['groceries']:setupType(c.type)?setupFields(c):domainType(c.type)?domainFields(c):fields}
- function planFor(s,c,id,today){if(c.type==='workflow'){const parts=c.commands.map(x=>planFor(s,x,id,today));return {field:'workflow',summary:{action:'Apply independent changes',date:today,list:'Basecamp',actions:parts.map(p=>p.summary)},parts}}return groceryType(c.type)?groceryPlan(s.rawGroceries,c,id,today):setupType(c.type)?buildSetupPlan(s.data,c,today):domainType(c.type)?buildDomainPlan(s.data,s.rawData,c,id,today):buildPlan(s.data,c,id,today)}
+ function maskFor(c){return c.type==='workflow'?c.commands.flatMap(maskFor):groceryType(c.type)?['groceries']:extensionType(c.type)?extensionFields(c):setupType(c.type)?setupFields(c):domainType(c.type)?domainFields(c):fields}
+ function planFor(s,c,id,today){if(c.type==='workflow'){const parts=c.commands.map(x=>planFor(s,x,id,today));return {field:'workflow',summary:{action:'Apply independent changes',date:today,list:'Basecamp',actions:parts.map(p=>p.summary)},parts}}return groceryType(c.type)?groceryPlan(s.rawGroceries,c,id,today):extensionType(c.type)?buildExtensionPlan(s.data,c,id,today):setupType(c.type)?buildSetupPlan(s.data,c,today):domainType(c.type)?buildDomainPlan(s.data,s.rawData,c,id,today):buildPlan(s.data,c,id,today)}
  async function snapshot(c){
   const target=url();for(const field of new Set(maskFor(c)))target.searchParams.append('mask.fieldPaths','data.'+field);
   const response=await fetchImpl(target,{method:'GET',headers:{Authorization:'Bearer '+await getToken()},redirect:'error',signal:AbortSignal.timeout(7000)});
@@ -169,7 +172,7 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
   const raw=await response.text();if(raw.length>3_000_000)fail('planner_unavailable',503);
   let d;try{d=JSON.parse(raw)}catch{fail('planner_unavailable',503)}
   if(d.name!==path||typeof d.updateTime!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(d.updateTime)||!map(d.fields??{}))fail('planner_unavailable',503);
-  if(d.fields?.data===undefined&&!domainType(c.type)&&!setupType(c.type))fail('planner_unavailable',503);
+  if(d.fields?.data===undefined&&!domainType(c.type)&&!setupType(c.type)&&!extensionType(c.type))fail('planner_unavailable',503);
   const rawData=d.fields?.data??{mapValue:{fields:{}}};if(!map(rawData.mapValue))fail('planner_unavailable',503);
   return {data:decodeValue(rawData),rawData,rawGroceries:rawData.mapValue.fields?.groceries,updateTime:d.updateTime}
  }

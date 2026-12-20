@@ -1,7 +1,7 @@
-name: Basecamp 12.7.0 settings and assistant regression
+name: Basecamp 12.7.3 settings and assistant regression
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273]
 permissions:
   contents: read
 jobs:

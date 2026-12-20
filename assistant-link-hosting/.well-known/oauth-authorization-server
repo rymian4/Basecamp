@@ -27,7 +27,12 @@
     "basecamp:write:fitness",
     "basecamp:write:nutrition",
     "basecamp:write:profile",
-    "basecamp:write:goals"
+    "basecamp:write:goals",
+    "basecamp:write:fitness-library",
+    "basecamp:write:nutrition-library",
+    "basecamp:write:custom-lists",
+    "basecamp:write:habits",
+    "basecamp:write:checkins"
   ],
   "authorization_response_iss_parameter_supported": true
 }
