@@ -1,0 +1,35 @@
+/* Shared settings sheets: a fixed heading and actions, with only the body scrolling. */
+:root{--settings-paper:#fff;--settings-canvas:#f1f5fa;--settings-line:#c8d5e4;--settings-ink:#1c2c3d;--settings-muted:#53657a;--settings-accent:var(--bc-header,#173550)}
+dialog.settings-sheet{box-sizing:border-box;width:min(480px,calc(100% - 24px))!important;max-width:100%;max-height:88dvh!important;padding:0!important;border:1px solid var(--settings-line)!important;border-radius:18px;background:var(--settings-canvas)!important;color:var(--settings-ink)!important;overflow:hidden!important;box-shadow:0 16px 44px #10243b38}
+dialog.settings-sheet[open]{display:flex;flex-direction:column}
+dialog.settings-sheet::backdrop{background:#152b4188}
+.settings-sheet-head,.settings-sheet-foot{flex:none;padding:14px 16px;background:var(--settings-paper);display:flex;align-items:center;gap:10px}
+.settings-sheet-head{border-bottom:1px solid var(--settings-line)}
+.settings-sheet-head h2{font-size:20px!important;font-weight:750;line-height:1.3;margin:0!important}
+.settings-sheet-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 16px;display:grid;gap:12px}
+dialog.settings-sheet .settings-sheet-foot{position:static!important;margin:0!important;border-top:1px solid var(--settings-line);justify-content:flex-end;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.settings-sheet-foot button{min-height:44px;padding:10px 18px;border:1px solid var(--settings-line);border-radius:10px;background:white;color:var(--settings-ink);font-weight:650}
+.settings-sheet-foot button.primary{background:var(--settings-accent);color:white;border-color:var(--settings-accent)}
+.settings-info-card{border:1px solid var(--settings-line);background:white;border-radius:13px;padding:14px;box-shadow:0 2px 5px #172b4010}
+.settings-info-card h3{margin:0 0 6px;font-weight:750;font-size:15px;color:var(--settings-ink)}
+.settings-sheet-body p{font-size:14px;line-height:1.45;color:var(--settings-muted);margin:0!important}
+.settings-sheet-body .settings-info-card p+p{margin-top:7px!important}
+.settings-info-card > button{margin-top:10px;min-height:44px;width:100%;border:1px solid var(--settings-line);border-radius:9px;background:#f4f7fb;color:var(--settings-accent);font-weight:650}
+.settings-row-group{display:grid;gap:0;padding:0;overflow:hidden}
+.settings-row-group>button{margin:0!important;border:0;border-radius:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#fff;text-align:left}
+.settings-row-group>button+button{border-top:1px solid var(--settings-line)}
+.settings-row-group>button.settings-danger{color:#a23c44}
+.settings-check-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 0;min-height:48px;border-bottom:1px solid #e2e8ef;font-size:15px;font-weight:600;cursor:pointer}
+.settings-check-row:last-child{border-bottom:0}
+.settings-check-row input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--settings-accent);margin:0}
+#demo-ai-dialog .demo-prompt{border:1px solid var(--settings-line);min-height:44px;text-align:left;padding:11px 12px;margin:0!important;border-radius:10px;background:white;color:var(--settings-ink);font-weight:600}
+#demo-ai-dialog .demo-destinations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#demo-ai-dialog .demo-destinations button{min-height:44px;white-space:normal}
+#demo-answer:not([hidden]){padding:12px;border:1px solid var(--settings-line);border-radius:12px;background:#e4edf7;color:var(--settings-ink)}
+/* Preserve the existing functional calendar and integration panels. */
+#alpha-integrations,#alpha-calendars{border-color:var(--settings-line);box-shadow:0 16px 44px #10243b38}
+#alpha-integrations .alpha-sheet-head,#alpha-calendars .alpha-sheet-head{border-bottom-color:var(--settings-line)}
+#alpha-integrations .alpha-sheet-body,#alpha-calendars .alpha-sheet-body{background:var(--settings-canvas)}
+#alpha-integrations .alpha-profile{padding:14px;background:#fff;border:1px solid var(--settings-line);border-radius:13px}
+#alpha-integrations .alpha-profile select,#alpha-calendars select,#alpha-calendars input{min-height:44px;font-size:15px}
+@media(max-width:520px){dialog.settings-sheet{position:fixed;inset:auto 0 0;margin:0;width:100%!important;max-width:100%;border-radius:18px 18px 0 0}}

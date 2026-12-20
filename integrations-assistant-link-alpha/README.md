@@ -208,3 +208,14 @@ top-level page. No personal assistant subscription/API credentials are used
 inside Basecamp, and production built-in Intelligence does not change. Provider
 marks: Simple Icons OpenAI (14.0.0) and Claude (develop); trademark rights belong
 to their respective owners.
+
+## Alpha 12.6.1 frontend settings refinement
+The assistant backend remains 12.6.0 (no Firebase deploy required). Intelligence
+always opens Basecamp's own interface. ChatGPT and Claude are used in their
+respective apps, with connection management still accessible in Basecamp.
+The preferred-provider launcher introduced in 12.6.0 has been removed.
+Profile & interests opens the existing validated setup editor scoped to the
+active fictional Alpha profile, not the integrations panel. Appearance,
+measurement units, navigation order, notifications, daily Intelligence,
+automations, and connection management use clearer settings subviews.
+Production 6.1.15 and existing connector grants remain unchanged.

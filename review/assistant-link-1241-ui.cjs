@@ -9,6 +9,7 @@ const ROOT=path.resolve(__dirname,'..');
  const linked=[{provider:"chatgpt",linked:true,categories:["fitness"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"a".repeat(43),writeEligible:true,writeLife:false,groceryEligible:true,writeGroceries:false,expandedTasks:false,fitnessEligible:true,nutritionEligible:true,writeFitness:false,writeNutrition:false,workflows:false},{provider:"claude",linked:true,categories:["life"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"b".repeat(43),writeEligible:false,writeLife:false,groceryEligible:false,writeGroceries:false,expandedTasks:false,fitnessEligible:false,nutritionEligible:false,writeFitness:false,writeNutrition:false,workflows:false}];
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url()),p=u.pathname;
+  if(u.origin==='https://rymian4.github.io'&&p.startsWith('/Basecamp/assistant-assets/')){const filename=p.split('/').pop();if(['chatgpt.svg','claude.svg'].includes(filename))return r.fulfill({contentType:'image/svg+xml',body:fs.readFileSync(path.join(ROOT,'assistant-assets',filename))});}
   if(u.origin==='https://rymian4.github.io'&&p.startsWith('/Basecamp/assistant-link-alpha.')){
    const filename=p.split('/').pop();return r.fulfill({contentType:filename.endsWith('.html')?'text/html':filename.endsWith('.css')?'text/css':'application/javascript',body:fs.readFileSync(path.join(ROOT,filename),'utf8')})
   }

@@ -55,7 +55,6 @@ function renderConnection(c){
  const card=node('article','provider'),head=node('div','provider-head'),title=node('h3','provider-name',names[c.provider]),badge=node('span',c.linked?'connection-state connected':'connection-state',c.linked?'Connected':'Not connected');
  const logo=document.createElement('img');logo.src='./assistant-assets/'+c.provider+'.svg';logo.alt='';logo.width=26;logo.height=26;title.prepend(logo);
  head.append(title,badge);card.append(head);
- const launch=document.createElement('a');launch.className='provider-launch';launch.href=c.provider==='chatgpt'?'https://chatgpt.com/':'https://claude.ai/';launch.target='_blank';launch.rel='noopener noreferrer';launch.textContent='Open '+names[c.provider];card.append(launch);
  if(!c.linked){card.append(node('p','small','Connect from '+names[c.provider]+' using the server URL below.'));return card}
  const expires=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.expiresAt));
  card.append(node('p','small',(c.writeLife||c.writeGroceries||c.writeFitness||c.writeNutrition?'Actions with confirmation':'Read-only')+' · Expires '+expires));
@@ -139,3 +138,10 @@ el('logout').onclick=async()=>{if(!busy)await signOut(auth)};
 el('refresh').onclick=async()=>{if(busy)return;setBusy(true);try{await load()}finally{setBusy(false)}};
 el('copy-url').onclick=async()=>{try{await navigator.clipboard.writeText(el('server-url').value);status('MCP server URL copied.')}catch{el('server-url').focus();el('server-url').select();status('Select and copy the server URL.')}};
 try{await setPersistence(auth,inMemoryPersistence);onAuthStateChanged(auth,()=>load());el('google').disabled=false}catch{status('Secure sign-in could not start. Reopen this page in your browser.')}
+
+// The secure manager can be reached from the Settings list or Connections panel.
+if(new URL(location.href).searchParams.get('from')==='settings'){
+ for(const [id,label] of [['header-back','‹ Settings'],['return-link','Return to Settings']]){
+  const link=document.getElementById(id);link.href='./integrations-alpha/#settings';link.textContent=label;
+ }
+}
