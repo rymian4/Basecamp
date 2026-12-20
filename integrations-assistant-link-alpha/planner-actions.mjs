@@ -1,6 +1,7 @@
 // Owner-only, closed Life action vocabulary. No generic write, delete, create
 // document, batch, query, or model-supplied path. Existing document only.
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
+import {domainType,normalizeDomain,domainFields,buildDomainPlan,nativeMutation} from './domain-actions.mjs';
 import {OAuthError} from './oauth.mjs';
 import {ownerToday,decodeValue,due} from './planner-read.mjs';
 const fail=(code='invalid_action',status=400)=>{throw new OAuthError(code,status)};
@@ -19,6 +20,7 @@ export const GROCERY_TYPES=['add_grocery','check_grocery','uncheck_grocery','set
 export const EXPANDED_TYPES=['rename_task','reschedule_task','set_task_priority','reopen_task'];
 const groceryType=t=>GROCERY_TYPES.includes(t);
 const expandedType=t=>EXPANDED_TYPES.includes(t);
+const domain=t=>domainType(t)||(groceryType(t)?'groceries': ['add_task','complete_task','complete_habit',...EXPANDED_TYPES].includes(t)?'life':null);
 const clean=(v,max,allowEmpty=false)=>{if(typeof v!=='string'||(!allowEmpty&&!v.trim())||v.length>max||/[\u0000-\u001f\u007f]/.test(v)||/https?:\/\/|\b(?:\d[ -]?){13,19}\b|\b(?:api[_ -]?key|password|secret|access[_ -]?token)\s*[:=]/i.test(v))fail();return v.trim().replace(/\s+/g,' ')};
 const exact=(o,allowed)=>map(o)&&Object.keys(o).every(k=>allowed.includes(k));
 
@@ -26,6 +28,8 @@ const nativeMap=(d,k)=>{const v=d[k];if(v===undefined)return {};if(!map(v))fail(
 function normalize(command,today){
  if(!map(command))fail();
  const t=command.type;
+ if(t==='workflow'){if(!exact(command,['type','commands'])||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type))||new Set(command.commands.map(c=>domain(c.type))).size!==command.commands.length)fail();return {type:t,commands:command.commands.map(c=>normalize(c,today))}}
+ if(domainType(t))return normalizeDomain(command,today);
  if(groceryType(t)){
   if(!exact(command,['type','name',...(['add_grocery','set_grocery_quantity'].includes(t)?['quantity']:[])]))fail();
   return {type:t,name:clean(command.name,120),...(['add_grocery','set_grocery_quantity'].includes(t)?{quantity:clean(t==='add_grocery'&&command.quantity===undefined?'':command.quantity,80,true)}:{})};
@@ -119,6 +123,8 @@ function groceryPlan(raw,c,id,today){
 }
 function mutation(plan,now){
  const stamp=new Date(now).toISOString(),updatedAt={timestampValue:stamp};
+ if(plan.field==='native')return nativeMutation(plan,now);
+ if(plan.field==='workflow'){const result={mask:['updatedAt'],fields:{updatedAt,data:{mapValue:{fields:{}}}}};for(const part of plan.parts){const m=mutation(part,now);for(const k of m.mask.filter(k=>k!=='updatedAt')){if(result.mask.some(x=>x===k||x.startsWith(k+'.')||k.startsWith(x+'.')))fail();result.mask.push(k)}Object.assign(result.fields.data.mapValue.fields,m.fields.data?.mapValue?.fields||{})}return result}
  if(plan.field==='groceries')return {mask:['data.groceries','updatedAt'],fields:{data:{mapValue:{fields:{groceries:plan.value}}},updatedAt}};
  if(plan.field==='todoItems'&&!safeId(plan.key)||plan.field==='todoCompletions'&&!/^[-A-Za-z0-9_]{1,128}\|\d{4}-\d{2}-\d{2}$/.test(plan.key)||!['todoItems','todoCompletions'].includes(plan.field))fail();
  if(plan.sub!==undefined&&(plan.field!=='todoItems'||!['title','date','priority'].includes(plan.sub)))fail();
@@ -131,9 +137,12 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  if(!safeId(ownerUid)||typeof getToken!=='function')throw Error('Pinned owner required');
  const path='projects/basecamp-app-beta/databases/(default)/documents/users/'+ownerUid+'/planner/main';
  const url=()=>new URL('https://firestore.googleapis.com/v1/'+path);
- function authorized(grant,type){
+ function authorized(grant,command){
+  const type=typeof command==='string'?command:command?.type;
   if(grant?.uid!==ownerUid||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
-  if(groceryType(type)){if(grant.groceryScope!==true||grant.status.groceryActions!==true||!grant.status.selectedCategories?.includes('nutrition')||!grant.status.selectedWriteCategories?.includes('groceries'))fail('insufficient_write_permission',403)}
+  if(type==='workflow'){if(grant.status.workflowActions!==true||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type)))fail('insufficient_write_permission',403);for(const c of command.commands)authorized(grant,c)}
+  else if(domainType(type)){const d=domainType(type);if(grant[d+'Scope']!==true||grant.status[d+'Actions']!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
+  else if(groceryType(type)){if(grant.groceryScope!==true||grant.status.groceryActions!==true||!grant.status.selectedCategories?.includes('nutrition')||!grant.status.selectedWriteCategories?.includes('groceries'))fail('insufficient_write_permission',403)}
   else if(grant.writeScope!==true||!grant.status.selectedCategories?.includes('life')||!grant.status.selectedWriteCategories?.includes('life')||expandedType(type)&&grant.status.expandedTaskActions!==true)fail('insufficient_write_permission',403);
   return {uid:ownerUid,provider:grant.status.provider,revision:grant.grantRevision}
  }
@@ -148,14 +157,18 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
   }
   fail('temporarily_unavailable',503)
  }
- async function snapshot(grocery=false){
-  const target=url();for(const field of grocery?['groceries']:fields)target.searchParams.append('mask.fieldPaths','data.'+field);
+ function maskFor(c){return c.type==='workflow'?c.commands.flatMap(maskFor):groceryType(c.type)?['groceries']:domainType(c.type)?domainFields(c):fields}
+ function planFor(s,c,id,today){if(c.type==='workflow'){const parts=c.commands.map(x=>planFor(s,x,id,today));return {field:'workflow',summary:{action:'Apply independent changes',date:today,list:'Basecamp',actions:parts.map(p=>p.summary)},parts}}return groceryType(c.type)?groceryPlan(s.rawGroceries,c,id,today):domainType(c.type)?buildDomainPlan(s.data,s.rawData,c,id,today):buildPlan(s.data,c,id,today)}
+ async function snapshot(c){
+  const target=url();for(const field of new Set(maskFor(c)))target.searchParams.append('mask.fieldPaths','data.'+field);
   const response=await fetchImpl(target,{method:'GET',headers:{Authorization:'Bearer '+await getToken()},redirect:'error',signal:AbortSignal.timeout(7000)});
   if(!response.ok)fail('planner_unavailable',503);
   const raw=await response.text();if(raw.length>3_000_000)fail('planner_unavailable',503);
   let d;try{d=JSON.parse(raw)}catch{fail('planner_unavailable',503)}
-  if(d.name!==path||typeof d.updateTime!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(d.updateTime)||!map(d.fields?.data?.mapValue))fail('planner_unavailable',503);
-  return {data:grocery?undefined:decodeValue(d.fields.data),rawGroceries:grocery?d.fields.data.mapValue.fields?.groceries:undefined,updateTime:d.updateTime}
+  if(d.name!==path||typeof d.updateTime!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(d.updateTime)||!map(d.fields??{}))fail('planner_unavailable',503);
+  if(d.fields?.data===undefined&&!domainType(c.type))fail('planner_unavailable',503);
+  const rawData=d.fields?.data??{mapValue:{fields:{}}};if(!map(rawData.mapValue))fail('planner_unavailable',503);
+  return {data:decodeValue(rawData),rawData,rawGroceries:rawData.mapValue.fields?.groceries,updateTime:d.updateTime}
  }
  async function patch(plan,updateTime,now){
   const target=url(),{mask,fields}=mutation(plan,now);
@@ -171,30 +184,30 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  return {
   async readGroceries(grant,filter,recheck){
    const who=authorized(grant,'add_grocery');if(!['all','open','checked'].includes(filter))fail();
-   const snap=await snapshot(true),{rows}=groceryRows(snap.rawGroceries);
+   const snap=await snapshot({type:'add_grocery'}),{rows}=groceryRows(snap.rawGroceries);
    if(!same(who,authorized(await recheck(),'add_grocery')))fail('review_permission_changed',409);
    const selected=rows.filter(r=>filter==='all'||r.checked===(filter==='checked'));
    return {readOnly:true,list:'Groceries',filter,total:rows.length,open:rows.filter(r=>!r.checked).length,checked:rows.filter(r=>r.checked).length,items:selected.slice(0,120).map(({name,quantity,category,checked})=>({name,quantity,category,checked})),truncated:selected.length>120};
   },
   async preview(grant,command,recheck){
-   const who=authorized(grant,command?.type),now=clock(),today=ownerToday(now),normalized=normalize(command,today),grocery=groceryType(normalized.type);await quota(who,'preview',now);
-   const snap=await snapshot(grocery),id=randomUUID(),plan=grocery?groceryPlan(snap.rawGroceries,normalized,id,today):buildPlan(snap.data,normalized,id,today),reviewId=randomBytes(32).toString('base64url'),expiresAt=now+REVIEW_MS;
-   if(!same(who,authorized(await recheck(),normalized.type)))fail('review_permission_changed',409);
+   const who=authorized(grant,command),now=clock(),today=ownerToday(now),normalized=normalize(command,today);await quota(who,'preview',now);
+   const snap=await snapshot(normalized),id=randomUUID(),plan=planFor(snap,normalized,id,today),reviewId=randomBytes(32).toString('base64url'),expiresAt=now+REVIEW_MS;
+   if(!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
    if(!await store.write('code/'+reviewId,{kind:'assistant-action-review',who,recordId:id,commandHash:digest(normalized),planHash:digest(plan),today,exp:expiresAt,used:false},0))fail('temporarily_unavailable',503);
    return {state:'review_required',reviewId,command:normalized,preview:plan.summary,expiresAt,readOnlyPreview:true,confirmationRequired:true,notice:'Nothing changed. Show this exact action and date to the user, then wait for explicit confirmation before committing.'}
   },
   async confirm(grant,{reviewId,command,confirmed},recheck){
-   const who=authorized(grant,command?.type),now=clock(),today=ownerToday(now);
+   const who=authorized(grant,command),now=clock(),today=ownerToday(now);
    if(confirmed!==true||!word(reviewId))fail('confirmation_required');
    const normalized=normalize(command,today),key='code/'+reviewId,row=await store.read(key),r=row?.value;
    if(!r||r.kind!=='assistant-action-review'||r.used||r.exp<=now||r.today!==today||!map(r.who)||!same(who,r.who)||r.commandHash!==digest(normalized)||!safeId(r.recordId))fail('review_invalid_expired_or_used',409);
-   const grocery=groceryType(normalized.type),snap=await snapshot(grocery),plan=grocery?groceryPlan(snap.rawGroceries,normalized,r.recordId,today):buildPlan(snap.data,normalized,r.recordId,today);
+   const snap=await snapshot(normalized),plan=planFor(snap,normalized,r.recordId,today);
    if(digest(plan)!==r.planHash)fail('planner_changed_review_again',409);
-   if(!same(who,authorized(await recheck(),normalized.type)))fail('review_permission_changed',409);
+   if(!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
    // Claim before the only PATCH. Failed/unknown outcomes are never automatically retried.
    if(!await store.write(key,{kind:r.kind,used:true,exp:r.exp},row.generation))fail('review_invalid_expired_or_used',409);
    await quota(who,'commit',now);
-   if(clock()>=r.exp||ownerToday(clock())!==today||!same(who,authorized(await recheck(),normalized.type)))fail('review_permission_changed',409);
+   if(clock()>=r.exp||ownerToday(clock())!==today||!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
    await patch(plan,snap.updateTime,clock());
    return {state:'saved',action:plan.summary,readOnly:false,notice:'Saved exactly this change in Basecamp. No other planner fields changed.'}
   }

@@ -4,7 +4,7 @@ import {test} from 'node:test';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('Alpha settings exposes a fixed trusted assistant route and separate synthetic demo',()=>{
  const index=read('integrations-alpha/index.html'),app=read('integrations-alpha/app.mjs'),settings=read('integrations-alpha/connections.mjs'),manager=read('assistant-link-alpha.html');
- assert.match(index,/Alpha 12\.5\.1/);
+ assert.match(index,/Alpha 12\.5\.4/);
  assert.match(index,/href="\.\.\/assistant-link-alpha\.html\?from=integrations">Manage connected assistants/);
  assert.match(index,/href="\.\/chatgpt-probe\.html"/);
  assert.match(settings,/id="bc-assistant-settings">Connected assistants/);

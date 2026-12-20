@@ -159,7 +159,7 @@ test('write scope requires separate explicit Life consent; read-only legacy clie
  assert.equal(refreshed.scope,FULL_SCOPE);assert.equal((await f.oauth.access(refreshed.access_token)).status.writesEnabled,true);assert.equal((await f.oauth.access(read.tokens.access_token)).status.writesEnabled,false);
 });
 test('expanded task and grocery permissions are independently consented, scoped, revoked and isolated',async()=>{
- const {ALL_SCOPE,GROCERY_SCOPE,FULL_SCOPE}=await import('./oauth.mjs'),f=fixture(),legacy=await f.connectWrite('chatgpt',owner,['life','nutrition']),s0=(await f.oauth.status(owner))[0];
+ const {ALL_SCOPE,GROCERY_FULL_SCOPE,GROCERY_SCOPE,FULL_SCOPE}=await import('./oauth.mjs'),f=fixture(),legacy=await f.connectWrite('chatgpt',owner,['life','nutrition']),s0=(await f.oauth.status(owner))[0];
  const before=await f.oauth.access(legacy.tokens.access_token);assert.equal(before.status.expandedTaskActions,false);assert.equal(before.status.groceryActions,false);
  const edit=(c,extra)=>f.oauth.editPermissions(owner,{provider:c.provider,categories:c.categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,...extra});
  await assert.rejects(edit(s0,{writeGroceries:true,expandedConsentVersion:1}),error('write_reauthorization_required'));
@@ -179,6 +179,18 @@ test('expanded task and grocery permissions are independently consented, scoped,
  const restored=await edit(removed,{categories:['nutrition']});assert.equal(restored.writeGroceries,false);
  await edit(restored,{writeGroceries:true,expandedConsentVersion:1});assert.equal((await f.oauth.access(groceries.tokens.access_token)).status.groceryActions,true);
  assert.equal((await f.oauth.access(legacy.tokens.access_token)).status.expandedTaskActions,true);
- const both=await f.connectExpanded('claude');assert.equal(both.tokens.scope,ALL_SCOPE);assert.deepEqual((await f.oauth.access(both.tokens.access_token)).status.selectedWriteCategories,['life','groceries']);
+ const both=await f.connectExpanded('claude');assert.equal(both.tokens.scope,GROCERY_FULL_SCOPE);assert.deepEqual((await f.oauth.access(both.tokens.access_token)).status.selectedWriteCategories,['life','groceries']);
  const all=(await f.oauth.status(owner)).find(c=>c.provider==='claude');const disabled=await edit(all,{writeLife:false});assert.equal(disabled.expandedTasks,false);assert.equal(disabled.writeGroceries,true);
+});
+test('all action scopes require explicit opt-in and independent workflow consent',async()=>{
+ const {ALL_SCOPE}=await import('./oauth.mjs'),f=fixture(),start=f.start('chatgpt',f.register('chatgpt'),{scope:ALL_SCOPE});
+ const ctx=await f.oauth.context(start.request,owner);assert.equal(ctx.fitnessOffered,true);assert.equal(ctx.nutritionOffered,true);
+ const decision=await f.oauth.decide(start.request,owner,true,['life','nutrition','fitness'],3,true,1,true,true,1,true,true,true,1);
+ const q=new URL(decision.redirect).searchParams;
+ const {verifier}=await import('./test-fixture.mjs');
+ const tokens=await f.oauth.token({grant_type:'authorization_code',client_id:start.id,code:q.get('code'),redirect_uri:CALLBACKS.chatgpt,resource:RESOURCE,code_verifier:verifier});
+ assert.equal(tokens.scope,ALL_SCOPE);
+ const access=await f.oauth.access(tokens.access_token);assert.equal(access.status.workflowActions,true);assert.deepEqual(access.status.selectedWriteCategories,['life','groceries','fitness','nutrition']);
+ const c=(await f.oauth.status(owner))[0];await f.oauth.editPermissions(owner,{provider:'chatgpt',categories:['life'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1});
+ const after=await f.oauth.access(tokens.access_token);assert.equal(after.status.fitnessActions,false);assert.equal(after.status.nutritionActions,false);assert.equal(after.status.workflowActions,false);
 });
