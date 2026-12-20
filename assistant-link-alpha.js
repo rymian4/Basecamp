@@ -18,12 +18,19 @@ const node=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.classNa
 const button=(text,cls,run)=>{const b=node('button',cls,text);b.type='button';b.onclick=run;return b};
 const selected=scope=>[...scope.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value).filter(k=>Object.hasOwn(modules,k));
 const writeSelected=scope=>scope.querySelector('[data-write]')?.checked===true;
+const expandedSelected=scope=>scope.querySelector('[data-expanded]')?.checked===true;
+const grocerySelected=scope=>scope.querySelector('[data-grocery]')?.checked===true;
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 function syncControls(){
  for(const x of document.querySelectorAll('button,input[type=checkbox]'))x.disabled=busy||x.dataset.locked==='true';
- for(const scope of document.querySelectorAll('#consent,.permission-editor')){const w=scope.querySelector('[data-write]');if(w){const allowed=selected(scope).includes('life')&&(scope.id!=='consent'||context?.writeOffered===true);w.disabled=busy||!allowed;if(!allowed)w.checked=false;}}
+ for(const scope of document.querySelectorAll('#consent,.permission-editor')){
+  const w=scope.querySelector('[data-write]'),ex=scope.querySelector('[data-expanded]'),gr=scope.querySelector('[data-grocery]');
+  if(w){const allowed=selected(scope).includes('life')&&(scope.id!=='consent'||context?.writeOffered===true);w.disabled=busy||!allowed;if(!allowed)w.checked=false;}
+  if(ex){const allowed=writeSelected(scope);ex.disabled=busy||!allowed;if(!allowed)ex.checked=false;}
+  if(gr){const allowed=selected(scope).includes('nutrition')&&(scope.id!=='consent'||context?.groceryOffered===true);gr.disabled=busy||!allowed;if(!allowed)gr.checked=false;}
+ }
  for(const editor of document.querySelectorAll('.permission-editor')){
-  const save=editor.querySelector('button[data-save]');if(save)save.disabled=busy||!selected(editor).length||(same(selected(editor),JSON.parse(editor.dataset.original||'[]'))&&writeSelected(editor)===(editor.dataset.originalWrite==='true'));
+  const save=editor.querySelector('button[data-save]');if(save)save.disabled=busy||!selected(editor).length||(same(selected(editor),JSON.parse(editor.dataset.original||'[]'))&&writeSelected(editor)===(editor.dataset.originalWrite==='true')&&expandedSelected(editor)===(editor.dataset.originalExpanded==='true')&&grocerySelected(editor)===(editor.dataset.originalGrocery==='true'));
  }
 }
 const setBusy=b=>{busy=b;syncControls()};
@@ -37,19 +44,19 @@ async function call(path,data){
  return res.json()
 }
 function validConnection(c){
- return c&&typeof c.writeEligible==='boolean'&&typeof c.writeLife==='boolean'&&(!c.writeLife||(c.writeEligible&&c.categories?.includes('life')))&&Object.hasOwn(names,c.provider)&&typeof c.linked==='boolean'&&Array.isArray(c.categories)&&new Set(c.categories).size===c.categories.length&&c.categories.every(k=>Object.hasOwn(modules,k))&&(c.linked?c.categories.length>0&&Number.isSafeInteger(c.expiresAt)&&/^[A-Za-z0-9_-]{43}$/.test(c.permissionRevision):c.categories.length===0)
+ return c&&typeof c.writeEligible==='boolean'&&typeof c.writeLife==='boolean'&&typeof c.expandedTasks==='boolean'&&typeof c.groceryEligible==='boolean'&&typeof c.writeGroceries==='boolean'&&(!c.expandedTasks||c.writeLife)&&(!c.writeGroceries||c.groceryEligible&&c.categories?.includes('nutrition'))&&(!c.writeLife||(c.writeEligible&&c.categories?.includes('life')))&&Object.hasOwn(names,c.provider)&&typeof c.linked==='boolean'&&Array.isArray(c.categories)&&new Set(c.categories).size===c.categories.length&&c.categories.every(k=>Object.hasOwn(modules,k))&&(c.linked?c.categories.length>0&&Number.isSafeInteger(c.expiresAt)&&/^[A-Za-z0-9_-]{43}$/.test(c.permissionRevision):c.categories.length===0)
 }
 function renderConnection(c){
  const card=node('article','provider'),head=node('div','provider-head'),title=node('h3','provider-name',names[c.provider]),badge=node('span',c.linked?'connection-state connected':'connection-state',c.linked?'Connected':'Not connected');
  head.append(title,badge);card.append(head);
  if(!c.linked){card.append(node('p','small','Connect from '+names[c.provider]+' using the server URL below.'));return card}
  const expires=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.expiresAt));
- card.append(node('p','small',(c.writeLife?'Actions with confirmation':'Read-only')+' · Expires '+expires));
- const chips=node('div','permission-chips');for(const k of c.categories)chips.append(node('span','permission-chip',modules[k][0]));card.append(chips);
- const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);editor.dataset.originalWrite=String(c.writeLife);
+ card.append(node('p','small',(c.writeLife||c.writeGroceries?'Actions with confirmation':'Read-only')+' · Expires '+expires));
+ const chips=node('div','permission-chips');for(const k of c.categories)chips.append(node('span','permission-chip',modules[k][0]));card.append(chips);if(c.expandedTasks||c.writeGroceries)card.append(node('p','small',[c.expandedTasks?'Expanded tasks':null,c.writeGroceries?'Groceries':null].filter(Boolean).join(' · ')+' enabled'));
+ const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);editor.dataset.originalWrite=String(c.writeLife);editor.dataset.originalExpanded=String(c.expandedTasks);editor.dataset.originalGrocery=String(c.writeGroceries);
  const manage=button('Manage permissions','secondary',()=>{
   for(const other of document.querySelectorAll('.permission-editor'))if(other!==editor){other.hidden=true;other.parentElement.querySelector('[data-manage]').setAttribute('aria-expanded','false')}
-  const open=editor.hidden;editor.hidden=!open;manage.setAttribute('aria-expanded',String(open));if(open){for(const x of editor.querySelectorAll('input'))x.checked=x.dataset.write==='true'?c.writeLife:c.categories.includes(x.value);syncControls()}
+  const open=editor.hidden;editor.hidden=!open;manage.setAttribute('aria-expanded',String(open));if(open){for(const x of editor.querySelectorAll('input'))x.checked=x.dataset.write==='true'?c.writeLife:x.dataset.expanded==='true'?c.expandedTasks:x.dataset.grocery==='true'?c.writeGroceries:c.categories.includes(x.value);syncControls()}
  });
  manage.dataset.manage='true';manage.setAttribute('aria-expanded','false');
  const disconnect=button('Disconnect','danger',async()=>{
@@ -63,16 +70,23 @@ function renderConnection(c){
   const copy=node('span','module-copy');copy.append(node('strong','',name),node('span','',description));label.append(input,copy);fieldset.append(label)
  }
  editor.append(fieldset,node('p','small','Select at least one module. Access covers the last 90 days through 7 days ahead; no private notes, profile or body measurements. To remove all access, disconnect.'));
+ const actionBox=(key,checked,title,description)=>{
+  const label=node('label','module-choice'),input=node('input'),copy=node('span','module-copy');
+  input.type='checkbox';input.dataset[key]='true';input.checked=checked;input.onchange=syncControls;copy.append(node('strong','',title),node('span','',description));label.append(input,copy);return label;
+ };
  if(c.writeEligible){
-  const section=node('section','action-permission'),label=node('label','module-choice'),input=node('input'),copy=node('span','module-copy');input.type='checkbox';input.dataset.write='true';input.checked=c.writeLife;input.onchange=syncControls;copy.append(node('strong','','Allow Life actions with confirmation'),node('span','','Add dated to-dos, complete to-dos and check off due habits. The server cannot independently verify the conversation.'));label.append(input,copy);section.append(label);editor.append(section)
- }else editor.append(node('p','small','Read-only OAuth grant. Reconnect with the new scope to enable Life actions.'));
+  const section=node('section','action-permission');section.append(actionBox('write',c.writeLife,'Allow Life actions with confirmation','Add dated to-dos, complete to-dos and check off due habits. The server cannot independently verify the conversation.'),actionBox('expanded',c.expandedTasks,'Allow expanded task management','Rename, reschedule, set priority or reopen a completed to-do with confirmation.'));editor.append(section);
+ }else editor.append(node('p','small','Read-only Life scope. Reconnect with the Life write scope to enable these actions.'));
+ if(c.groceryEligible){const section=node('section','action-permission');section.append(actionBox('grocery',c.writeGroceries,'Allow grocery access and confirmed actions','Read groceries, add items, change quantities, check or uncheck items. Requires Nutrition. No purchases.'));editor.append(section)}
+ else editor.append(node('p','small','Reconnect with the new grocery OAuth scope to enable grocery access and confirmed actions.'));
  const row=node('div','provider-actions'),cancel=button('Cancel','secondary',()=>{editor.hidden=true;manage.setAttribute('aria-expanded','false')}),save=button('Save permissions','',async()=>{
-  if(busy)return;const categories=selected(editor),writeLife=writeSelected(editor);if(!categories.length||(same(categories,c.categories)&&writeLife===c.writeLife))return;
-  const added=categories.filter(k=>!c.categories.includes(k));if((added.length||writeLife&&!c.writeLife)&&!confirm('Allow '+names[c.provider]+(added.length?' to also read '+added.map(k=>modules[k][0]).join(', '):'')+(writeLife&&!c.writeLife?(added.length?' and':' to')+' save confirmed Life actions':'')+' in your real Basecamp account?'))return;
+  if(busy)return;const categories=selected(editor),writeLife=writeSelected(editor),expandedTasks=expandedSelected(editor),writeGroceries=grocerySelected(editor);if(!categories.length||(same(categories,c.categories)&&writeLife===c.writeLife&&expandedTasks===c.expandedTasks&&writeGroceries===c.writeGroceries))return;
+  const added=categories.filter(k=>!c.categories.includes(k)),newActions=[writeLife&&!c.writeLife?'confirmed Life actions':null,expandedTasks&&!c.expandedTasks?'expanded task management':null,writeGroceries&&!c.writeGroceries?'read and confirmed grocery actions':null].filter(Boolean);
+  if((added.length||newActions.length)&&!confirm('Allow '+names[c.provider]+' '+[added.length?'to read '+added.map(k=>modules[k][0]).join(', '):null,newActions.length?'to use '+newActions.join(', '):null].filter(Boolean).join(' and ')+' in your real Basecamp account?'))return;
   setBusy(true);
   try{
-   const result=await call('/link/permissions',{provider:c.provider,categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife,writeConsentVersion:1});
-   if(!validConnection(result.connection)||result.connection.provider!==c.provider||!same(result.connection.categories,categories)||result.connection.writeLife!==writeLife)throw Error('Permissions could not be verified. Refresh the connection.');
+   const result=await call('/link/permissions',{provider:c.provider,categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife,writeConsentVersion:1,expandedTasks,writeGroceries,expandedConsentVersion:1});
+   if(!validConnection(result.connection)||result.connection.provider!==c.provider||!same(result.connection.categories,categories)||result.connection.writeLife!==writeLife||result.connection.expandedTasks!==expandedTasks||result.connection.writeGroceries!==writeGroceries)throw Error('Permissions could not be verified. Refresh the connection.');
    card.replaceWith(renderConnection(result.connection));status(names[c.provider]+' permissions updated.');
   }catch(e){if(e.httpStatus===409){await load();status(e.message)}else status(e.message)}finally{setBusy(false)}
  });save.dataset.save='true';save.disabled=true;row.append(cancel,save);editor.append(row);card.append(editor);return card
@@ -86,7 +100,7 @@ async function load(){
   if(request){
    const next=await call('/link/context',{request});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Object.hasOwn(names,next.provider)||next.consentVersion!==3||next.realDataEnabled!==true)throw Error('Unsupported assistant.');
-   context=next;el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
+   context=next;el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
   }else{
    const {connections}=await call('/link/status',{});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Array.isArray(connections)||connections.length!==2||new Set(connections.map(c=>c?.provider)).size!==2||connections.some(c=>!validConnection(c)))throw Error('Could not verify assistant connections. Sign in again or update the backend.');
@@ -100,7 +114,7 @@ async function decide(approved){
  try{
   const categories=approved?selected(el('consent')):[];
   if(approved&&!categories.length)throw Error('Select at least one module to authorize.');
-  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1}),url=new URL(result.redirect);
+  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1,expandedTasks:approved&&context.writeOffered===true&&expandedSelected(el('consent')),writeGroceries:approved&&context.groceryOffered===true&&grocerySelected(el('consent')),expandedConsentVersion:1}),url=new URL(result.redirect);
   const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}

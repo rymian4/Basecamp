@@ -98,6 +98,6 @@ for i in {1..12}; do if curl -fsS --max-time 8 "$URL/healthz" | jq -e ' .routing
 node integrations-assistant-link-alpha/smoke.mjs
 # Grant update only after code and OAuth discovery have deployed and smoke-tested.
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$WRITE_ROLE" --condition="expression=$READ_CONDITION,title=BasecampAssistantWriteDefaultDatabase" --quiet >/dev/null
-echo "Confirmed Life action update role enabled; no live planner records modified by deployment."
+echo "Existing confirmed-action update role verified; no additional permissions or live planner changes."
 echo "ALPHA MCP URL: $URL/mcp"
-echo "Existing read grants remain read-only. Reconnect with the new scope and separately opt in for confirmed Life actions."
+echo "Existing Life and read grants remain valid. Reconnect with the new grocery scope; separately opt in to grocery access and expanded tasks."

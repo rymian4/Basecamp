@@ -6,12 +6,12 @@ import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client
 import {createHandler} from './http.mjs';
 import {fixture,owner} from './test-fixture.mjs';
 import {createActionService} from './planner-actions.mjs';
-import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,FULL_SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
+import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,FULL_SCOPE,ALL_SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 let server,base,f,patchCount=0;
 before(async()=>{
  f=fixture();const actions=createActionService({ownerUid:owner.uid,store:f.store,getToken:async()=> 'fixture',clock:()=>Date.parse('2026-12-19T19:00:00Z'),fetchImpl:async(url,opt)=>{
   const name='projects/basecamp-app-beta/databases/(default)/documents/users/'+owner.uid+'/planner/main';assert.equal(url.pathname,'/v1/'+name);
-  if(opt.method==='GET')return Response.json({name,updateTime:'2026-12-19T19:00:00Z',fields:{data:{mapValue:{fields:{}}}}});
+  if(opt.method==='GET')return Response.json({name,updateTime:'2026-12-19T19:00:00Z',fields:{data:{mapValue:{fields:url.searchParams.getAll('mask.fieldPaths').includes('data.groceries')?{groceries:{arrayValue:{values:[]}}}:{}}}}});
   assert.equal(opt.method,'PATCH');patchCount++;return Response.json({name,updateTime:'2026-12-19T19:00:01Z'});
  }});
  const handler=createHandler({...f,actions,reader:async(grant,category,date,endDate,exerciseName)=>({category,date,endDate,exerciseName,readOnly:true,records:{sample:'fixture'}})});
@@ -22,7 +22,7 @@ after(()=>new Promise(r=>server.close(r)));
 test('discovery and unauthenticated MCP challenge, no records exposed without consent',async()=>{
  const md=await (await fetch(base+'/.well-known/oauth-authorization-server')).json();assert.equal(md.issuer,ISSUER);assert.deepEqual(md.code_challenge_methods_supported,['S256']);assert.deepEqual(md.token_endpoint_auth_methods_supported,['none']);
  const resource=await (await fetch(base+'/.well-known/oauth-protected-resource/mcp')).json();assert.equal(resource.resource,RESOURCE);
- const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.equal(res.headers.get('www-authenticate'),'Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+FULL_SCOPE+'"');
+ const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.equal(res.headers.get('www-authenticate'),'Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+ALL_SCOPE+'"');
  assert.deepEqual(md,authorizationMetadata());assert.deepEqual(resource,resourceMetadata());
  assert.equal(RESOURCE,API+'/mcp');assert.equal(md.authorization_endpoint,API+'/authorize');assert.equal(md.token_endpoint,API+'/token');
 });
@@ -102,6 +102,34 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
    const c=(await f.oauth.status(owner)).find(c=>c.provider===provider);
    await f.oauth.editPermissions(owner,{provider,categories:['life'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife:false,writeConsentVersion:1});
    assert.equal((await client.callTool({name:'basecamp_confirm_action',arguments:{...args,reviewId:next.structuredContent.reviewId}})).isError,true);assert.equal(patchCount,n+1);
+  }finally{await client.close()}
+ });
+}
+for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
+ test(provider+' grocery-only grant via actual HTTP consent, MCP reads/preview/confirm and management revocation '+mode,async()=>{
+  const reg=await fetch(base+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[CALLBACKS[provider]],token_endpoint_auth_method:'none'})});assert.equal(reg.status,201);const {client_id,scope}=await reg.json();assert.equal(scope,ALL_SCOPE);
+  const {createHash}=await import('node:crypto'),verifier='v'.repeat(64);
+  const q=new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url'),state:'state',resource:RESOURCE,scope:ALL_SCOPE});
+  const auth=await fetch(base+'/authorize?'+q,{redirect:'manual'});assert.equal(auth.status,302);
+  const request=new URLSearchParams(new URL(auth.headers.get('location')).hash.slice(1)).get('request');
+  const post=(path,body)=>fetch(base+path,{method:'POST',headers:{origin:APP,authorization:'Bearer firebase-owner','content-type':'application/json'},body:JSON.stringify(body)});
+  const ctx=await (await post('/link/context',{request})).json();assert.equal(ctx.groceryOffered,true);
+  const consent=await post('/link/decide',{request,approved:true,categories:['nutrition'],consentVersion:3,writeLife:false,writeConsentVersion:1,expandedTasks:false,writeGroceries:true,expandedConsentVersion:1});assert.equal(consent.status,200);
+  const code=new URL((await consent.json()).redirect).searchParams.get('code'),exchange=await fetch(base+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],grant_type:'authorization_code',code,code_verifier:verifier,resource:RESOURCE})});assert.equal(exchange.status,200);
+  const tokens=await exchange.json(),client=new Client({name:'grocery-test',version:'1'},{versionNegotiation:{mode}});
+  try{
+   await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));
+   const names=(await client.listTools()).tools.map(t=>t.name);
+   assert.deepEqual(names,['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_read_groceries','basecamp_grocery_preview_action','basecamp_grocery_confirm_action']);
+   const list=await client.callTool({name:'basecamp_read_groceries',arguments:{filter:'open'}});assert.equal(list.structuredContent.open,0);
+   const n=patchCount,command={type:'add_grocery',name:'Fixture shopping',quantity:'2'};
+   const p=await client.callTool({name:'basecamp_grocery_preview_action',arguments:{command}});assert.equal(p.structuredContent.state,'review_required');assert.equal(patchCount,n);
+   const args={reviewId:p.structuredContent.reviewId,command:p.structuredContent.command,confirmed:true};
+   assert.equal((await client.callTool({name:'basecamp_grocery_confirm_action',arguments:{...args,confirmed:false}})).isError,true);assert.equal(patchCount,n);
+   const saved=await client.callTool({name:'basecamp_grocery_confirm_action',arguments:args});assert.equal(saved.structuredContent.state,'saved');assert.equal(patchCount,n+1);
+   const status=(await (await post('/link/status',{})).json()).connections.find(c=>c.provider===provider);assert.equal(status.writeGroceries,true);assert.equal(status.writeLife,false);
+   const update=await post('/link/permissions',{provider,categories:['nutrition'],expectedRevision:status.permissionRevision,approved:true,consentVersion:3,writeLife:false,writeConsentVersion:1,expandedTasks:false,writeGroceries:false,expandedConsentVersion:1});assert.equal(update.status,200);
+   assert.equal((await client.callTool({name:'basecamp_read_groceries',arguments:{}})).isError,true);assert.equal((await client.callTool({name:'basecamp_grocery_preview_action',arguments:{command}})).isError,true);assert.equal(patchCount,n+1);
   }finally{await client.close()}
  });
 }
