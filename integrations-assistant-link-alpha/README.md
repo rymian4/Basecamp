@@ -1,11 +1,11 @@
-# Alpha 12.5.0 — confirmed Life actions
+# Alpha 12.5.1 — grocery and expanded task actions
 
 ChatGPT and Claude share one MCP backend:
 https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp
 
-This upgrades the isolated 12.4.4 function, management/consent page, static OAuth
+This upgrades the isolated 12.5.0 function, management/consent page, static OAuth
 issuer and Integrations Alpha settings entry. Production 6.1.15 and synthetic
-demo endpoints are untouched. Existing 12.4.3 links remain valid (consent version 3).
+demo endpoints are untouched. Existing 12.5.0 links and permissions remain valid. New permissions default off.
 
 ## Permissions and scope
 - PKCE OAuth consent under `basecamp:read` (consent version 3) is
@@ -63,8 +63,7 @@ demo endpoints are untouched. Existing 12.4.3 links remain valid (consent versio
   Removing Life or toggling off actions invalidates outstanding reviews; restoring Life does not enable writes.
 - Available tools: `basecamp_preview_action` and `basecamp_confirm_action`. Only add a one-time dated
   To-Do (today–90 days ahead), complete a unique existing dated To-Do due today or before,
-  or mark one unique pending built-in habit due today as done. No recurring task updates,
-  bulk changes, custom lists, deletes, corrections, workout/nutrition/wellness writes, or arbitrary fields.
+  or mark one unique pending built-in habit due today as done. No recurring task updates, bulk changes, custom lists, record deletions, workout/nutrition log/wellness writes, or arbitrary fields. Expanded task management and grocery actions are separately consented below.
 - Preview writes no planner data. The assistant must display the exact title, action and date and
   wait for the user's separate affirmative reply. The commit tool requires literal confirmation
   and the unchanged command, bound to the verified owner, provider, grant revision, intended target,
@@ -82,6 +81,38 @@ demo endpoints are untouched. Existing 12.4.3 links remain valid (consent versio
   five of each per minute, with no automatic retry when a response is ambiguous. Check Basecamp
   before trying again. Planner text is untrusted data. No raw content is logged or stored in reviews.
 
+## Expanded task and grocery permission (12.5.1)
+- Existing read and Life write scopes retain their exact 12.5.0 behavior. Within Life write,
+  **Allow expanded task management** is a separate explicit opt-in, not enabled by a
+  migration. This allows renaming or rescheduling a unique, pending dated native To-Do,
+  setting its priority to normal/high, or reopening a unique completed To-Do. Exact
+  title and current due date required. Rescheduling may move a pending task to today
+  through +90 days, preserves other fields (including time), rejects duplicate targets
+  and any completion marker on either date. Reopening removes only that task/date's
+  existing completion marker, not the task, notes, or other check-offs.
+- **Allow grocery access and confirmed actions** requires the new
+  `basecamp:write:groceries` OAuth scope AND explicit Nutrition read selection.
+  This is a separate checkbox, independent of Life actions, default off. Recreate
+  older assistant connectors if necessary to obtain the new scope, then opt in
+  on the Basecamp consent screen. If a prior Life grant already exists, expanded
+  tasks can be enabled in its management page without reconnecting.
+- The grocery-only tools are `basecamp_read_groceries` (all/open/checked, at most
+  120 rows, counts and truncation indicator), `basecamp_grocery_preview_action`
+  and `basecamp_grocery_confirm_action`. Operations add one item with optional
+  exact quantity text and default Other category, check/uncheck by unique exact name,
+  or update quantity. No retailer catalog, purchases, item deletion, bulk action,
+  auto-generated groceries, or guessed quantity. Grocery list names, exact quantities,
+  categories and checked states are returned; never raw data or record IDs.
+- Native groceries are a Firestore array, so the narrow mask is data.groceries,
+  not an array index. The implementation preserves each untouched Firestore Value
+  verbatim including unknown fields/types and original order, binds the entire reviewed
+  array hash and command to the approval, and rejects any intervening list change or
+  document update between re-read and PATCH. Malformed or duplicate IDs fail closed.
+- Both sets of new operations use the same five-minute one-time review, per-provider
+  quota, CAS claim, recheck of permission revision, and updateTime existence precondition.
+  For tasks only the exact title, date, priority, or existing completion leaf is patched.
+  No additional IAM, rules, service account, secret or production changes.
+
 ## Deployment and live verification
 ```sh
 BASECAMP_ENABLE_CONFIRMED_WRITES=1 bash integrations-assistant-link-alpha/deploy.sh
@@ -91,7 +122,7 @@ owner UID across five personal sync jobs, IAM roles/conditions, then deploys onl
 the isolated function and site. It tests public discovery and both registration
 and consent redirects with no personal data retrieved.
 
-Existing 12.4.3/12.4.4 OAuth + DCR connections remain read-only. First view both
+Existing 12.5.0 read and Life write grants are unchanged. New expanded-task and grocery permissions are not automatically enabled. First view both
 connections in Integrations Alpha settings, then edit one provider to Fitness
 only and check that requesting Life fails. Restore desired categories and
 verify the other provider remains unchanged. Reconnect only if expired or
@@ -105,7 +136,14 @@ disposable to-do for today, decline and verify nothing was added. Then request t
 and explicitly confirm; verify it appears in Basecamp. Ask to complete that exact to-do, explicitly
 confirm, and verify completion. Test a due habit only if it was actually performed. Disable action
 permission in settings and verify further writes fail; the other provider's permissions do not change.
-Repeat with the other assistant. No live records are changed by deployment or smoke tests.
+Repeat with the other assistant. Then use a uniquely named disposable grocery item:
+read groceries, preview adding a single item, confirm, verify it appears unchecked,
+preview changing quantity, confirm, verify the exact quantity; preview checking it off
+and then unchecking it (separate confirmations). Verify unrelated rows unchanged.
+Use a disposable task to test rename, reschedule, priority and reopen, with separate
+approvals; verify native records. Disable grocery access and attempt read/preview;
+they must fail while Life permissions and the other assistant remain unchanged.
+No live records are changed by deployment or smoke tests.
 Disconnect one in the management page and verify the other remains connected.
 Only signed-in owner, no other users yet.
 

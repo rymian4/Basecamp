@@ -22,7 +22,8 @@
   ],
   "scopes_supported": [
     "basecamp:read",
-    "basecamp:write:life"
+    "basecamp:write:life",
+    "basecamp:write:groceries"
   ],
   "authorization_response_iss_parameter_supported": true
 }

@@ -1,7 +1,7 @@
-name: Basecamp 12.5.0 assistant confirmed Life actions
+name: Basecamp 12.5.1 assistant grocery and task actions
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251]
 permissions:
   contents: read
 jobs:
