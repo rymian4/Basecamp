@@ -4,31 +4,31 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; connect-src https://apis.google.com https://accounts.google.com https://www.gstatic.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://us-central1-basecamp-app-beta.cloudfunctions.net https://basecamp-app-beta.firebaseapp.com; frame-src https://basecamp-app-beta.firebaseapp.com https://accounts.google.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>Basecamp · Connected assistants · Alpha 12.4.4</title>
-<link rel="stylesheet" href="./assistant-link-alpha.css?v=12.4.4">
+<title>Basecamp · Connected assistants · Alpha 12.5.0</title>
+<link rel="stylesheet" href="./assistant-link-alpha.css?v=12.5.0">
 </head>
 <body>
-<header><a id="header-back" href="./integrations-alpha/#connections">‹ Integrations</a><span>Alpha 12.4.4</span></header>
+<header><a id="header-back" href="./integrations-alpha/#connections">‹ Integrations</a><span>Alpha 12.5.0</span></header>
 <main>
 <h1>Connected assistants</h1>
-<section class="notice"><strong>Read-only access</strong><p>Manage what ChatGPT and Claude can read from your real Basecamp account. They cannot change planner records. Your sample Alpha profiles are separate.</p></section>
+<section class="notice"><strong>Choose what assistants can do</strong><p>Read access is separate from optional Life actions with confirmation. Connections are independent; sample Alpha profiles stay separate.</p></section>
 <section id="signin" class="card"><h2>Sign in to Basecamp</h2><p>Use your existing Basecamp Google account. This test is restricted to the verified beta owner.</p><button id="google" disabled>Continue with Google</button></section>
 <section class="card" id="account" hidden><div class="row"><div><h2>Basecamp account</h2><p id="email"></p></div><button id="logout" class="secondary">Sign out</button></div></section>
 <section class="card" id="consent" hidden>
 <h2 id="provider"></h2>
 <p>Authorize this assistant to read selected saved records. The assistant provider receives returned data when a read is requested. Access expires after 30 days and can be revoked at any time. Previously returned data may remain in assistant conversations.</p>
-<fieldset><legend>Choose data to share</legend><p>Nothing is selected by default. Select at least one module; this grants live read access to dates up to 90 days back and 7 days ahead. Current saved targets are not historical targets. No writes, private notes, profile or body measurements are shared. </p>
+<fieldset><legend>Choose data to share</legend><p>Nothing is selected by default. Select at least one module; this grants live read access to dates up to 90 days back and 7 days ahead. Current saved targets are not historical targets. No private notes, profile or body measurements are shared. </p>
 <label><input type="checkbox" value="life"> Life &amp; tasks — task titles, dates, habit outcomes and habit completion target</label>
 <label><input type="checkbox" value="fitness"> Fitness — session and exercise titles, prescriptions, recorded checked-set weight, reps, duration and distance, and current workout and exercise goals</label>
 <label><input type="checkbox" value="nutrition"> Nutrition — meal names, logged status, saved macros, recipe ingredients, quantities, portions and nutrition targets (no recipe instructions)</label>
 <label><input type="checkbox" value="wellness"> Health &amp; wellness — recorded activity, sleep, heart and fitness metrics, trends and activity/sleep targets</label>
 </fieldset>
-<div class="row"><button id="deny" class="secondary">Cancel</button><button id="approve">Authorize read access</button></div>
+<section id="write-offer" class="action-permission" hidden><h3>Optional actions</h3><label class="module-choice"><input type="checkbox" data-write="true" id="write-consent"><span class="module-copy"><strong>Allow Life actions with confirmation</strong><span>Add one-time to-dos, complete to-dos and check off due habits. The assistant must show the action and wait for your confirmation before saving.</span></span></label><p class="small">The server checks the exact one-time review. It cannot independently verify the conversation or your reply.</p></section><div class="row"><button id="deny" class="secondary">Cancel</button><button id="approve">Authorize access</button></div>
 </section>
-<section id="connections" class="card" hidden><div class="row"><h2>Your connections</h2><button class="secondary" id="refresh" type="button">Refresh</button></div><div id="list"></div><p class="small">Changes apply immediately to the selected assistant. Previously shared data may remain in that assistant’s conversations. Disconnecting revokes its Basecamp tokens without affecting the other.</p></section>
-<section class="card" id="setup" hidden><h2>Connect another assistant</h2><p>In ChatGPT or Claude, add a custom MCP connector using this server URL and OAuth. Choose your modules when prompted to sign in to Basecamp.</p><label class="url-label" for="server-url">MCP server URL</label><div class="copy-row"><input id="server-url" type="text" readonly value="https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp"><button class="secondary" id="copy-url" type="button">Copy</button></div><p class="small">If new tools do not appear, refresh the connector’s tool list or start a new chat.</p></section>
+<section id="connections" class="card" hidden><div class="row"><h2>Your connections</h2><button class="secondary" id="refresh" type="button">Refresh</button></div><div id="list"></div><p class="small">Changes apply to the selected assistant; a save already in progress may finish. Previously shared data may remain in that assistant’s conversations. Disconnecting revokes its Basecamp tokens without affecting the other.</p></section>
+<section class="card" id="setup" hidden><h2>Connect another assistant</h2><p>In ChatGPT or Claude, add a custom MCP connector using this server URL and OAuth. Choose read modules and optionally enable Life actions when prompted to sign in to Basecamp.</p><label class="url-label" for="server-url">MCP server URL</label><div class="copy-row"><input id="server-url" type="text" readonly value="https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp"><button class="secondary" id="copy-url" type="button">Copy</button></div><p class="small">If actions are not offered, recreate the connector to request the new OAuth scope. Refresh its tool list or start a new chat.</p></section>
 <p id="status" aria-live="polite" role="status"></p>
 <a id="return-link" href="./integrations-alpha/#connections">Return to Integrations</a>
 </main>
-<script type="module" src="./assistant-link-alpha.js?v=12.4.4-settings"></script>
+<script type="module" src="./assistant-link-alpha.js?v=12.5.0-settings"></script>
 </body></html>

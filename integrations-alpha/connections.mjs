@@ -83,7 +83,7 @@ export function addIntegrationSettings(html){
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-integrations-alpha").onclick=()=>{if(document.getElementById("v6-settings-dialog").open)toggleAppSettings();send({type:"integrations-open"})};\n document.getElementById("bc-assistant-settings").onclick=()=>{if(document.getElementById("v6-settings-dialog").open)toggleAppSettings();send({type:"assistant-settings-open"})};');
  once('<div id="v6-life-modules">','<div id="v6-life-modules"><div class="home-card bc-life-calendar-card" id="bc-alpha-calendar-card"><div class="home-card-head"><h3>Calendar &amp; schedule</h3><button type="button" class="home-link" id="bc-alpha-calendar-open" aria-haspopup="dialog">Open calendar →</button></div><div data-bc-cal-life><p class="muted">Open Calendars to connect or enable your seven-day agenda.</p></div></div>');
  once('function connectEditor(send){','function connectEditor(send){\n document.getElementById("bc-alpha-calendar-open").onclick=()=>send({type:"calendar-open"});');
- once('App build 6.1.10','Alpha 12.4.4 · 6.1.10 base');
+ once('App build 6.1.10','Alpha 12.5.0 · 6.1.10 base');
  return installCalendarHome(html)
 }
 

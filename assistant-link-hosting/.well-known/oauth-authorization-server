@@ -21,7 +21,8 @@
     "none"
   ],
   "scopes_supported": [
-    "basecamp:read"
+    "basecamp:read",
+    "basecamp:write:life"
   ],
   "authorization_response_iss_parameter_supported": true
 }

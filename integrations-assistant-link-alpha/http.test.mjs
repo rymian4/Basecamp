@@ -4,11 +4,17 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {Client,StreamableHTTPClientTransport} from '@modelcontextprotocol/client';
 import {createHandler} from './http.mjs';
-import {fixture} from './test-fixture.mjs';
-import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
-let server,base,f;
+import {fixture,owner} from './test-fixture.mjs';
+import {createActionService} from './planner-actions.mjs';
+import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,FULL_SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
+let server,base,f,patchCount=0;
 before(async()=>{
- f=fixture();const handler=createHandler({...f,reader:async(grant,category,date,endDate,exerciseName)=>({category,date,endDate,exerciseName,readOnly:true,records:{sample:'fixture'}})});
+ f=fixture();const actions=createActionService({ownerUid:owner.uid,store:f.store,getToken:async()=> 'fixture',clock:()=>Date.parse('2026-12-19T19:00:00Z'),fetchImpl:async(url,opt)=>{
+  const name='projects/basecamp-app-beta/databases/(default)/documents/users/'+owner.uid+'/planner/main';assert.equal(url.pathname,'/v1/'+name);
+  if(opt.method==='GET')return Response.json({name,updateTime:'2026-12-19T19:00:00Z',fields:{data:{mapValue:{fields:{}}}}});
+  assert.equal(opt.method,'PATCH');patchCount++;return Response.json({name,updateTime:'2026-12-19T19:00:01Z'});
+ }});
+ const handler=createHandler({...f,actions,reader:async(grant,category,date,endDate,exerciseName)=>({category,date,endDate,exerciseName,readOnly:true,records:{sample:'fixture'}})});
  server=createServer(async(req,res)=>{const chunks=[];for await(const c of req)chunks.push(c);req.rawBody=Buffer.concat(chunks);await handler(req,res)});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));base='http://127.0.0.1:'+server.address().port;
 });
@@ -16,7 +22,7 @@ after(()=>new Promise(r=>server.close(r)));
 test('discovery and unauthenticated MCP challenge, no records exposed without consent',async()=>{
  const md=await (await fetch(base+'/.well-known/oauth-authorization-server')).json();assert.equal(md.issuer,ISSUER);assert.deepEqual(md.code_challenge_methods_supported,['S256']);assert.deepEqual(md.token_endpoint_auth_methods_supported,['none']);
  const resource=await (await fetch(base+'/.well-known/oauth-protected-resource/mcp')).json();assert.equal(resource.resource,RESOURCE);
- const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.equal(res.headers.get('www-authenticate'),'Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+SCOPE+'"');
+ const res=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(res.status,401);assert.equal(res.headers.get('www-authenticate'),'Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+FULL_SCOPE+'"');
  assert.deepEqual(md,authorizationMetadata());assert.deepEqual(resource,resourceMetadata());
  assert.equal(RESOURCE,API+'/mcp');assert.equal(md.authorization_endpoint,API+'/authorize');assert.equal(md.token_endpoint,API+'/token');
 });
@@ -76,3 +82,26 @@ test('browser-only permission management updates real SDK read access immediatel
   assert.deepEqual((await f.oauth.access(b.tokens.access_token)).status.selectedCategories,['wellness']);
  }finally{await client.close()}
 });
+for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
+ test(provider+' full-scope SDK preview and confirmation with separate consent, strict payloads and replay blocked',async()=>{
+  const link=await f.connectWrite(provider),client=new Client({name:'confirmed-action-test',version:'1'},{versionNegotiation:{mode}});
+  try{
+   await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+link.tokens.access_token}}}));
+   const tools=(await client.listTools()).tools;assert.deepEqual(tools.map(t=>t.name),['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_preview_action','basecamp_confirm_action']);
+   assert.equal(tools[4].annotations.destructiveHint,true);assert.equal(tools[4].annotations.readOnlyHint,false);
+   const n=patchCount,command={type:'add_task',title:'Disposable SDK fixture',date:'2026-12-19'};
+   const preview=await client.callTool({name:'basecamp_preview_action',arguments:{command}});assert.equal(preview.structuredContent.state,'review_required');assert.equal(patchCount,n);
+   const args={reviewId:preview.structuredContent.reviewId,command,confirmed:true};
+   for(const bad of [{...args,confirmed:false},{...args,command:{...command,path:'other'}},{...args,reviewId:'a'.repeat(43)}]){
+    const r=await client.callTool({name:'basecamp_confirm_action',arguments:bad});assert.equal(r.isError,true);
+   }
+   assert.equal(patchCount,n);
+   const saved=await client.callTool({name:'basecamp_confirm_action',arguments:args});assert.equal(saved.structuredContent.state,'saved');assert.equal(patchCount,n+1);
+   assert.equal((await client.callTool({name:'basecamp_confirm_action',arguments:args})).isError,true);
+   const next=await client.callTool({name:'basecamp_preview_action',arguments:{command}});assert.equal(next.structuredContent.state,'review_required');
+   const c=(await f.oauth.status(owner)).find(c=>c.provider===provider);
+   await f.oauth.editPermissions(owner,{provider,categories:['life'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife:false,writeConsentVersion:1});
+   assert.equal((await client.callTool({name:'basecamp_confirm_action',arguments:{...args,reviewId:next.structuredContent.reviewId}})).isError,true);assert.equal(patchCount,n+1);
+  }finally{await client.close()}
+ });
+}

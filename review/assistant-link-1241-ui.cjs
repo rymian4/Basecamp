@@ -6,7 +6,7 @@ const ROOT=path.resolve(__dirname,'..');
  try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));let consent,permissionWrite,disconnectWrite;
- const linked=[{provider:"chatgpt",linked:true,categories:["fitness"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"a".repeat(43)},{provider:"claude",linked:true,categories:["life"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"b".repeat(43)}];
+ const linked=[{provider:"chatgpt",linked:true,categories:["fitness"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"a".repeat(43),writeEligible:true,writeLife:false},{provider:"claude",linked:true,categories:["life"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"b".repeat(43),writeEligible:false,writeLife:false}];
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url()),p=u.pathname;
   if(u.origin==='https://rymian4.github.io'&&p.startsWith('/Basecamp/assistant-link-alpha.')){
@@ -17,11 +17,11 @@ const ROOT=path.resolve(__dirname,'..');
   if(u.origin==='https://us-central1-basecamp-app-beta.cloudfunctions.net'&&p.startsWith('/basecampAssistantLink/link/')){
    const headers={'access-control-allow-origin':'https://rymian4.github.io','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'};
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
-   let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',realDataEnabled:true,consentVersion:3};
+   let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',realDataEnabled:true,consentVersion:3,writeOffered:true,writeConsentVersion:1};
    if(p==='/basecampAssistantLink/link/decide'){consent=r.request().postDataJSON();body={redirect:'https://claude.ai/api/mcp/auth_callback?code=example&state=fixture&iss=https%3A%2F%2Fbasecamp-ai-link-252782198398.web.app'}}
    if(p==='/basecampAssistantLink/link/status')body={connections:linked};
-   if(p==='/basecampAssistantLink/link/permissions'){permissionWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===permissionWrite.provider);linked[i]={...linked[i],categories:permissionWrite.categories,permissionRevision:'c'.repeat(43)};body={connection:linked[i]}}
-   if(p==='/basecampAssistantLink/link/disconnect'){disconnectWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===disconnectWrite.provider);linked[i]={provider:disconnectWrite.provider,linked:false,categories:[]};body={revoked:true,provider:disconnectWrite.provider}}
+   if(p==='/basecampAssistantLink/link/permissions'){permissionWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===permissionWrite.provider);linked[i]={...linked[i],categories:permissionWrite.categories,writeLife:permissionWrite.writeLife,permissionRevision:'c'.repeat(43)};body={connection:linked[i]}}
+   if(p==='/basecampAssistantLink/link/disconnect'){disconnectWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===disconnectWrite.provider);linked[i]={provider:disconnectWrite.provider,linked:false,categories:[],writeEligible:false,writeLife:false};body={revoked:true,provider:disconnectWrite.provider}}
    return r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)})
   }
   if(u.hostname==='claude.ai')return r.fulfill({contentType:'text/html',body:'<p>Fixture callback</p>'});
@@ -31,13 +31,13 @@ const ROOT=path.resolve(__dirname,'..');
  await page.getByRole('button',{name:'Continue with Google'}).click();
  await page.getByRole('heading',{name:'Connect Claude'}).waitFor({timeout:5000});
  assert.equal(await page.locator('html').evaluate(e=>e.scrollWidth<=innerWidth),true);
- assert.equal(await page.locator('fieldset input:checked').count(),0);
- await page.getByRole('button',{name:'Authorize read access'}).click();
+ assert.equal(await page.locator('fieldset input:checked').count(),0);assert.equal(await page.locator('#write-consent').isChecked(),false);assert.equal(await page.locator('#write-consent').isDisabled(),true);
+ await page.getByRole('button',{name:'Authorize access'}).click();
  await page.getByText('Select at least one module to authorize.').waitFor();assert.equal(consent,undefined);
- await page.getByLabel('Life & tasks',{exact:false}).check();await page.getByLabel('Health & wellness',{exact:false}).check();
- await page.getByRole('button',{name:'Authorize read access'}).click();
+ await page.getByLabel('Life & tasks',{exact:false}).check();assert.equal(await page.locator('#write-consent').isDisabled(),false);await page.locator('#write-consent').check();await page.getByLabel('Health & wellness',{exact:false}).check();
+ await page.getByRole('button',{name:'Authorize access'}).click();
  await page.waitForURL(url=>url.origin==='https://claude.ai'&&url.pathname==='/api/mcp/auth_callback',{timeout:10000});
- assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','wellness'],consentVersion:3});
+ assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','wellness'],consentVersion:3,writeLife:true,writeConsentVersion:1});
  assert.deepEqual(errors,[]);
  console.log('Mobile consent UI fixture passed.');
  // Separate trusted management view, no auth or planner state from sandbox.
@@ -58,11 +58,12 @@ const ROOT=path.resolve(__dirname,'..');
  await card.getByRole('button',{name:'Manage permissions'}).click();
  assert.equal(await card.getByRole('checkbox',{name:/^Fitness /}).isChecked(),true);
  await card.getByLabel('Life & tasks',{exact:false}).check();
+ await card.getByRole('checkbox',{name:/^Allow Life actions/}).check();
  page.once('dialog',d=>d.accept());
  await card.getByRole('button',{name:'Save permissions'}).click();
  await page.getByText('ChatGPT permissions updated.').waitFor();
- assert.deepEqual(permissionWrite,{provider:'chatgpt',categories:['life','fitness'],expectedRevision:'a'.repeat(43),approved:true,consentVersion:3});
- assert.equal(await card.locator('.permission-chip').count(),2);
+ assert.deepEqual(permissionWrite,{provider:'chatgpt',categories:['life','fitness'],expectedRevision:'a'.repeat(43),approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1});
+ assert.equal(await card.locator('.permission-chip').count(),2);await card.getByText(/Actions with confirmation · Expires/).waitFor();
  const claude=page.locator('.provider').filter({has:page.getByRole('heading',{name:'Claude',exact:true})});
  assert.equal(await claude.locator('.permission-chip').textContent(),'Life & tasks');
  page.once('dialog',d=>d.accept());

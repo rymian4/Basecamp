@@ -48,7 +48,7 @@ export function masks(category,date){
  default:fail('invalid_request',400)
  }
 }
-function decodeValue(v,depth=0){
+export function decodeValue(v,depth=0){
  if(depth>20||!map(v))return null;
  if(Object.hasOwn(v,'nullValue'))return null;
  if(typeof v.stringValue==='string')return v.stringValue;
@@ -60,7 +60,7 @@ function decodeValue(v,depth=0){
  if(v.mapValue)return Object.fromEntries(entries(v.mapValue.fields).filter(([k])=>!['__proto__','constructor','prototype'].includes(k)).map(([k,x])=>[k,decodeValue(x,depth+1)]));
  return null
 }
-function due(item,date){
+export function due(item,date){
  if(!dateOK(item.date)||date<item.date)return false;
  const n=Number.isInteger(item.interval)&&item.interval>=1&&item.interval<=365?item.interval:1;
  const a=new Date(item.date+'T00:00:00Z'),b=new Date(date+'T00:00:00Z'),delta=ord(date)-ord(item.date);

@@ -134,3 +134,27 @@ test('stale permission editor cannot change a reconnected or disabled grant',asy
  f.disabled.add(owner.uid);await assert.rejects(f.oauth.editPermissions(owner,{...request,expectedRevision:current.permissionRevision}),error('stale_connection'));
  await assert.rejects(f.oauth.access(b.access_token),error('invalid_token'));
 });
+test('write scope requires separate explicit Life consent; read-only legacy clients are preserved',async()=>{
+ const {FULL_SCOPE,WRITE_SCOPE}=await import('./oauth.mjs'),f=fixture();
+ const legacy=f.oauth.register({redirect_uris:[CALLBACKS.chatgpt],scope:SCOPE}).client_id;
+ assert.throws(()=>f.start('chatgpt',legacy,{scope:FULL_SCOPE}),error('invalid_scope'));
+ const read=await f.connect('chatgpt',owner,['life']),old=(await f.oauth.status(owner))[0];
+ await assert.rejects(f.oauth.editPermissions(owner,{provider:'chatgpt',categories:['life'],expectedRevision:old.permissionRevision,approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1}),error('write_reauthorization_required'));
+ assert.equal((await f.oauth.access(read.tokens.access_token)).status.writesEnabled,false);
+ const s=f.start('claude',f.register('claude'),{scope:FULL_SCOPE});
+ assert.equal((await f.oauth.context(s.request,owner)).writeOffered,true);
+ for(const [cats,v] of [[['fitness'],1],[['life'],0]])await assert.rejects(f.oauth.decide(s.request,owner,true,cats,3,true,v),OAuthError);
+ const req=await f.approve('claude',owner,['life'],s,false),r=await f.oauth.token(req);
+ assert.equal(r.scope,SCOPE);assert.equal((await f.oauth.access(r.access_token)).status.writesEnabled,false);
+ const w=await f.connectWrite('claude',owner,['life','fitness']),g=await f.oauth.access(w.tokens.access_token);
+ assert.equal(w.tokens.scope,FULL_SCOPE);assert.deepEqual(g.status.permissions,[SCOPE,WRITE_SCOPE]);assert.deepEqual(g.status.selectedWriteCategories,['life']);assert.equal(g.writeScope,true);
+ const status=(await f.oauth.status(owner)).find(x=>x.provider==='claude');
+ assert.equal(status.writeLife,true);assert.equal(status.writeEligible,true);
+ const edit=async(c,categories,writeLife)=>f.oauth.editPermissions(owner,{provider:'claude',categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife,writeConsentVersion:1});
+ const disabled=await edit(status,['fitness'],false);assert.equal(disabled.writeLife,false);
+ const restored=await edit(disabled,['life','fitness'],false);assert.equal(restored.writeLife,false);
+ assert.equal((await f.oauth.access(w.tokens.access_token)).status.writesEnabled,false);
+ const enabled=await edit(restored,['life'],true);assert.equal(enabled.writeLife,true);assert.notEqual(enabled.permissionRevision,status.permissionRevision);
+ const refreshed=await f.oauth.token({client_id:w.req.client_id,grant_type:'refresh_token',refresh_token:w.tokens.refresh_token,resource:RESOURCE});
+ assert.equal(refreshed.scope,FULL_SCOPE);assert.equal((await f.oauth.access(refreshed.access_token)).status.writesEnabled,true);assert.equal((await f.oauth.access(read.tokens.access_token)).status.writesEnabled,false);
+});
