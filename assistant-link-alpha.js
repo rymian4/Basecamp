@@ -15,14 +15,16 @@ const modules=Object.freeze({
  nutritionLibrary:['Nutrition library','Saved meals, recipes, ingredients, foods and recorded nutrition; no notes or instructions'],
  customLists:['Custom lists','List names, checklist/shopping items and one-time custom tasks; not habit schedules'],
  habits:['Habits & routines','Saved habit schedules, habit list names and dated outcomes'],
- checkins:['Wellness check-ins','Self-reported energy, soreness, mood, sleep duration and sleep quality; no private notes']
+ checkins:['Wellness check-ins','Self-reported energy, soreness, mood, sleep duration and sleep quality; no private notes'],
+ calendar:['Apple Calendar','Titles and dates from explicitly selected calendars; requires separate Calendar access opt-in.']
 });
 const extensionLabels=Object.freeze({
  fitnessLibrary:['Fitness library actions','Create, rename, update and favorite saved workouts and exercise catalog records.'],
  nutritionLibrary:['Nutrition library actions','Save meals and foods, edit food references and meal nutrition, build recipes from saved foods, rename and favorite items.'],
  customLists:['Custom list actions','Create, rename, archive or restore lists; add or update items and dated tasks.'],
  habits:['Habit actions','Create and rename habits, edit unstarted schedules, and record done, missed or pending outcomes.'],
- checkins:['Wellness check-in actions','Record or update explicitly provided structured check-in values; never private notes.']
+ checkins:['Wellness check-in actions','Record or update explicitly provided structured check-in values; never private notes.'],
+ calendar:['Apple Calendar actions','Create, edit or cancel one simple event on the chosen write calendar. Recurring events and invitations stay read-only.']
 });
 const extensionKeys=Object.keys(extensionLabels);
 const extensionState=scope=>Object.fromEntries(extensionKeys.map(k=>[k,scope.querySelector('[data-extension="'+k+'"]')?.checked===true]));
@@ -90,7 +92,7 @@ function renderConnection(c){
  });
  actions.append(manage,disconnect);card.append(actions);
  const fieldset=node('fieldset','permission-fields'),legend=node('legend','', 'Modules shared with '+names[c.provider]);fieldset.append(legend);
- for(const [key,[name,description]] of Object.entries(modules)){
+ for(const [key,[name,description]] of Object.entries(modules)){if(key==='calendar'&&c.accountMode!=='owner')continue;
   const label=node('label','module-choice'),input=node('input');input.type='checkbox';input.value=key;input.checked=c.categories.includes(key);input.onchange=syncControls;
   const copy=node('span','module-copy');copy.append(node('strong','',name),node('span','',description));label.append(input,copy);fieldset.append(label)
  }
@@ -111,7 +113,7 @@ function renderConnection(c){
  if(c.goalsEligible)domainSection.append(actionBox('goals',c.writeGoals,'Allow goal updates with confirmation','Change one explicitly chosen activity, sleep or habit target.'));else domainSection.append(node('p','small','Reconnect to enable goal updates.'));
  domainSection.append(actionBox('workflow',c.workflows,'Allow combined workflows','Confirm independent actions together; all save or none do. Requires at least two action permissions.'));editor.append(domainSection);
  const extra=node('section','action-permission');extra.append(node('h3','','Libraries & routines'));
- for(const k of extensionKeys){if(c.extensionEligible[k]){const [label,description]=extensionLabels[k],box=actionBox('extension',c.extensionWrites[k],label+' with confirmation',description);box.querySelector('input').dataset.extension=k;extra.append(box)}else extra.append(node('p','small','Reconnect to enable '+extensionLabels[k][0].toLowerCase()+'.'))}
+ for(const k of extensionKeys){if(k==='calendar'&&c.accountMode!=='owner')continue;if(c.extensionEligible[k]){const [label,description]=extensionLabels[k],box=actionBox('extension',c.extensionWrites[k],label+' with confirmation',description);box.querySelector('input').dataset.extension=k;extra.append(box)}else extra.append(node('p','small','Reconnect to enable '+extensionLabels[k][0].toLowerCase()+'.'))}
  editor.append(extra);
  const row=node('div','provider-actions'),cancel=button('Cancel','secondary',()=>{editor.hidden=true;manage.setAttribute('aria-expanded','false')}),save=button('Save permissions','',async()=>{
   if(busy)return;const categories=selected(editor),writeLife=writeSelected(editor),expandedTasks=expandedSelected(editor),writeGroceries=grocerySelected(editor),domains=domainState(editor);if(!categories.length||(same(categories,c.categories)&&writeLife===c.writeLife&&expandedTasks===c.expandedTasks&&writeGroceries===c.writeGroceries&&sameDomains(domains,c)))return;
@@ -134,7 +136,7 @@ async function load(){
   if(request){
    const next=await call('/link/context',{request});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Object.hasOwn(names,next.provider)||next.consentVersion!==3||next.realDataEnabled!==true)throw Error('Unsupported assistant.');
-   context=next;el('calendar-zone').value=Intl.DateTimeFormat().resolvedOptions().timeZone||next.timeZone||'America/Denver';el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;for(const k of ['fitness','nutrition','profile','goals','workflow']){el(k+'-offer').hidden=k==='workflow'?next.accountMode==='read-only':next[k+'Offered']!==true;el(k+'-consent').checked=false;}for(const k of extensionKeys){const wrap=el('extension-'+k+'-offer'),x=wrap.querySelector('input');wrap.hidden=next.extensionOffered?.[k]!==true;x.checked=false;}el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
+   context=next;const cal=el('calendar-read-choice');cal.hidden=next.accountMode!=='owner';cal.querySelector('input').checked=false;el('calendar-zone').value=Intl.DateTimeFormat().resolvedOptions().timeZone||next.timeZone||'America/Denver';el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;for(const k of ['fitness','nutrition','profile','goals','workflow']){el(k+'-offer').hidden=k==='workflow'?next.accountMode==='read-only':next[k+'Offered']!==true;el(k+'-consent').checked=false;}for(const k of extensionKeys){const wrap=el('extension-'+k+'-offer'),x=wrap.querySelector('input');wrap.hidden=next.extensionOffered?.[k]!==true;x.checked=false;}el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
   }else{
    const {connections}=await call('/link/status',{});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Array.isArray(connections)||connections.length!==2||new Set(connections.map(c=>c?.provider)).size!==2||connections.some(c=>!validConnection(c)))throw Error('Could not verify assistant connections. Sign in again or update the backend.');

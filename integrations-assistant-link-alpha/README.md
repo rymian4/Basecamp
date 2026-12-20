@@ -295,3 +295,61 @@ The server enforces the exact review, revision and single-use token, but cannot
 independently inspect the external assistant's conversation to verify the
 user's affirmative reply. The client is instructed to wait for explicit
 confirmation of each preview.
+
+## Alpha 12.8.0 — Apple Calendar (owner-only)
+ 
+This release adds a distinct Calendar read category and optional
+`basecamp:write:calendar` scope. The existing verified owner is the only
+account eligible; invited users retain their existing planner permissions
+without Apple Calendar access. Recreate ChatGPT and Claude once to request
+the new write scope. The existing MCP URL is unchanged.
+
+Deploy the private calendar bridge first (see integrations-sync-backend),
+then the assistant backend and discovery site. No secret values are copied
+to the assistant runtime. The assistant runtime's dedicated identity gets
+only a service-level Cloud Run invocation grant; the calendar runtime
+retains exclusive access to the existing Apple connection. A separate
+audience-bound Google identity token is verified inside the bridge.
+No existing planner IAM or production app changes.
+
+In Basecamp open Connections > Connected assistants > Apple Calendar
+assistant access. Sign in, enable reading selected calendars, and optionally
+choose **one personal calendar** for confirmed writes. Calendar access is
+off by default, and changing selected calendars, rediscovering or
+disconnecting Apple revokes it. Enable Calendar read/write separately for
+each connector; both gates must pass for actions. A shared calendar can
+show changes to other members: use a dedicated personal test calendar.
+
+- Read selected Apple calendar events, with bounded one-to-seven day
+  ranges and a maximum of 100 returned events. No attendees, details,
+  notes, provider URLs or credentials.
+- Create one timed event using explicit timezone offset / UTC times,
+  or an all-day event with an exclusive end date. Edit or cancel a
+  single simple event identified by an opaque calendar and event ID
+  and exact start date. Only UTC timed/all-day simple objects with
+  supported properties are mutable; recurring, invited, local-TZID,
+  alarm, description and other complex objects remain read-only.
+- No invitation sending, bulk actions, recurrence edits, calendar creation,
+  external calendar providers, combined planner/calendar workflows,
+  or native Intelligence write dispatch yet. Intelligence follows in 12.9.
+- Preview contains exact calendar, date, previous/new values; one-time
+  review expires in five minutes and is bound to the grant revision and
+  Apple connection revision. The review stores only the narrowed preview
+  and opaque provider proof in the existing one-day code lifecycle;
+  Apple credentials and raw event bodies are not stored there.
+- Create uses an unguessable new .ics resource and If-None-Match:*;
+  update/delete require strong ETag via If-Match and reread unchanged
+  object before mutation (RFC 4791). No write redirects or retries after
+  an unknown outcome. Connection/permission changes are rechecked before
+  sending the write, but no database transaction can span Apple and
+  Basecamp. A provider request already in flight cannot be recalled.
+- The server cannot independently verify an external assistant's chat
+  reply. Client must show exact preview and wait for the user's explicit
+  affirmative reply, then call confirm once.
+ 
+After deployment verify read-only first, then create a harmless titled
+event on the chosen personal test calendar with exact start/end; refresh
+Apple Calendar and Basecamp. Read back, preview rescheduling, confirm
+only intentionally, then preview and confirm cancellation. Repeat with
+Claude; test revoke of master and per-connector permission. No real event
+is read or modified by the deployment script or mocked CI tests.
