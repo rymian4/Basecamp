@@ -29,7 +29,7 @@ test('explicit native session: no OAuth, owner only, scope subset, exact consent
  await assert.rejects(t.start([],['life']));
  await assert.rejects(t.start(['life'],['life','life']));
  await assert.rejects(t.start(['wellness'],['wellness']));
- const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.3');assert.equal(t.calls.length,0);
+ const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.4');assert.equal(t.calls.length,0);
  await assert.rejects(t.run('read',{session:s.session,request:{kind:'read',category:'life'}},{...owner,authTime:owner.authTime+1}));
  t.advance(600001);await assert.rejects(t.ask(s.session),e=>e.code==='native_session_expired');assert.equal(t.calls.length,0)
 });
@@ -258,5 +258,44 @@ test('read failure or identity revocation in any category blocks combined analys
  for(const options of [{failCategory:'wellness'},{revokeCategory:'wellness'}]){
   const t=multiFixture(options),s=await t.start(['fitness','wellness'],['fitness','wellness']);
   await assert.rejects(t.ask(s.session));assert.equal(t.calls.filter(c=>c[0]==='analysis'||c[0]==='write').length,0);
+ }
+});
+
+function planningFixture({changed=false,revoke=false,badDraft=false}={}){
+ const f=fixture(),calls=[];let active=owner,reads=0;
+ const selection={kind:'draft_plan',domain:'fitness',date:'2026-12-20',mode:'create',history:['fitness']};
+ let out=selection;
+ const draft={kind:'draft',plan:{title:'Fixture session',exercises:[{name:'Walk',block:'Warmup',sets:1,reps:'5 min',rest:'',trackingType:'completion',completionMode:'single',superset:''}]}};
+ const svc=createNativeIntelligence({store:f.store,clock:()=>now0,calendar:{},actions:{async preview(g,c,check){await check();calls.push(['preview',c,g.status.contextPlanning]);return {state:'review_required',command:c}}},reader:async(g,k,date,endDate)=>{
+  calls.push(['read',k,date,endDate]);if(revoke)active=null;
+  const records=endDate?{summary:{checkedSets:7,prescribedSets:9},notes:'PRIVATE NOTES'}:{status:changed&&++reads===2?'planned':'no_record',exercises:[],notes:'PRIVATE NOTES'};
+  return {category:k,readOnly:true,...(endDate?{startDate:date,endDate}:{date}),records}
+ },route:async p=>{calls.push([p.planning?'planning':'route',p]);return p.planning?(badDraft?{...draft,date:'2026-12-21'}:draft):out}});
+ const run=(path,body)=>svc({path,body,who:owner,verify:async()=>active});
+ const start=(opts={})=>run('session',{...input(['fitness'],['fitness']),analysis:['fitness'],analysisConsent:'native-context-v1',contextPlanning:true,planningConsent:'native-planning-v1',...opts});
+ const ask=(s,message='Draft tomorrow’s workout using my workout history')=>run('ask',{session:s.session,message,consent:'native-prompt-v1'});
+ return {start,ask,calls,selection:x=>out=x,route:selection}
+}
+test('contextual workout draft pins date, mode, history and exact review; two model calls and no confirmation',async()=>{
+ const t=planningFixture(),s=await t.start(),r=await t.ask(s);
+ assert.equal(s.contextPlanning,true);assert.equal(r.state,'review_required');assert.equal(r.contextDraft,true);
+ assert.deepEqual(t.calls.map(x=>x[0]),['route','read','read','planning','read','preview']);
+ assert.equal(t.calls[0][1].planning,undefined);
+ assert.deepEqual(t.calls.filter(x=>x[0]==='read').map(x=>x.slice(1)),[['fitness','2026-12-20',undefined],['fitness','2026-12-13','2026-12-19'],['fitness','2026-12-20',undefined]]);
+ const p=t.calls[3][1];assert.deepEqual(Object.keys(p).sort(),['message','planning','schema','timeZone','today'].sort());
+ assert.equal(p.planning.history[0].records.summary.checkedSets,7);assert.ok(!JSON.stringify(p.planning).includes('PRIVATE NOTES'));
+ assert.equal(r.command.type,'plan_workout');assert.equal(r.command.date,'2026-12-20');assert.equal(r.command.mode,'create');assert.equal(r.command.exercises[0].name,'Walk');assert.equal(t.calls.at(-1)[2],true);
+ let body;const provider=createNativeRouter({apiKey:()=> 'fixture-key',fetchImpl:async(_,o)=>{body=JSON.parse(o.body);return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"kind":"answer","text":"Clarify"}'}]}]})}});
+ await provider(p);assert.equal(body.store,false);assert.equal(body.tools,undefined);assert.equal(body.max_output_tokens,4500);assert.ok(body.instructions.includes('contextual planning draft mode'));
+ const payload=JSON.parse(body.input.slice('Return only a JSON object. Input data: '.length));assert.deepEqual(Object.keys(payload).sort(),['message','planning','timeZone','today'].sort());
+});
+test('planning opt-in, missing history consent, stale target, revoked owner, and injected draft fail before any preview',async()=>{
+ const t=planningFixture();
+ await assert.rejects(t.start({planningConsent:undefined}));await assert.rejects(t.start({write:[]}));await assert.rejects(t.start({analysis:[]}));
+ const s=await t.start({contextPlanning:false,planningConsent:undefined});await assert.rejects(t.ask(s),e=>e.code==='native_planning_permission_required');assert.deepEqual(t.calls.map(x=>x[0]),['route']);
+ const u=planningFixture(),us=await u.start();u.selection({...u.route,history:['wellness']});await assert.rejects(u.ask(us),e=>e.code==='native_planning_permission_required');assert.deepEqual(u.calls.map(x=>x[0]),['route']);
+ for(const opts of [{changed:true},{revoke:true},{badDraft:true}]){
+  const v=planningFixture(opts),vs=await v.start();await assert.rejects(v.ask(vs));assert.equal(v.calls.filter(c=>c[0]==='preview').length,0);
+  if(opts.revoke)assert.equal(v.calls.filter(c=>c[0]==='planning').length,0);
  }
 });

@@ -5,8 +5,8 @@ const writable=modules.filter(x=>x!=='wellness'),analyzable=['life','fitness','n
 const fields=['version','read','write','analysis','workflows'];
 const validList=(value,allowed)=>Array.isArray(value)&&value.length<=allowed.length&&new Set(value).size===value.length&&value.every(k=>allowed.includes(k));
 export function validateChoices(value){
- if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==fields.length||fields.some(k=>!Object.hasOwn(value,k))||value.version!==1||typeof value.workflows!=='boolean'||!validList(value.read,modules)||!validList(value.write,writable)||!validList(value.analysis,analyzable)||[...value.write,...value.analysis].some(k=>!value.read.includes(k)))return null;
- return {version:1,read:[...value.read],write:[...value.write],analysis:[...value.analysis],workflows:value.workflows}
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!fields.includes(k)&&k!=='contextPlanning')||fields.some(k=>!Object.hasOwn(value,k))||value.version!==1||typeof value.workflows!=='boolean'||!validList(value.read,modules)||!validList(value.write,writable)||!validList(value.analysis,analyzable)||[...value.write,...value.analysis].some(k=>!value.read.includes(k))||Object.hasOwn(value,'contextPlanning')&&(typeof value.contextPlanning!=='boolean'||value.contextPlanning&&!['fitness','nutrition'].some(k=>value.write.includes(k)&&value.analysis.includes(k))))return null;
+ return {version:1,read:[...value.read],write:[...value.write],analysis:[...value.analysis],workflows:value.workflows,...(Object.hasOwn(value,'contextPlanning')?{contextPlanning:value.contextPlanning}:{})}
 }
 export async function choiceKey(uid,cryptoImpl=globalThis.crypto){
  if(typeof uid!=='string'||uid.length<1||uid.length>128||!cryptoImpl?.subtle)return null;

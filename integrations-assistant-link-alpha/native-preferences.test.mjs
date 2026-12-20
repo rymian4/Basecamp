@@ -24,3 +24,11 @@ test('storage failures do not automatically grant permissions or prevent sign-in
  assert.equal(loadChoices(s,'x'),null);assert.equal(saveChoices(s,'x',choices),false);assert.equal(forgetChoices(s,'x'),false);
  assert.equal(await choiceKey(undefined,webcrypto),null);assert.equal(await choiceKey('x',null),null);
 });
+test('context planning choices require dependent permissions and preserve legacy opt-out',()=>{
+ const s=fakeStorage(),p={...choices,write:['life','fitness'],contextPlanning:true};
+ assert.equal(saveChoices(s,'x',p),true);assert.deepEqual(loadChoices(s,'x'),p);
+ assert.equal(validateChoices(choices).contextPlanning,undefined);
+ assert.equal(validateChoices({...choices,contextPlanning:true}),null);
+ assert.equal(validateChoices({...p,contextPlanning:'true'}),null);
+ assert.equal(validateChoices({...p,analysis:['wellness']}),null);
+});

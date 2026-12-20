@@ -30,10 +30,10 @@ cd ..
 npx -y firebase-tools@latest deploy --project="$PROJECT" --config firebase.assistant-link-alpha.json --only functions:basecamp-assistant-link-alpha:basecampNativeIntelligence --non-interactive
 URL="https://us-central1-$PROJECT.cloudfunctions.net/basecampNativeIntelligence"
 for i in {1..12}; do
- if curl -fsS --max-time 8 "$URL/healthz" | jq -e '.version=="12.9.3" and .mode=="native-owner-alpha"' >/dev/null; then break; fi
+ if curl -fsS --max-time 8 "$URL/healthz" | jq -e '.version=="12.9.4" and .mode=="native-owner-alpha"' >/dev/null; then break; fi
  sleep 5
 done
-curl -fsS --max-time 10 "$URL/healthz" | jq -e '.version=="12.9.3" and .confirmedWrites==true'
+curl -fsS --max-time 10 "$URL/healthz" | jq -e '.version=="12.9.4" and .confirmedWrites==true'
 STATUS=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Origin: https://rymian4.github.io' -H 'Content-Type: application/json' -d '{}' "$URL/session")
 [[ "$STATUS" == 401 ]]
 echo 'Native Intelligence endpoint deployed; no live data or model calls in smoke test. Existing ChatGPT and Claude connectors unchanged.'
