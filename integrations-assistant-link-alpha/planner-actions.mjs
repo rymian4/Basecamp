@@ -145,6 +145,7 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  function authorized(grant,command){
   const type=typeof command==='string'?command:command?.type;
   if(grant?.uid!==ownerUid||grant.status?.accountMode==='read-only'||grant.status?.provider==='native'&&grant.status?.accountMode!=='owner'||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude','native'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
+  if(type==='replace_planned_meals'&&(grant.status.provider!=='native'||grant.status.contextPlanning!==true))fail('insufficient_write_permission',403);
   if(type==='workflow'){if(grant.status.workflowActions!==true||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type)))fail('insufficient_write_permission',403);for(const c of command.commands)authorized(grant,c)}
   else if(extensionType(type)){const d=extensionType(type);if(grant.extensionScopes?.[d]!==true||grant.status.extensionActions?.[d]!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
   else if(domainType(type)||setupType(type)){const d=domainType(type)||setupType(type);if(grant[d+'Scope']!==true||grant.status[d+'Actions']!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}

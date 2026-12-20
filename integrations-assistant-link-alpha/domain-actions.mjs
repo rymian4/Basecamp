@@ -4,7 +4,7 @@ import {decodeValue} from './planner-read.mjs';
 import workout from './native/workout-action-plans.cjs';
 import nutrition from './native/nutrition-action-plans.cjs';
 export const FITNESS_TYPES=['plan_workout','log_workout_set','unlog_workout_set','complete_exercise','finish_workout','reopen_workout','skip_exercise','restore_exercise','add_exercise','swap_exercise','edit_exercise_prescription'];
-export const NUTRITION_TYPES=['plan_meals','log_meal','unlog_meal','log_new_meal'];
+export const NUTRITION_TYPES=['plan_meals','replace_planned_meals','log_meal','unlog_meal','log_new_meal'];
 const fail=(c='invalid_action',s=400)=>{throw new OAuthError(c,s)};
 const map=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const own=(x,k)=>map(x)&&Object.hasOwn(x,k);
@@ -28,10 +28,10 @@ export function normalizeDomain(c,today){
  const native=domain==='fitness'?workout:nutrition;
  if(!exact(c,native.COMMAND_FIELDS[c.type].filter(k=>k!=='today')))fail();
  if(c.type==='log_workout_set'&&c.setNumber===null)fail();
- if(c.type==='plan_meals'&&(!Array.isArray(c.meals)||c.meals.some(m=>!exact(m,['mealType','name','recipe']))))fail();
+ if(['plan_meals','replace_planned_meals'].includes(c.type)&&(!Array.isArray(c.meals)||c.meals.some(m=>!exact(m,['mealType','name','recipe']))))fail();
  const {today:_,...out}=nativeCall(()=>native.validateCommand({...c,today},Date.parse(today+'T12:00:00Z'),helpers));return out
 }
-export function domainFields(c){return domainType(c.type)==='fitness'?['workoutLogs.`'+c.date+'`','workoutRemovedDates.`'+c.date+'`','trainingRestDays.`'+c.date+'`']:['mealEntries']}
+export function domainFields(c){return domainType(c.type)==='fitness'?['workoutLogs.`'+c.date+'`','workoutRemovedDates.`'+c.date+'`','trainingRestDays.`'+c.date+'`']:['mealEntries',...(c.type==='replace_planned_meals'?['prepMealChecks']:[])]}
 function rawAt(raw,path){for(const k of path)raw=raw?.mapValue?.fields?.[k];return raw}
 function rawEncode(v,old){
  if(old&&hash(v)===hash(decodeValue(old)))return old;
@@ -66,7 +66,7 @@ export function buildDomainPlan(data,raw,c,id,today){
    if(path[1]!=='workoutLogs'||path[2]!==c.date)fail();
    const valid=path.length===3&&c.type==='plan_workout'&&w.operation==='value'||path.length===5&&path[3]==='sets'&&['value','delete'].includes(w.operation)||path.length===4&&['exercises','status','finishedAt'].includes(path[3]);
    if(!valid)fail();
-  }else if(path[1]!=='mealEntries'||!path[2].startsWith(c.date+'|')||w.operation!=='value'||!(path.length===3&&['plan_meals','log_new_meal'].includes(c.type)||path.length===4&&path[3]==='status'&&['log_meal','unlog_meal'].includes(c.type)))fail();
+  }else if(path[1]!=='mealEntries'||!path[2].startsWith(c.date+'|')||w.operation!=='value'||!(path.length===3&&['plan_meals','replace_planned_meals','log_new_meal'].includes(c.type)||path.length===4&&path[3]==='status'&&['log_meal','unlog_meal'].includes(c.type)))fail();
   const old=rawAt(raw,path.slice(1));
   // Keep unrecognized session-level fields when replacing an unstarted plan.
   let v=w.value;if(domain==='fitness'&&path.length===3&&old&&c.mode==='replace'){const previous=decodeValue(old);v={...previous,...v};delete v.status;delete v.finishedAt}
