@@ -11,7 +11,7 @@ REGION=us-central1
 ACTION="${1:-}"
 [[ "$ACTION" == invite || "$ACTION" == revoke || "$ACTION" == revoke-uid ]] || { echo "Usage: bash integrations-assistant-link-alpha/invite.sh invite|revoke|revoke-uid" >&2; exit 1; }
 [[ "$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')" == "$NUMBER" ]]
-curl -fsS --max-time 15 "https://us-central1-$PROJECT.cloudfunctions.net/basecampAssistantLink/healthz" | jq -e '.version=="12.6.0" and .mode=="confirmed-actions-invite-alpha"' >/dev/null
+curl -fsS --max-time 15 "https://us-central1-$PROJECT.cloudfunctions.net/basecampAssistantLink/healthz" | jq -e '.version=="12.7.0" and .mode=="confirmed-actions-invite-alpha"' >/dev/null
 OWNER_UID=$(gcloud functions describe basecampAssistantLink --gen2 --region="$REGION" --project="$PROJECT" --format='value(serviceConfig.environmentVariables.BASECAMP_ASSISTANT_ALPHA_OWNER_UID)')
 [[ "$OWNER_UID" =~ ^[-A-Za-z0-9_]{1,128}$ ]]
 TMP=$(mktemp -d)

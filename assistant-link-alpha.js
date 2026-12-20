@@ -8,7 +8,9 @@ const modules=Object.freeze({
  life:['Life & tasks','Task titles, dates, habit outcomes and habit completion target'],
  fitness:['Fitness','Workout plans, recorded checked-set weight, reps, duration and distance, and workout and exercise goals'],
  nutrition:['Nutrition','Meal names, logged status, saved macros, ingredients, quantities, portions and nutrition targets (no recipe instructions)'],
- wellness:['Health & wellness','Recorded activity, sleep, heart and fitness metrics, trends and activity/sleep targets']
+ wellness:['Health & wellness','Recorded activity, sleep, heart and fitness metrics, trends and activity/sleep targets'],
+ profile:['Profile & interests','Saved routine choices, workout preferences, dietary approach and interests; no private details or notes'],
+ goals:['Activity & habit goals','Saved weekly workouts, habit completion, steps, movement and sleep targets; no weight or nutrition targets']
 });
 const el=id=>document.getElementById(id),status=t=>el('status').textContent=t;
 const request=new URLSearchParams(location.hash.slice(1)).get('request');
@@ -21,8 +23,8 @@ const writeSelected=scope=>scope.querySelector('[data-write]')?.checked===true;
 const expandedSelected=scope=>scope.querySelector('[data-expanded]')?.checked===true;
 const grocerySelected=scope=>scope.querySelector('[data-grocery]')?.checked===true;
 const domainSelected=(scope,key)=>scope.querySelector('[data-'+key+']')?.checked===true;
-const domainState=scope=>({writeFitness:domainSelected(scope,'fitness'),writeNutrition:domainSelected(scope,'nutrition'),workflows:domainSelected(scope,'workflow')});
-const sameDomains=(a,b)=>['writeFitness','writeNutrition','workflows'].every(k=>a[k]===b[k]);
+const domainState=scope=>({writeFitness:domainSelected(scope,'fitness'),writeNutrition:domainSelected(scope,'nutrition'),writeProfile:domainSelected(scope,'profile'),writeGoals:domainSelected(scope,'goals'),workflows:domainSelected(scope,'workflow')});
+const sameDomains=(a,b)=>['writeFitness','writeNutrition','writeProfile','writeGoals','workflows'].every(k=>a[k]===b[k]);
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 function syncControls(){
  for(const x of document.querySelectorAll('button,input[type=checkbox],#calendar-zone'))x.disabled=busy||x.dataset.locked==='true';
@@ -31,7 +33,7 @@ function syncControls(){
   if(w){const allowed=selected(scope).includes('life')&&(scope.id!=='consent'||context?.writeOffered===true);w.disabled=busy||!allowed;if(!allowed)w.checked=false;}
   if(ex){const allowed=writeSelected(scope);ex.disabled=busy||!allowed;if(!allowed)ex.checked=false;}
   if(gr){const allowed=selected(scope).includes('nutrition')&&(scope.id!=='consent'||context?.groceryOffered===true);gr.disabled=busy||!allowed;if(!allowed)gr.checked=false;}
-  for(const k of ['fitness','nutrition','workflow']){const x=scope.querySelector('[data-'+k+']');if(!x)continue;const allowed=k==='workflow'?[writeSelected(scope),grocerySelected(scope),domainSelected(scope,'fitness'),domainSelected(scope,'nutrition')].filter(Boolean).length>=2:selected(scope).includes(k)&&(scope.id!=='consent'||context?.[k+'Offered']===true);x.disabled=busy||!allowed;if(!allowed)x.checked=false;}
+  for(const k of ['fitness','nutrition','profile','goals','workflow']){const x=scope.querySelector('[data-'+k+']');if(!x)continue;const allowed=k==='workflow'?[writeSelected(scope),grocerySelected(scope),domainSelected(scope,'fitness'),domainSelected(scope,'nutrition')].filter(Boolean).length>=2:selected(scope).includes(k)&&(scope.id!=='consent'||context?.[k+'Offered']===true);x.disabled=busy||!allowed;if(!allowed)x.checked=false;}
 
  }
  for(const editor of document.querySelectorAll('.permission-editor')){
@@ -49,7 +51,7 @@ async function call(path,data){
  return res.json()
 }
 function validConnection(c){
- return c&&['fitnessEligible','nutritionEligible','writeFitness','writeNutrition','workflows'].every(k=>typeof c[k]==='boolean')&&(!c.writeFitness||c.fitnessEligible&&c.categories?.includes('fitness'))&&(!c.writeNutrition||c.nutritionEligible&&c.categories?.includes('nutrition'))&&(!c.workflows||[c.writeLife,c.writeGroceries,c.writeFitness,c.writeNutrition].filter(Boolean).length>=2)&&typeof c.writeEligible==='boolean'&&typeof c.writeLife==='boolean'&&typeof c.expandedTasks==='boolean'&&typeof c.groceryEligible==='boolean'&&typeof c.writeGroceries==='boolean'&&(!c.expandedTasks||c.writeLife)&&(!c.writeGroceries||c.groceryEligible&&c.categories?.includes('nutrition'))&&(!c.writeLife||(c.writeEligible&&c.categories?.includes('life')))&&Object.hasOwn(names,c.provider)&&typeof c.linked==='boolean'&&Array.isArray(c.categories)&&new Set(c.categories).size===c.categories.length&&c.categories.every(k=>Object.hasOwn(modules,k))&&(c.linked?c.categories.length>0&&Number.isSafeInteger(c.expiresAt)&&/^[A-Za-z0-9_-]{43}$/.test(c.permissionRevision):c.categories.length===0)
+ return c&&['fitnessEligible','nutritionEligible','profileEligible','goalsEligible','writeFitness','writeNutrition','writeProfile','writeGoals','workflows'].every(k=>typeof c[k]==='boolean')&&(!c.writeFitness||c.fitnessEligible&&c.categories?.includes('fitness'))&&(!c.writeNutrition||c.nutritionEligible&&c.categories?.includes('nutrition'))&&(!c.writeProfile||c.profileEligible&&c.categories?.includes('profile'))&&(!c.writeGoals||c.goalsEligible&&c.categories?.includes('goals'))&&(!c.workflows||[c.writeLife,c.writeGroceries,c.writeFitness,c.writeNutrition].filter(Boolean).length>=2)&&typeof c.writeEligible==='boolean'&&typeof c.writeLife==='boolean'&&typeof c.expandedTasks==='boolean'&&typeof c.groceryEligible==='boolean'&&typeof c.writeGroceries==='boolean'&&(!c.expandedTasks||c.writeLife)&&(!c.writeGroceries||c.groceryEligible&&c.categories?.includes('nutrition'))&&(!c.writeLife||(c.writeEligible&&c.categories?.includes('life')))&&Object.hasOwn(names,c.provider)&&typeof c.linked==='boolean'&&Array.isArray(c.categories)&&new Set(c.categories).size===c.categories.length&&c.categories.every(k=>Object.hasOwn(modules,k))&&(c.linked?c.categories.length>0&&Number.isSafeInteger(c.expiresAt)&&/^[A-Za-z0-9_-]{43}$/.test(c.permissionRevision):c.categories.length===0)
 }
 function renderConnection(c){
  const card=node('article','provider'),head=node('div','provider-head'),title=node('h3','provider-name',names[c.provider]),badge=node('span',c.linked?'connection-state connected':'connection-state',c.linked?'Connected':'Not connected');
@@ -57,13 +59,13 @@ function renderConnection(c){
  head.append(title,badge);card.append(head);
  if(!c.linked){card.append(node('p','small','Connect from '+names[c.provider]+' using the server URL below.'));return card}
  const expires=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.expiresAt));
- card.append(node('p','small',(c.writeLife||c.writeGroceries||c.writeFitness||c.writeNutrition?'Actions with confirmation':'Read-only')+' · Expires '+expires));
+ card.append(node('p','small',(c.writeLife||c.writeGroceries||c.writeFitness||c.writeNutrition||c.writeProfile||c.writeGoals?'Actions with confirmation':'Read-only')+' · Expires '+expires));
  if(c.timeZone)card.append(node('p','small','Calendar timezone: '+c.timeZone));
- const chips=node('div','permission-chips');for(const k of c.categories)chips.append(node('span','permission-chip',modules[k][0]));card.append(chips);if(c.expandedTasks||c.writeGroceries||c.writeFitness||c.writeNutrition||c.workflows)card.append(node('p','small',[c.expandedTasks?'Expanded tasks':null,c.writeGroceries?'Groceries':null,c.writeFitness?'Fitness actions':null,c.writeNutrition?'Nutrition actions':null,c.workflows?'Combined workflows':null].filter(Boolean).join(' · ')+' enabled'));
- const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);editor.dataset.originalWrite=String(c.writeLife);editor.dataset.originalExpanded=String(c.expandedTasks);editor.dataset.originalGrocery=String(c.writeGroceries);editor.dataset.originalDomains=JSON.stringify({writeFitness:c.writeFitness,writeNutrition:c.writeNutrition,workflows:c.workflows});
+ const chips=node('div','permission-chips');for(const k of c.categories)chips.append(node('span','permission-chip',modules[k][0]));card.append(chips);if(c.expandedTasks||c.writeGroceries||c.writeFitness||c.writeNutrition||c.writeProfile||c.writeGoals||c.workflows)card.append(node('p','small',[c.expandedTasks?'Expanded tasks':null,c.writeGroceries?'Groceries':null,c.writeFitness?'Fitness actions':null,c.writeNutrition?'Nutrition actions':null,c.writeProfile?'Profile actions':null,c.writeGoals?'Goal actions':null,c.workflows?'Combined workflows':null].filter(Boolean).join(' · ')+' enabled'));
+ const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);editor.dataset.originalWrite=String(c.writeLife);editor.dataset.originalExpanded=String(c.expandedTasks);editor.dataset.originalGrocery=String(c.writeGroceries);editor.dataset.originalDomains=JSON.stringify({writeFitness:c.writeFitness,writeNutrition:c.writeNutrition,writeProfile:c.writeProfile,writeGoals:c.writeGoals,workflows:c.workflows});
  const manage=button('Manage permissions','secondary',()=>{
   for(const other of document.querySelectorAll('.permission-editor'))if(other!==editor){other.hidden=true;other.parentElement.querySelector('[data-manage]').setAttribute('aria-expanded','false')}
-  const open=editor.hidden;editor.hidden=!open;manage.setAttribute('aria-expanded',String(open));if(open){for(const x of editor.querySelectorAll('input'))x.checked=x.dataset.write==='true'?c.writeLife:x.dataset.expanded==='true'?c.expandedTasks:x.dataset.grocery==='true'?c.writeGroceries:x.dataset.fitness==='true'?c.writeFitness:x.dataset.nutrition==='true'?c.writeNutrition:x.dataset.workflow==='true'?c.workflows:c.categories.includes(x.value);syncControls()}
+  const open=editor.hidden;editor.hidden=!open;manage.setAttribute('aria-expanded',String(open));if(open){for(const x of editor.querySelectorAll('input'))x.checked=x.dataset.write==='true'?c.writeLife:x.dataset.expanded==='true'?c.expandedTasks:x.dataset.grocery==='true'?c.writeGroceries:x.dataset.fitness==='true'?c.writeFitness:x.dataset.nutrition==='true'?c.writeNutrition:x.dataset.profile==='true'?c.writeProfile:x.dataset.goals==='true'?c.writeGoals:x.dataset.workflow==='true'?c.workflows:c.categories.includes(x.value);syncControls()}
  });
  manage.dataset.manage='true';manage.setAttribute('aria-expanded','false');
  const disconnect=button('Disconnect','danger',async()=>{
@@ -76,7 +78,7 @@ function renderConnection(c){
   const label=node('label','module-choice'),input=node('input');input.type='checkbox';input.value=key;input.checked=c.categories.includes(key);input.onchange=syncControls;
   const copy=node('span','module-copy');copy.append(node('strong','',name),node('span','',description));label.append(input,copy);fieldset.append(label)
  }
- editor.append(fieldset,node('p','small','Select at least one module. Access covers the last 90 days through 7 days ahead; no private notes, profile or body measurements. To remove all access, disconnect.'));
+ editor.append(fieldset,node('p','small','Select at least one module. Access covers the last 90 days through 7 days ahead; no private notes, demographics or body measurements. To remove all access, disconnect.'));
  const actionBox=(key,checked,title,description)=>{
   const label=node('label','module-choice'),input=node('input'),copy=node('span','module-copy');
   input.type='checkbox';input.dataset[key]='true';input.checked=checked;input.onchange=syncControls;copy.append(node('strong','',title),node('span','',description));label.append(input,copy);return label;
@@ -89,14 +91,16 @@ function renderConnection(c){
  const domainSection=node('section','action-permission');
  if(c.fitnessEligible)domainSection.append(actionBox('fitness',c.writeFitness,'Allow Fitness actions with confirmation','Plan workouts, log sets, edit exercises and finish or reopen sessions.'));else domainSection.append(node('p','small','Reconnect to enable the Fitness action scope.'));
  if(c.nutritionEligible)domainSection.append(actionBox('nutrition',c.writeNutrition,'Allow Nutrition actions with confirmation','Plan empty meal slots and log or unlog meals.'));else domainSection.append(node('p','small','Reconnect to enable the Nutrition action scope.'));
+ if(c.profileEligible)domainSection.append(actionBox('profile',c.writeProfile,'Allow profile updates with confirmation','Change one routine preference at a time. No private details or account settings.'));else domainSection.append(node('p','small','Reconnect to enable profile updates.'));
+ if(c.goalsEligible)domainSection.append(actionBox('goals',c.writeGoals,'Allow goal updates with confirmation','Change one explicitly chosen activity, sleep or habit target.'));else domainSection.append(node('p','small','Reconnect to enable goal updates.'));
  domainSection.append(actionBox('workflow',c.workflows,'Allow combined workflows','Confirm independent actions together; all save or none do. Requires at least two action permissions.'));editor.append(domainSection);
  const row=node('div','provider-actions'),cancel=button('Cancel','secondary',()=>{editor.hidden=true;manage.setAttribute('aria-expanded','false')}),save=button('Save permissions','',async()=>{
   if(busy)return;const categories=selected(editor),writeLife=writeSelected(editor),expandedTasks=expandedSelected(editor),writeGroceries=grocerySelected(editor),domains=domainState(editor);if(!categories.length||(same(categories,c.categories)&&writeLife===c.writeLife&&expandedTasks===c.expandedTasks&&writeGroceries===c.writeGroceries&&sameDomains(domains,c)))return;
-  const added=categories.filter(k=>!c.categories.includes(k)),newActions=[writeLife&&!c.writeLife?'confirmed Life actions':null,expandedTasks&&!c.expandedTasks?'expanded task management':null,writeGroceries&&!c.writeGroceries?'read and confirmed grocery actions':null,domains.writeFitness&&!c.writeFitness?'Fitness actions':null,domains.writeNutrition&&!c.writeNutrition?'Nutrition actions':null,domains.workflows&&!c.workflows?'combined workflows':null].filter(Boolean);
+  const added=categories.filter(k=>!c.categories.includes(k)),newActions=[writeLife&&!c.writeLife?'confirmed Life actions':null,expandedTasks&&!c.expandedTasks?'expanded task management':null,writeGroceries&&!c.writeGroceries?'read and confirmed grocery actions':null,domains.writeFitness&&!c.writeFitness?'Fitness actions':null,domains.writeNutrition&&!c.writeNutrition?'Nutrition actions':null,domains.writeProfile&&!c.writeProfile?'profile updates':null,domains.writeGoals&&!c.writeGoals?'goal updates':null,domains.workflows&&!c.workflows?'combined workflows':null].filter(Boolean);
   if((added.length||newActions.length)&&!confirm('Allow '+names[c.provider]+' '+[added.length?'to read '+added.map(k=>modules[k][0]).join(', '):null,newActions.length?'to use '+newActions.join(', '):null].filter(Boolean).join(' and ')+' in your real Basecamp account?'))return;
   setBusy(true);
   try{
-   const result=await call('/link/permissions',{provider:c.provider,categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife,writeConsentVersion:1,expandedTasks,writeGroceries,expandedConsentVersion:1,...domains,domainConsentVersion:1});
+   const result=await call('/link/permissions',{provider:c.provider,categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife,writeConsentVersion:1,expandedTasks,writeGroceries,expandedConsentVersion:1,...domains,setupConsentVersion:1,domainConsentVersion:1});
    if(!validConnection(result.connection)||result.connection.provider!==c.provider||!same(result.connection.categories,categories)||result.connection.writeLife!==writeLife||result.connection.expandedTasks!==expandedTasks||result.connection.writeGroceries!==writeGroceries||!sameDomains(result.connection,domains))throw Error('Permissions could not be verified. Refresh the connection.');
    card.replaceWith(renderConnection(result.connection));status(names[c.provider]+' permissions updated.');
   }catch(e){if(e.httpStatus===409){await load();status(e.message)}else status(e.message)}finally{setBusy(false)}
@@ -111,7 +115,7 @@ async function load(){
   if(request){
    const next=await call('/link/context',{request});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Object.hasOwn(names,next.provider)||next.consentVersion!==3||next.realDataEnabled!==true)throw Error('Unsupported assistant.');
-   context=next;el('calendar-zone').value=Intl.DateTimeFormat().resolvedOptions().timeZone||next.timeZone||'America/Denver';el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;for(const k of ['fitness','nutrition','workflow']){el(k+'-offer').hidden=k==='workflow'?next.accountMode==='read-only':next[k+'Offered']!==true;el(k+'-consent').checked=false;}el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
+   context=next;el('calendar-zone').value=Intl.DateTimeFormat().resolvedOptions().timeZone||next.timeZone||'America/Denver';el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;for(const k of ['fitness','nutrition','profile','goals','workflow']){el(k+'-offer').hidden=k==='workflow'?next.accountMode==='read-only':next[k+'Offered']!==true;el(k+'-consent').checked=false;}el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
   }else{
    const {connections}=await call('/link/status',{});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Array.isArray(connections)||connections.length!==2||new Set(connections.map(c=>c?.provider)).size!==2||connections.some(c=>!validConnection(c)))throw Error('Could not verify assistant connections. Sign in again or update the backend.');
@@ -126,7 +130,7 @@ async function decide(approved){
   const categories=approved?selected(el('consent')):[];
   if(approved&&!categories.length)throw Error('Select at least one module to authorize.');
   if(approved){try{new Intl.DateTimeFormat('en-US',{timeZone:el('calendar-zone').value.trim()})}catch{throw Error('Enter a valid calendar timezone, such as America/Denver.')}}
-  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1,expandedTasks:approved&&context.writeOffered===true&&expandedSelected(el('consent')),writeGroceries:approved&&context.groceryOffered===true&&grocerySelected(el('consent')),expandedConsentVersion:1,...(approved?domainState(el('consent')):{writeFitness:false,writeNutrition:false,workflows:false}),domainConsentVersion:1,timeZone:el('calendar-zone').value.trim()}),url=new URL(result.redirect);
+  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1,expandedTasks:approved&&context.writeOffered===true&&expandedSelected(el('consent')),writeGroceries:approved&&context.groceryOffered===true&&grocerySelected(el('consent')),expandedConsentVersion:1,...(approved?domainState(el('consent')):{writeFitness:false,writeNutrition:false,writeProfile:false,writeGoals:false,workflows:false}),setupConsentVersion:1,domainConsentVersion:1,timeZone:el('calendar-zone').value.trim()}),url=new URL(result.redirect);
   const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}

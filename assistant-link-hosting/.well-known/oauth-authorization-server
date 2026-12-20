@@ -25,7 +25,9 @@
     "basecamp:write:life",
     "basecamp:write:groceries",
     "basecamp:write:fitness",
-    "basecamp:write:nutrition"
+    "basecamp:write:nutrition",
+    "basecamp:write:profile",
+    "basecamp:write:goals"
   ],
   "authorization_response_iss_parameter_supported": true
 }

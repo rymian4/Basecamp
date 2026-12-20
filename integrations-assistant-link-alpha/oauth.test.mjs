@@ -189,7 +189,7 @@ test('all action scopes require explicit opt-in and independent workflow consent
  const q=new URL(decision.redirect).searchParams;
  const {verifier}=await import('./test-fixture.mjs');
  const tokens=await f.oauth.token({grant_type:'authorization_code',client_id:start.id,code:q.get('code'),redirect_uri:CALLBACKS.chatgpt,resource:RESOURCE,code_verifier:verifier});
- assert.equal(tokens.scope,ALL_SCOPE);
+ assert.equal(tokens.scope,ALL_SCOPE.split(" ").filter(x=>!["basecamp:write:profile","basecamp:write:goals"].includes(x)).join(" "));
  const access=await f.oauth.access(tokens.access_token);assert.equal(access.status.workflowActions,true);assert.deepEqual(access.status.selectedWriteCategories,['life','groceries','fitness','nutrition']);
  const c=(await f.oauth.status(owner))[0];await f.oauth.editPermissions(owner,{provider:'chatgpt',categories:['life'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1});
  const after=await f.oauth.access(tokens.access_token);assert.equal(after.status.fitnessActions,false);assert.equal(after.status.nutritionActions,false);assert.equal(after.status.workflowActions,false);

@@ -219,3 +219,36 @@ active fictional Alpha profile, not the integrations panel. Appearance,
 measurement units, navigation order, notifications, daily Intelligence,
 automations, and connection management use clearer settings subviews.
 Production 6.1.15 and existing connector grants remain unchanged.
+
+## Alpha 12.7.0 — profile preferences and goals
+
+The same secure MCP endpoint supports both assistants. Two optional read
+categories (`profile`, `goals`) and two independent write scopes
+(`basecamp:write:profile`, `basecamp:write:goals`) are added. Existing links
+and permissions remain valid; re-create the connector to request new write
+scopes, then explicitly select the read categories and desired action switches.
+Invited read-only accounts cannot enable writes.
+
+- `basecamp_read_profile` reads saved setup choices only (not personal
+  demographics, private notes, measurement preferences, or credentials).
+- `basecamp_read_goals` reads supported ordinary activity and habit targets.
+- `basecamp_profile_preview_action` / `basecamp_profile_confirm_action` update
+  one supported native routine choice in an initialized profile.
+- `basecamp_goals_preview_action` / `basecamp_goals_confirm_action` update one
+  explicitly provided weekly workout, habit completion, steps, exercise minutes,
+  or sleep hours target. No dietary, weight, or exercise-performance targets.
+  Unsupported or unusually large saved values are not exposed by these new tools.
+- Every preview includes previous/new values, and a one-time exact confirmation
+  saves only the allowlisted leaf and `updatedAt` with an update-time precondition.
+  Changes to granted permissions, account, provider, target or review prevent
+  confirmation. Profile and goal actions are not yet combined-workflow domains.
+  Baseline Firestore IAM, production hosting, calendar, and built-in Intelligence
+  remain unchanged.
+
+Test safely: read profile and goals; choose an existing ordinary preference
+and preview a different supported setting; inspect both values, confirm only if
+wanted, verify in Basecamp, and optionally restore through a new reviewed
+action. Repeat independently with the other assistant. Revoke one write
+permission and verify that the assistant can still read its selected category
+but cannot preview or confirm a mutation. Do not manually alter tokens or
+firestore records to test auth.
