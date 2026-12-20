@@ -134,7 +134,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn,
  el('chat-retry').onclick=()=>{if(!sheet.open||!valid())return;if(mode==='classic'){detachClassic();classic()}else native(mode==='preview')};
  el('chat-close').onclick=()=>sheet.close();
  sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.close()});
- sheet.addEventListener('close',()=>{closeNative();if(!sheet.open&&valid()){if(!navigating)owner.port.postMessage({type:'focus'});onReturn(owner)}navigating=false;updateToggle()});
+ sheet.addEventListener('close',()=>{if(sheet.open)return;closeNative();if(valid()){if(!navigating)owner.port.postMessage({type:'focus'});onReturn(owner)}navigating=false;updateToggle()});
  win.addEventListener('resize',resize);win.addEventListener('pageshow',resize);
  win.visualViewport?.addEventListener('resize',resize);win.visualViewport?.addEventListener('scroll',resize);
  return {open,reset,message,annotate};

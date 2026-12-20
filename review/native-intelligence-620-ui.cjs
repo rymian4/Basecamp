@@ -58,7 +58,7 @@ const ROOT=path.resolve(__dirname,'..');
   assert.equal(await page.evaluate(async()=>{try{await basecampNativeRequest(window,'preferences',{});return false}catch{return true}}),true);
   await page.getByRole('button',{name:'Classic chat'}).click();
   await page.frameLocator('iframe[src*="intelligence-6.1.15.html"]').getByText('Classic chat state').waitFor();
-  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('dialog iframe').waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('iframe[src*="intelligence-production.html"]').waitFor({state:'detached'});
   // The settings view loads the account template, but never starts a chat session.
   await page.evaluate(()=>window.openChat('permissions'));
   await native().getByRole('heading',{name:'Intelligence permissions'}).waitFor();
@@ -68,14 +68,14 @@ const ROOT=path.resolve(__dirname,'..');
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.op==='session').length),1);
   await native().getByRole('button',{name:'Forget saved choices'}).click();await native().getByText('Saved choices forgotten. No session started.').waitFor();
   assert.equal(await page.evaluate(()=>window.prefs.choices),null);
-  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('dialog iframe').waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('iframe[src*="intelligence-production.html"]').waitFor({state:'detached'});
   await page.evaluate(()=>window.openChat());await native().getByRole('button',{name:'Start Intelligence'}).waitFor();
   assert.equal(await native().locator('[data-read]:checked').count(),0);
-  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('dialog iframe').waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('iframe[src*="intelligence-production.html"]').waitFor({state:'detached'});
   // Older service and uninvited accounts fall back without breaking the planner.
   await page.evaluate(()=>{window.service='old';window.openChat()});await page.getByRole('button',{name:'New preview'}).waitFor();
   await page.frameLocator('iframe[src*="intelligence-6.1.15.html"]').getByText('Classic chat state').waitFor();
-  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('dialog iframe').waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Close',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});await page.locator('iframe[src*="intelligence-production.html"]').waitFor({state:'detached'});
   await page.evaluate(()=>{window.service='denied';window.openChat()});await page.getByRole('button',{name:'New Intelligence'}).waitFor();
   await page.frameLocator('iframe[src*="intelligence-6.1.15.html"]').getByText('Classic chat state').waitFor();
   assert.deepEqual(errors,[]);
