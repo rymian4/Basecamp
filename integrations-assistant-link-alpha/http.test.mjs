@@ -7,9 +7,9 @@ import {createHandler} from './http.mjs';
 import {fixture,owner} from './test-fixture.mjs';
 import {createActionService} from './planner-actions.mjs';
 import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,CALLBACKS,SCOPE,FULL_SCOPE,ALL_SCOPE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
-let server,base,f,patchCount=0;
+let server,base,f,patchCount=0,actionNow=Date.parse('2026-12-19T19:00:00Z');
 before(async()=>{
- f=fixture();const actions=createActionService({ownerUid:owner.uid,store:f.store,getToken:async()=> 'fixture',clock:()=>Date.parse('2026-12-19T19:00:00Z'),fetchImpl:async(url,opt)=>{
+ f=fixture();const actions=createActionService({ownerUid:owner.uid,store:f.store,getToken:async()=> 'fixture',clock:()=>actionNow,fetchImpl:async(url,opt)=>{
   const name='projects/basecamp-app-beta/databases/(default)/documents/users/'+owner.uid+'/planner/main';assert.equal(url.pathname,'/v1/'+name);
   if(opt.method==='GET')return Response.json({name,updateTime:'2026-12-19T19:00:00Z',fields:{data:{mapValue:{fields:url.searchParams.getAll('mask.fieldPaths').includes('data.groceries')?{groceries:{arrayValue:{values:[]}}}:{}}}}});
   assert.equal(opt.method,'PATCH');patchCount++;return Response.json({name,updateTime:'2026-12-19T19:00:01Z'});
@@ -130,6 +130,32 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
    const status=(await (await post('/link/status',{})).json()).connections.find(c=>c.provider===provider);assert.equal(status.writeGroceries,true);assert.equal(status.writeLife,false);
    const update=await post('/link/permissions',{provider,categories:['nutrition'],expectedRevision:status.permissionRevision,approved:true,consentVersion:3,writeLife:false,writeConsentVersion:1,expandedTasks:false,writeGroceries:false,expandedConsentVersion:1});assert.equal(update.status,200);
    assert.equal((await client.callTool({name:'basecamp_read_groceries',arguments:{}})).isError,true);assert.equal((await client.callTool({name:'basecamp_grocery_preview_action',arguments:{command}})).isError,true);assert.equal(patchCount,n+1);
+  }finally{await client.close()}
+ });
+}
+for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
+ test(provider+' full 12.5.4 HTTP consent and MCP domain/workflow confirmation '+mode,async()=>{
+  const reg=await fetch(base+'/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[CALLBACKS[provider]],token_endpoint_auth_method:'none'})});
+  const {client_id}=await reg.json(),{createHash}=await import('node:crypto'),verifier='v'.repeat(64);
+  const q=new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update(verifier).digest('base64url'),state:'state',resource:RESOURCE,scope:ALL_SCOPE});
+  const auth=await fetch(base+'/authorize?'+q,{redirect:'manual'}),request=new URLSearchParams(new URL(auth.headers.get('location')).hash.slice(1)).get('request');
+  const post=(path,body)=>fetch(base+path,{method:'POST',headers:{origin:APP,authorization:'Bearer firebase-owner','content-type':'application/json'},body:JSON.stringify(body)});
+  const ctx=await (await post('/link/context',{request})).json();assert.equal(ctx.fitnessOffered,true);assert.equal(ctx.nutritionOffered,true);
+  const consent=await post('/link/decide',{request,approved:true,categories:['life','fitness','nutrition'],consentVersion:3,writeLife:true,writeConsentVersion:1,expandedTasks:true,writeGroceries:true,expandedConsentVersion:1,writeFitness:true,writeNutrition:true,workflows:true,domainConsentVersion:1});assert.equal(consent.status,200);
+  const code=new URL((await consent.json()).redirect).searchParams.get('code'),exchange=await fetch(base+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],grant_type:'authorization_code',code,code_verifier:verifier,resource:RESOURCE})});assert.equal(exchange.status,200);
+  const tokens=await exchange.json(),client=new Client({name:'full-test',version:'1'},{versionNegotiation:{mode}});
+  try{
+   await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));
+   const names=(await client.listTools()).tools.map(t=>t.name);for(const d of ['fitness','nutrition','workflow'])for(const a of ['preview','confirm'])assert.ok(names.includes('basecamp_'+d+'_'+a+'_action'));
+   actionNow+=60000;const date='2026-12-19',fitness={type:'plan_workout',date,mode:'create',title:'Fixture',exercises:[{name:'Mobility',block:'MobilityWork',sets:1,reps:'5 min',rest:'',trackingType:'completion',completionMode:'single',superset:''}]},nutrition={type:'log_new_meal',date,name:'Fixture',mealType:'Lunch',nutrition:null};
+   for(const [domain,command] of [['fitness',fitness],['nutrition',nutrition],['workflow',{type:'workflow',commands:[fitness,nutrition]}]]){
+    const n=patchCount,p=await client.callTool({name:'basecamp_'+domain+'_preview_action',arguments:{command}});assert.equal(p.structuredContent?.state,'review_required',JSON.stringify(p));assert.equal(patchCount,n);
+    const args={reviewId:p.structuredContent.reviewId,command:p.structuredContent.command,confirmed:true};
+    const saved=await client.callTool({name:'basecamp_'+domain+'_confirm_action',arguments:args});assert.equal(saved.structuredContent?.state,'saved',JSON.stringify(saved));assert.equal(patchCount,n+1);
+   }
+   const c=(await (await post('/link/status',{})).json()).connections.find(c=>c.provider===provider);
+   const edit=await post('/link/permissions',{provider,categories:['life','fitness','nutrition'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeFitness:false,writeNutrition:true,workflows:false,domainConsentVersion:1});assert.equal(edit.status,200);
+   assert.equal((await client.callTool({name:'basecamp_fitness_preview_action',arguments:{command:fitness}})).isError,true);
   }finally{await client.close()}
  });
 }

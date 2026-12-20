@@ -1,4 +1,4 @@
-# Alpha 12.5.1 — grocery and expanded task actions
+# Alpha 12.5.4 — confirmed Fitness, Nutrition, Life, grocery and combined actions
 
 ChatGPT and Claude share one MCP backend:
 https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp
@@ -63,7 +63,7 @@ demo endpoints are untouched. Existing 12.5.0 links and permissions remain valid
   Removing Life or toggling off actions invalidates outstanding reviews; restoring Life does not enable writes.
 - Available tools: `basecamp_preview_action` and `basecamp_confirm_action`. Only add a one-time dated
   To-Do (today–90 days ahead), complete a unique existing dated To-Do due today or before,
-  or mark one unique pending built-in habit due today as done. No recurring task updates, bulk changes, custom lists, record deletions, workout/nutrition log/wellness writes, or arbitrary fields. Expanded task management and grocery actions are separately consented below.
+  or mark one unique pending built-in habit due today as done. No recurring task updates, bulk changes, custom lists, record deletions, wellness writes, or arbitrary fields. Expanded task management and grocery actions are separately consented below.
 - Preview writes no planner data. The assistant must display the exact title, action and date and
   wait for the user's separate affirmative reply. The commit tool requires literal confirmation
   and the unchanged command, bound to the verified owner, provider, grant revision, intended target,
@@ -81,7 +81,7 @@ demo endpoints are untouched. Existing 12.5.0 links and permissions remain valid
   five of each per minute, with no automatic retry when a response is ambiguous. Check Basecamp
   before trying again. Planner text is untrusted data. No raw content is logged or stored in reviews.
 
-## Expanded task and grocery permission (12.5.1)
+## Expanded task and grocery permissions (introduced in 12.5.1)
 - Existing read and Life write scopes retain their exact 12.5.0 behavior. Within Life write,
   **Allow expanded task management** is a separate explicit opt-in, not enabled by a
   migration. This allows renaming or rescheduling a unique, pending dated native To-Do,
@@ -154,3 +154,29 @@ from the dedicated service account to disable writes. Remove the role binding `b
 `BasecampAssistantDefaultDatabase`) from the dedicated service account to
 disable live reads. Do not remove the existing identity role or any production
 role. Redeploy the prior authentication-only alpha if needed.
+
+## Complete 12.5 action release (12.5.4)
+Existing grants remain valid and do not inherit new action permissions. Recreate both
+custom connectors at the same MCP URL with the new fitness and nutrition OAuth scopes,
+then separately opt in to each action permission and combined workflows. There is no
+change to the production app or database IAM beyond the existing 12.5 update role.
+
+- Fitness: create/replace an unstarted workout, check/uncheck an exact set, log only
+  supplied actuals, complete an exercise, skip/restore/add/swap/edit an exercise, finish
+  or reopen a session. Protected rest, finished and logged records are not overwritten.
+- Nutrition: plan new recipes in empty slots for one day (today through seven days
+  ahead); log/unlog a unique meal; record a new named meal with explicitly supplied
+  nutrition or no nutrition values. No saved-library changes, recipe replacement,
+  deletion, or estimated nutrition.
+- Combined workflows: two to four independent changes, no more than one per authorized
+  domain, previewed together and persisted in one conditional native-document PATCH.
+  No dependent actions, arbitrary batch writes, provider guesses, or wellness writes.
+- Each preview is five minutes, bound to the exact plan, account, provider, local date,
+  and permission revision. A fresh explicit conversational confirmation is required;
+  the server cannot independently verify the conversation or the user's affirmative
+  reply. Revocation is checked before commit; a write already in flight may finish.
+- Tests use synthetic fixtures and intercepted HTTP. Live owner tests on both clients
+  are still required before promotion. The original 12.5.1 grocery live test is pending.
+
+The native workout/nutrition planners are isolated copies of the pure Basecamp native
+action planners, with narrow input/output adapters. No provider calls or extra permissions.

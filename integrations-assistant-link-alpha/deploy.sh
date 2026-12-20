@@ -100,4 +100,4 @@ node integrations-assistant-link-alpha/smoke.mjs
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$WRITE_ROLE" --condition="expression=$READ_CONDITION,title=BasecampAssistantWriteDefaultDatabase" --quiet >/dev/null
 echo "Existing confirmed-action update role verified; no additional permissions or live planner changes."
 echo "ALPHA MCP URL: $URL/mcp"
-echo "Existing Life and read grants remain valid. Reconnect with the new grocery scope; separately opt in to grocery access and expanded tasks."
+echo "Existing grants remain valid. Recreate both connectors once for new Fitness and Nutrition scopes; opt in separately to each action domain and combined workflows."
