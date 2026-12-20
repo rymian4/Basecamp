@@ -96,3 +96,41 @@ test('12.4.2 consent cannot authorize richer reads; existing basecamp:read clien
  assert.deepEqual((await f.oauth.access(tokens.access_token)).status.selectedCategories,['fitness']);
  await f.oauth.access(b.tokens.access_token);
 });
+test('management edits legacy live grants in place; tokens, expiry and independent provider preserved',async()=>{
+ const f=fixture(),a=await f.connect('chatgpt',owner,['life','fitness']),b=await f.connect('claude',owner,['fitness']);
+ const legacy=[...f.data.values()].find(r=>r.value.provider==='chatgpt'&&r.value.accessHash).value;
+ delete legacy.permissionRevision;
+ const first=(await f.oauth.status(owner)).find(c=>c.provider==='chatgpt');
+ assert.match(first.permissionRevision,/^[A-Za-z0-9_-]{43}$/);
+ const request={provider:'chatgpt',categories:['nutrition'],expectedRevision:first.permissionRevision,approved:true,consentVersion:3};
+ const refresh=await f.oauth.token({client_id:a.req.client_id,grant_type:'refresh_token',refresh_token:a.tokens.refresh_token,resource:RESOURCE});
+ assert.equal((await f.oauth.status(owner))[0].permissionRevision,first.permissionRevision);
+ const updated=await f.oauth.editPermissions(owner,request);
+ assert.deepEqual(updated.categories,['nutrition']);assert.equal(updated.expiresAt,first.expiresAt);assert.notEqual(updated.permissionRevision,first.permissionRevision);
+ assert.deepEqual((await f.oauth.access(refresh.access_token)).status.selectedCategories,['nutrition']);
+ assert.deepEqual((await f.oauth.access(b.tokens.access_token)).status.selectedCategories,['fitness']);
+ const refreshed=await f.oauth.token({client_id:a.req.client_id,grant_type:'refresh_token',refresh_token:refresh.refresh_token,resource:RESOURCE});
+ assert.deepEqual((await f.oauth.access(refreshed.access_token)).status.selectedCategories,['nutrition']);
+ assert.doesNotMatch(JSON.stringify(updated),/fixture-owner|owner@example|accessHash|refreshHash|client|authTime/);
+ await assert.rejects(f.oauth.editPermissions(owner,request),error('stale_connection'));
+});
+test('permission edits reject unknown, zero, duplicate, unapproved, wrong revision, disconnected and other-account changes',async()=>{
+ const f=fixture(),a=await f.connect('chatgpt',owner,['life']);
+ const first=(await f.oauth.status(owner))[0],request={provider:'chatgpt',categories:['life','fitness'],expectedRevision:first.permissionRevision,approved:true,consentVersion:3};
+ for(const x of [{provider:'constructor'},{categories:[]},{categories:['life','life']},{categories:['private']},{approved:false},{expectedRevision:'wrong'},{consentVersion:2}])await assert.rejects(f.oauth.editPermissions(owner,{...request,...x}),error('invalid_request'));
+ await assert.rejects(f.oauth.editPermissions(other,request),error('stale_connection'));assert.deepEqual((await f.oauth.access(a.tokens.access_token)).status.selectedCategories,['life']);
+ const noChange=await f.oauth.editPermissions(owner,{...request,categories:['life']});assert.equal(noChange.permissionRevision,first.permissionRevision);
+ const results=await Promise.allSettled([f.oauth.editPermissions(owner,request),f.oauth.editPermissions(owner,{...request,categories:['wellness']})]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal(results.find(x=>x.status==='rejected').reason.code,'stale_connection');
+ const current=(await f.oauth.status(owner))[0];await f.oauth.disconnect(owner,'chatgpt');await assert.rejects(f.oauth.editPermissions(owner,{...request,expectedRevision:current.permissionRevision}),error('stale_connection'));
+ await assert.rejects(f.oauth.access(a.tokens.access_token),error('invalid_token'));
+});
+test('stale permission editor cannot change a reconnected or disabled grant',async()=>{
+ const f=fixture(),a=await f.connect('chatgpt',owner,['life']);
+ const first=(await f.oauth.status(owner))[0],request={provider:'chatgpt',categories:['fitness'],expectedRevision:first.permissionRevision,approved:true,consentVersion:3};
+ const req=await f.approve('chatgpt',owner,['life'],f.start('chatgpt',a.req.client_id)),b=await f.oauth.token(req);
+ const current=(await f.oauth.status(owner))[0];assert.notEqual(first.permissionRevision,current.permissionRevision);
+ await assert.rejects(f.oauth.editPermissions(owner,request),error('stale_connection'));
+ f.disabled.add(owner.uid);await assert.rejects(f.oauth.editPermissions(owner,{...request,expectedRevision:current.permissionRevision}),error('stale_connection'));
+ await assert.rejects(f.oauth.access(b.access_token),error('invalid_token'));
+});

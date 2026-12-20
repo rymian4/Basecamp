@@ -1,5 +1,5 @@
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-export const VERSION='12.4.3',ISSUER='https://basecamp-ai-link-252782198398.web.app',API='https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink',RESOURCE=API+'/mcp',RESOURCE_METADATA=API+'/.well-known/oauth-protected-resource/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:read',CONSENT_VERSION=3;
+export const VERSION='12.4.4',ISSUER='https://basecamp-ai-link-252782198398.web.app',API='https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink',RESOURCE=API+'/mcp',RESOURCE_METADATA=API+'/.well-known/oauth-protected-resource/mcp',APP='https://rymian4.github.io',LINK_PAGE=APP+'/Basecamp/assistant-link-alpha.html',SCOPE='basecamp:read',CONSENT_VERSION=3;
 export const CALLBACKS=Object.freeze({chatgpt:'https://chatgpt.com/connector_platform_oauth_redirect',claude:'https://claude.ai/api/mcp/auth_callback'});
 export const CATEGORIES=Object.freeze(['life','fitness','nutrition','wellness']);
 const DAY=86400000,ACCESS=600000,LINK=30*DAY,REQUEST=10*60000,CODE=2*60000;
@@ -34,6 +34,10 @@ export function createOAuth({key,store,identity,clock=Date.now}){
  const request=id=>{const r=unpack(id,'request');if(!r||r.scope!==SCOPE||r.consentVersion!==CONSENT_VERSION||!word(r.nonce)||!Object.hasOwn(CALLBACKS,r.provider))fail('invalid_request');return r};
  const redirect=(r,params)=>{const u=new URL(CALLBACKS[r.provider]);for(const [k,v] of Object.entries({...params,state:r.state,iss:ISSUER}))u.searchParams.set(k,v);return u.href};
  const isActive=async g=>g&&!g.revoked&&g.scope===SCOPE&&g.audience===RESOURCE&&g.consentVersion===CONSENT_VERSION&&validCategories(g.categories)&&g.categories.length>0&&g.exp>clock()&&await identity.active(g.uid,g.authTime);
+ // An opaque revision binds the editor to the same grant and permissions. Legacy
+ // v3 grants get a stable derivation; token refresh never changes this revision.
+ const revision=g=>word(g.permissionRevision)?g.permissionRevision:createHmac('sha256',key).update(JSON.stringify(['legacy-permissions',g.id,g.client,g.authTime,g.exp,g.categories])).digest('base64url');
+ const connection=(provider,g)=>({provider,linked:!!g,categories:g?[...g.categories]:[],...(g?{expiresAt:g.exp,permissionRevision:revision(g)}:{})});
  const mint=(g)=>{
   const access=sign('access',{id:g.id,nonce:nonce(),exp:Math.min(clock()+ACCESS,g.exp)});
   const refresh=sign('refresh',{id:g.id,nonce:nonce(),exp:g.exp});
@@ -78,7 +82,7 @@ export function createOAuth({key,store,identity,clock=Date.now}){
     const key='code/'+code.id,row=await store.read(key),r=row?.value;
     if(!r||r.scope!==SCOPE||r.consentVersion!==CONSENT_VERSION||!validCategories(r.categories)||!r.categories.length||r.used||r.exp<=clock()||r.provider!==c.provider||r.client!==q.client_id||!equal(r.codeHash,hash(q.code))||!equal(r.challenge,hash(q.code_verifier))||!await identity.active(r.uid,r.authTime))fail('invalid_grant');
     if(!await store.write(key,{used:true,exp:r.exp},row.generation))fail('invalid_grant');
-    const g={id:grantId(r.uid,r.provider),uid:r.uid,authTime:r.authTime,provider:r.provider,client:r.client,categories:r.categories,consentVersion:CONSENT_VERSION,scope:SCOPE,audience:RESOURCE,exp:clock()+LINK,revoked:false};
+    const g={id:grantId(r.uid,r.provider),uid:r.uid,authTime:r.authTime,provider:r.provider,client:r.client,categories:r.categories,permissionRevision:nonce(),consentVersion:CONSENT_VERSION,scope:SCOPE,audience:RESOURCE,exp:clock()+LINK,revoked:false};
     const next=mint(g);
     if(!await store.write('grant/'+g.id,next.record,r.expectedGeneration))fail('invalid_grant');
     return next.reply
@@ -99,7 +103,21 @@ export function createOAuth({key,store,identity,clock=Date.now}){
    return {uid:g.uid,status:{version:VERSION,provider:g.provider,accountLinked:true,selectedCategories:[...g.categories],permissions:[SCOPE],realDataEnabled:true,writesEnabled:false,notice:'Live read-only alpha. Only explicitly selected categories may be retrieved.'}}
   },
   async status(who){
-   const result=[];for(const provider of Object.keys(CALLBACKS)){const row=await store.read(grantKey(who.uid,provider)),g=row?.value;const linked=!!(g&&g.uid===who.uid&&await isActive(g));result.push({provider,linked,categories:linked?g.categories:[]})}return result
+   const result=[];for(const provider of Object.keys(CALLBACKS)){const row=await store.read(grantKey(who.uid,provider)),g=row?.value;const linked=!!(g&&g.uid===who.uid&&await isActive(g));result.push(connection(provider,linked?g:null))}return result
+  },
+  async editPermissions(who,{provider,categories,expectedRevision,approved,consentVersion}){
+   // This is an authenticated browser management action only, never an MCP tool.
+   if(!Object.hasOwn(CALLBACKS,provider)||!validCategories(categories)||!categories.length||!word(expectedRevision)||approved!==true||consentVersion!==CONSENT_VERSION)fail();
+   const canonical=CATEGORIES.filter(c=>categories.includes(c)),key=grantKey(who.uid,provider);
+   for(let n=0;n<4;n++){
+    const row=await store.read(key),g=row?.value;
+    if(!g||g.uid!==who.uid||g.provider!==provider||!await isActive(g)||!equal(revision(g),expectedRevision))fail('stale_connection',409);
+    if(canonical.length===g.categories.length&&canonical.every(c=>g.categories.includes(c)))return connection(provider,g);
+    const updated={...g,categories:canonical,permissionRevision:nonce()};
+    // CAS preserves concurrent token rotations, rejects intervening edits/reconnects.
+    if(await store.write(key,updated,row.generation))return connection(provider,updated);
+   }
+   fail('temporarily_unavailable',503)
   },
   async disconnect(who,provider){
    if(!Object.hasOwn(CALLBACKS,provider))fail();

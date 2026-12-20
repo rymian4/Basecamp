@@ -5,7 +5,8 @@ const ROOT=path.resolve(__dirname,'..');
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
  try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));let consent;
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));let consent,permissionWrite,disconnectWrite;
+ const linked=[{provider:"chatgpt",linked:true,categories:["fitness"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"a".repeat(43)},{provider:"claude",linked:true,categories:["life"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"b".repeat(43)}];
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url()),p=u.pathname;
   if(u.origin==='https://rymian4.github.io'&&p.startsWith('/Basecamp/assistant-link-alpha.')){
@@ -18,6 +19,9 @@ const ROOT=path.resolve(__dirname,'..');
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
    let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',realDataEnabled:true,consentVersion:3};
    if(p==='/basecampAssistantLink/link/decide'){consent=r.request().postDataJSON();body={redirect:'https://claude.ai/api/mcp/auth_callback?code=example&state=fixture&iss=https%3A%2F%2Fbasecamp-ai-link-252782198398.web.app'}}
+   if(p==='/basecampAssistantLink/link/status')body={connections:linked};
+   if(p==='/basecampAssistantLink/link/permissions'){permissionWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===permissionWrite.provider);linked[i]={...linked[i],categories:permissionWrite.categories,permissionRevision:'c'.repeat(43)};body={connection:linked[i]}}
+   if(p==='/basecampAssistantLink/link/disconnect'){disconnectWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===disconnectWrite.provider);linked[i]={provider:disconnectWrite.provider,linked:false,categories:[]};body={revoked:true,provider:disconnectWrite.provider}}
    return r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)})
   }
   if(u.hostname==='claude.ai')return r.fulfill({contentType:'text/html',body:'<p>Fixture callback</p>'});
@@ -36,5 +40,41 @@ const ROOT=path.resolve(__dirname,'..');
  assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','wellness'],consentVersion:3});
  assert.deepEqual(errors,[]);
  console.log('Mobile consent UI fixture passed.');
+ // Separate trusted management view, no auth or planner state from sandbox.
+ await page.goto('https://rymian4.github.io/Basecamp/assistant-link-alpha.html?from=integrations');
+ await page.getByRole('button',{name:'Continue with Google'}).click();
+ await page.getByRole('heading',{name:'Your connections'}).waitFor({timeout:5000});
+ assert.equal(await page.locator('html').evaluate(e=>e.scrollWidth<=innerWidth),true);
+ assert.equal(await page.locator('#return-link').getAttribute('href'),'./integrations-alpha/#connections');
+ const card=page.locator('.provider').filter({has:page.getByRole('heading',{name:'ChatGPT',exact:true})});
+ await card.getByRole('button',{name:'Manage permissions'}).click();
+ assert.equal(await card.locator('input:checked').count(),1);
+ assert.equal(await card.getByRole('button',{name:'Save permissions'}).isDisabled(),true);
+ await card.getByRole('checkbox',{name:/^Fitness /}).uncheck();
+ assert.equal(await card.getByRole('button',{name:'Save permissions'}).isDisabled(),true);
+ await card.getByLabel('Life & tasks',{exact:false}).check();
+ await card.getByRole('button',{name:'Cancel',exact:true}).click();
+ assert.equal(permissionWrite,undefined);
+ await card.getByRole('button',{name:'Manage permissions'}).click();
+ assert.equal(await card.getByRole('checkbox',{name:/^Fitness /}).isChecked(),true);
+ await card.getByLabel('Life & tasks',{exact:false}).check();
+ page.once('dialog',d=>d.accept());
+ await card.getByRole('button',{name:'Save permissions'}).click();
+ await page.getByText('ChatGPT permissions updated.').waitFor();
+ assert.deepEqual(permissionWrite,{provider:'chatgpt',categories:['life','fitness'],expectedRevision:'a'.repeat(43),approved:true,consentVersion:3});
+ assert.equal(await card.locator('.permission-chip').count(),2);
+ const claude=page.locator('.provider').filter({has:page.getByRole('heading',{name:'Claude',exact:true})});
+ assert.equal(await claude.locator('.permission-chip').textContent(),'Life & tasks');
+ page.once('dialog',d=>d.accept());
+ await claude.getByRole('button',{name:'Disconnect'}).click();
+ await page.getByText('Claude disconnected.').waitFor();
+ assert.deepEqual(disconnectWrite,{provider:'claude'});
+ assert.equal(await claude.locator('.connection-state').textContent(),'Not connected');
+ assert.equal(await card.locator('.permission-chip').count(),2);
+ await page.getByRole('button',{name:'Sign out'}).click();
+ await page.getByRole('heading',{name:'Sign in to Basecamp'}).waitFor();
+ assert.equal(await page.locator('#connections').isVisible(),false);
+ assert.deepEqual(errors,[]);
+ console.log('Mobile assistant management fixture passed.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

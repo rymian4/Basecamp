@@ -5,7 +5,7 @@ import {FRAME_PERMISSIONS} from '../releases/6.1.10/alpha-sandbox.js';
 import {mountReleaseNotes} from '../releases/6.1.10/release-notes.js';
 import {readPlanner,equal,proposedPlanner} from '../releases/6.1.10/alpha-sync.js';
 import {encodePlanner} from '../releases/6.1.10/alpha-codec.js';
-import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.3.3';
+import {activeProfile,selectProfile,createConnectionService,addIntegrationSettings} from './connections.mjs?v=12.4.4';
 import {createAlphaSession} from './store.mjs';
 import {mountIntegrationPanel} from './panel.mjs?v=12.3.1';
 import {createCalendarStore} from './calendars.mjs';
@@ -39,6 +39,7 @@ const saveStatus=t=>{by('demo-save').textContent=t};
 function fail(t='The Alpha test planner could not open. Reload or reset this test profile in Alpha test details.'){failed=true;ready=false;frame?.remove();port?.close();by('preview').hidden=true;by('demo-status').hidden=false;by('demo-status').textContent=t;}
 function reset(){if(confirm('Reset this Alpha test profile and its test connections? Other profiles and production stay unchanged.')){demo.reset();location.reload()}}
 by('demo-reset-details').onclick=reset;by('alpha-open').onclick=()=>integrations.open();
+if(location.hash==='#connections'){history.replaceState(null,'',location.pathname+location.search);integrations.open();}
 by('demo-done').onclick=()=>by('activity-dialog').close();
 by('demo-personalize').onclick=()=>{by('activity-dialog').close();integrations.open()};
 by('demo-ai-done').onclick=()=>{by('demo-ai-dialog').close();by('demo-answer').textContent='';by('demo-answer').hidden=true;answerKind='';port?.postMessage({type:'focus'})};
@@ -79,6 +80,7 @@ window.addEventListener('message',event=>{
   if(msg.type==='calendar-open'&&Object.keys(msg).length===1){calendars.open();return}
   if(msg.type==='calendar-open'&&Object.keys(msg).length===2){const route=validateCalendarRoute(msg.route);if(route)calendars.open('live',route);return}
   if(msg.type==='integrations-open'&&Object.keys(msg).length===1){integrations.open();return}
+  if(msg.type==='assistant-settings-open'&&Object.keys(msg).length===1){location.assign('../assistant-link-alpha.html?from=integrations');return}
   if(msg.type==='demo-open'){reset();return}
   if(msg.type==='automation-tip-dismiss'&&Object.keys(msg).length===1){demo.device.setItem('automation-tip','dismissed');syncAutomation();return}
   if(msg.type==='automations-open'&&Object.keys(msg).length===1){by('demo-automations-dialog').showModal();return}
@@ -95,9 +97,10 @@ async function open(){
  try{const data=demo.read()||demo.start();planner=readPlanner({exists:()=>true,metadata:{fromCache:false,hasPendingWrites:false},data:()=>({data})});
   const response=await fetch('../planner-6.1.10.json',{credentials:'omit',redirect:'error'});if(!response.ok)throw Error();
   const html=addIntegrationSettings(await releaseEditor(await response.text()));
-  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.4.0 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
+  frame=document.createElement('iframe');frame.title='Basecamp Alpha 12.4.4 sandbox planner';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox',FRAME_PERMISSIONS);frame.srcdoc=html;by('preview').append(frame);
   setTimeout(()=>{if(!ready&&!failed)fail()},25000);
  }catch{fail()}
 }
 void open();
+
 

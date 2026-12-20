@@ -88,4 +88,4 @@ URL="https://us-central1-$PROJECT.cloudfunctions.net/basecampAssistantLink"
 for i in {1..12}; do if curl -fsS --max-time 8 "$URL/healthz" | jq -e ' .routing == "direct-functions" ' >/dev/null; then break; fi; sleep 5; done
 node integrations-assistant-link-alpha/smoke.mjs
 echo "ALPHA MCP URL: $URL/mcp"
-echo "Fresh owner sign-in and explicit module consent are required. Existing 12.4.1 grants must reconnect."
+echo "Existing 12.4.3 grants remain valid. Sign in to Integrations Alpha settings to manage permissions."

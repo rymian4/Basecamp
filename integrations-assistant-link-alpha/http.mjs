@@ -2,7 +2,7 @@ import {createMcpHandler,McpServer} from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import {APP,ISSUER,RESOURCE,RESOURCE_METADATA,SCOPE,VERSION,OAuthError,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 const MAX=16*1024;
-const browserRoutes=new Set(['/link/context','/link/decide','/link/status','/link/disconnect']);
+const browserRoutes=new Set(['/link/context','/link/decide','/link/status','/link/disconnect','/link/permissions']);
 const allowedOrigins=new Set([APP,'https://chatgpt.com','https://claude.ai',ISSUER]);
 const headers={'cache-control':'private, no-store','pragma':'no-cache','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const challenge='Bearer resource_metadata="'+RESOURCE_METADATA+'", scope="'+SCOPE+'"';
@@ -79,6 +79,7 @@ export function createHandler({oauth,identity,reader}){
     if(path==='/link/context'){fields(b,['request']);return send(res,200,await oauth.context(b.request,who))}
     if(path==='/link/decide'){fields(b,['request','approved','categories','consentVersion']);return send(res,200,await oauth.decide(b.request,who,b.approved,b.categories,b.consentVersion))}
     if(path==='/link/status'){fields(b,[]);return send(res,200,{connections:await oauth.status(who)})}
+    if(path==='/link/permissions'){fields(b,['provider','categories','expectedRevision','approved','consentVersion']);return send(res,200,{connection:await oauth.editPermissions(who,b)})}
     if(path==='/link/disconnect'){fields(b,['provider']);return send(res,200,await oauth.disconnect(who,b.provider))}
    }
    return send(res,404,{error:'not_found'})

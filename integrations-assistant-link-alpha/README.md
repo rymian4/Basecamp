@@ -1,13 +1,14 @@
-# Alpha 12.4.3 — richer live read-only owner integration
+# Alpha 12.4.4 — connected assistant management
 
 ChatGPT and Claude share one MCP backend:
 https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp
 
-This upgrades only the isolated 12.4.2 function, management/consent page, and static
-OAuth issuer. Production 6.1.15, native planner and demo endpoints are untouched.
+This upgrades the isolated 12.4.3 function, management/consent page, static OAuth
+issuer and Integrations Alpha settings entry. Production 6.1.15 and synthetic
+demo endpoints are untouched. Existing 12.4.3 links remain valid (consent version 3).
 
 ## Permissions and scope
-- Fresh PKCE OAuth consent under `basecamp:read` (consent version 3) is
+- PKCE OAuth consent under `basecamp:read` (consent version 3) is
   mandatory. Version 2 grants, codes and pending authorizations cannot acquire
   expanded read access. Existing registered `basecamp:read` client IDs remain
   valid; reconnect each provider and select categories again. Old
@@ -49,6 +50,13 @@ OAuth issuer. Production 6.1.15, native planner and demo endpoints are untouched
   records or raw tokens. Dedicated service account retains narrow Firebase Auth
   lookup, isolated Storage object access, isolated signing secret access.
 
+## Connection management
+- Open the Integrations Alpha planner, then **Settings → Integrations → Connected assistants** (also available in the Connections · Alpha sheet). The trusted settings document opens at top level; its return link reopens the connection sheet. The isolated sample planner does not receive real user IDs, auth state or records.
+- Verify the existing Basecamp owner via Google sign-in. View provider status, allowed categories and expiration. Edit one provider’s categories with explicit approval; at least one module is required or disconnect instead.
+- Authenticated browser-only `/link/permissions` checks the owner, consent version and opaque permission revision, then uses optimistic compare-and-swap on the existing isolated grant record. Refresh rotations preserve permission revisions; concurrent edits, disconnects and reauthorizations cannot silently overwrite reviewed grants. The live grant is consulted before and after reads. No MCP write or planner-data mutation is exposed. No new IAM.
+- Existing OAuth categories may be changed without re-registering or reauthorizing the provider. Expiry does not extend. Old data already returned to assistants is not deleted. No new data fields or consent-version bump in this release.
+- Disconnected providers can be connected from the assistant with the copyable existing MCP URL. No simulated account linkage.
+
 ## Deployment and live verification
 ```sh
 bash integrations-assistant-link-alpha/deploy.sh
@@ -58,9 +66,11 @@ owner UID across five personal sync jobs, IAM roles/conditions, then deploys onl
 the isolated function and site. It tests public discovery and both registration
 and consent redirects with no personal data retrieved.
 
-Reconnect existing OAuth + DCR connectors (same scope `basecamp:read`). For
-each, select only Fitness and check that requesting Life fails; reauthorize
-with desired categories. Use "Check my secure Basecamp connection",
+Existing 12.4.3 OAuth + DCR connections should remain connected. First view both
+connections in Integrations Alpha settings, then edit one provider to Fitness
+only and check that requesting Life fails. Restore desired categories and
+verify the other provider remains unchanged. Reconnect only if expired or
+disconnected. Use "Check my secure Basecamp connection",
 "Read my Basecamp workout for today including recorded actuals", and
 "Summarize my Basecamp wellness over the last seven days". Compare results
 against the app. Refresh the connector tool list or use a new chat if needed.
