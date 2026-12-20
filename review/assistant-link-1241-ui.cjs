@@ -6,7 +6,7 @@ const ROOT=path.resolve(__dirname,'..');
  try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));let consent,permissionWrite,disconnectWrite;
- const linked=[{provider:"chatgpt",linked:true,categories:["fitness"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"a".repeat(43),writeEligible:true,writeLife:false,groceryEligible:true,writeGroceries:false,expandedTasks:false,fitnessEligible:true,nutritionEligible:true,writeFitness:false,writeNutrition:false,workflows:false},{provider:"claude",linked:true,categories:["life"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"b".repeat(43),writeEligible:false,writeLife:false,groceryEligible:false,writeGroceries:false,expandedTasks:false,fitnessEligible:false,nutritionEligible:false,writeFitness:false,writeNutrition:false,workflows:false}];
+ const linked=[{provider:"chatgpt",linked:true,categories:["fitness"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"a".repeat(43),writeEligible:true,writeLife:false,groceryEligible:true,writeGroceries:false,expandedTasks:false,fitnessEligible:true,nutritionEligible:true,writeFitness:false,writeNutrition:false,workflows:false,profileEligible:true,goalsEligible:true,writeProfile:false,writeGoals:false},{provider:"claude",linked:true,categories:["life"],expiresAt:Date.parse("2030-01-01T00:00:00Z"),permissionRevision:"b".repeat(43),writeEligible:false,writeLife:false,groceryEligible:false,writeGroceries:false,expandedTasks:false,fitnessEligible:false,nutritionEligible:false,writeFitness:false,writeNutrition:false,workflows:false,profileEligible:true,goalsEligible:true,writeProfile:false,writeGoals:false}];
  await page.route('**/*',async r=>{
   const u=new URL(r.request().url()),p=u.pathname;
   if(u.origin==='https://rymian4.github.io'&&p.startsWith('/Basecamp/assistant-assets/')){const filename=p.split('/').pop();if(['chatgpt.svg','claude.svg'].includes(filename))return r.fulfill({contentType:'image/svg+xml',body:fs.readFileSync(path.join(ROOT,'assistant-assets',filename))});}
@@ -18,11 +18,11 @@ const ROOT=path.resolve(__dirname,'..');
   if(u.origin==='https://us-central1-basecamp-app-beta.cloudfunctions.net'&&p.startsWith('/basecampAssistantLink/link/')){
    const headers={'access-control-allow-origin':'https://rymian4.github.io','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization, content-type'};
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
-   let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',accountMode:'confirmed',timeZone:'America/Denver',realDataEnabled:true,consentVersion:3,writeOffered:true,writeConsentVersion:1,groceryOffered:true,expandedConsentVersion:1,fitnessOffered:true,nutritionOffered:true,domainConsentVersion:1};
+   let body={provider:'claude',account:'fixture@example.invalid',categories:['life','fitness','nutrition','wellness'],scope:'basecamp:read',accountMode:'confirmed',timeZone:'America/Denver',realDataEnabled:true,consentVersion:3,writeOffered:true,writeConsentVersion:1,groceryOffered:true,expandedConsentVersion:1,fitnessOffered:true,nutritionOffered:true,profileOffered:true,goalsOffered:true,setupConsentVersion:1,domainConsentVersion:1};
    if(p==='/basecampAssistantLink/link/decide'){consent=r.request().postDataJSON();body={redirect:'https://claude.ai/api/mcp/auth_callback?code=example&state=fixture&iss=https%3A%2F%2Fbasecamp-ai-link-252782198398.web.app'}}
    if(p==='/basecampAssistantLink/link/status')body={connections:linked};
-   if(p==='/basecampAssistantLink/link/permissions'){permissionWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===permissionWrite.provider);linked[i]={...linked[i],categories:permissionWrite.categories,writeLife:permissionWrite.writeLife,expandedTasks:permissionWrite.expandedTasks,writeGroceries:permissionWrite.writeGroceries,writeFitness:permissionWrite.writeFitness,writeNutrition:permissionWrite.writeNutrition,workflows:permissionWrite.workflows,permissionRevision:'c'.repeat(43)};body={connection:linked[i]}}
-   if(p==='/basecampAssistantLink/link/disconnect'){disconnectWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===disconnectWrite.provider);linked[i]={provider:disconnectWrite.provider,linked:false,categories:[],writeEligible:false,writeLife:false,groceryEligible:false,writeGroceries:false,expandedTasks:false,fitnessEligible:false,nutritionEligible:false,writeFitness:false,writeNutrition:false,workflows:false};body={revoked:true,provider:disconnectWrite.provider}}
+   if(p==='/basecampAssistantLink/link/permissions'){permissionWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===permissionWrite.provider);linked[i]={...linked[i],categories:permissionWrite.categories,writeLife:permissionWrite.writeLife,expandedTasks:permissionWrite.expandedTasks,writeGroceries:permissionWrite.writeGroceries,writeFitness:permissionWrite.writeFitness,writeNutrition:permissionWrite.writeNutrition,writeProfile:permissionWrite.writeProfile,writeGoals:permissionWrite.writeGoals,workflows:permissionWrite.workflows,permissionRevision:'c'.repeat(43)};body={connection:linked[i]}}
+   if(p==='/basecampAssistantLink/link/disconnect'){disconnectWrite=r.request().postDataJSON();const i=linked.findIndex(c=>c.provider===disconnectWrite.provider);linked[i]={provider:disconnectWrite.provider,linked:false,categories:[],writeEligible:false,writeLife:false,groceryEligible:false,writeGroceries:false,expandedTasks:false,fitnessEligible:false,nutritionEligible:false,writeFitness:false,writeNutrition:false,workflows:false,profileEligible:true,goalsEligible:true,writeProfile:false,writeGoals:false};body={revoked:true,provider:disconnectWrite.provider}}
    return r.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify(body)})
   }
   if(u.hostname==='claude.ai')return r.fulfill({contentType:'text/html',body:'<p>Fixture callback</p>'});
@@ -36,9 +36,10 @@ const ROOT=path.resolve(__dirname,'..');
  await page.getByRole('button',{name:'Authorize access'}).click();
  await page.getByText('Select at least one module to authorize.').waitFor();assert.equal(consent,undefined);
  await page.locator('#calendar-zone').fill('America/New_York');await page.getByLabel('Life & tasks',{exact:false}).check();assert.equal(await page.locator('#write-consent').isDisabled(),false);await page.locator('#write-consent').check();await page.locator('#expanded-consent').check();assert.equal(await page.locator('#grocery-consent').isDisabled(),true);await page.getByRole('checkbox',{name:/^Nutrition /}).check();await page.locator('#grocery-consent').check();await page.locator('#nutrition-consent').check();await page.locator('#workflow-consent').check();await page.getByLabel('Health & wellness',{exact:false}).check();
+ assert.equal(await page.locator('#profile-consent').isDisabled(),true);await page.locator('input[value=profile]').check();await page.locator('#profile-consent').check();assert.equal(await page.locator('#goals-consent').isDisabled(),true);
  await page.getByRole('button',{name:'Authorize access'}).click();
  await page.waitForURL(url=>url.origin==='https://claude.ai'&&url.pathname==='/api/mcp/auth_callback',{timeout:10000});
- assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','nutrition','wellness'],consentVersion:3,writeLife:true,writeConsentVersion:1,expandedTasks:true,writeGroceries:true,expandedConsentVersion:1,writeFitness:false,writeNutrition:true,workflows:true,domainConsentVersion:1,timeZone:'America/New_York'});
+ assert.deepEqual(consent,{request:'fixture',approved:true,categories:['life','nutrition','wellness','profile'],consentVersion:3,writeLife:true,writeConsentVersion:1,expandedTasks:true,writeGroceries:true,expandedConsentVersion:1,writeFitness:false,writeNutrition:true,writeProfile:true,writeGoals:false,workflows:true,setupConsentVersion:1,domainConsentVersion:1,timeZone:'America/New_York'});
  assert.deepEqual(errors,[]);
  console.log('Mobile consent UI fixture passed.');
  // Separate trusted management view, no auth or planner state from sandbox.
@@ -60,11 +61,12 @@ const ROOT=path.resolve(__dirname,'..');
  assert.equal(await card.getByRole('checkbox',{name:/^Fitness /}).isChecked(),true);
  await card.getByLabel('Life & tasks',{exact:false}).check();
  await card.getByRole('checkbox',{name:/^Allow Life actions/}).check();await card.getByRole('checkbox',{name:/^Allow expanded task/}).check();assert.equal(await card.getByRole('checkbox',{name:/^Allow grocery access/}).isDisabled(),true);await card.getByRole('checkbox',{name:/^Nutrition /}).check();await card.getByRole('checkbox',{name:/^Allow grocery access/}).check();await card.locator('[data-fitness]').check();await card.locator('[data-nutrition]').check();await card.locator('[data-workflow]').check();
+ await card.locator('input[value=goals]').check();await card.locator('[data-goals]').check();assert.equal(await card.locator('[data-profile]').isDisabled(),true);
  page.once('dialog',d=>d.accept());
  await card.getByRole('button',{name:'Save permissions'}).click();
  await page.getByText('ChatGPT permissions updated.').waitFor();
- assert.deepEqual(permissionWrite,{provider:'chatgpt',categories:['life','fitness','nutrition'],expectedRevision:'a'.repeat(43),approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1,expandedTasks:true,writeGroceries:true,expandedConsentVersion:1,writeFitness:true,writeNutrition:true,workflows:true,domainConsentVersion:1});
- assert.equal(await card.locator('.permission-chip').count(),3);await card.getByText(/Actions with confirmation · Expires/).waitFor();
+ assert.deepEqual(permissionWrite,{provider:'chatgpt',categories:['life','fitness','nutrition','goals'],expectedRevision:'a'.repeat(43),approved:true,consentVersion:3,writeLife:true,writeConsentVersion:1,expandedTasks:true,writeGroceries:true,expandedConsentVersion:1,writeFitness:true,writeNutrition:true,writeProfile:false,writeGoals:true,workflows:true,setupConsentVersion:1,domainConsentVersion:1});
+ assert.equal(await card.locator('.permission-chip').count(),4);await card.getByText(/Actions with confirmation · Expires/).waitFor();
  const claude=page.locator('.provider').filter({has:page.getByRole('heading',{name:'Claude',exact:true})});
  assert.equal(await claude.locator('.permission-chip').textContent(),'Life & tasks');
  page.once('dialog',d=>d.accept());
@@ -72,7 +74,7 @@ const ROOT=path.resolve(__dirname,'..');
  await page.getByText('Claude disconnected.').waitFor();
  assert.deepEqual(disconnectWrite,{provider:'claude'});
  assert.equal(await claude.locator('.connection-state').textContent(),'Not connected');
- assert.equal(await card.locator('.permission-chip').count(),3);
+ assert.equal(await card.locator('.permission-chip').count(),4);
  await page.getByRole('button',{name:'Sign out'}).click();
  await page.getByRole('heading',{name:'Sign in to Basecamp'}).waitFor();
  assert.equal(await page.locator('#connections').isVisible(),false);

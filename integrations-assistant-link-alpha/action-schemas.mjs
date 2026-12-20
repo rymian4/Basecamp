@@ -23,3 +23,7 @@ export const nutritionOptions=[
  ...['log_meal','unlog_meal'].map(t=>z.strictObject({type:z.literal(t),date,target:title})),
  z.strictObject({type:z.literal('log_new_meal'),date,name:title,mealType,nutrition:macros})
 ];
+
+import {PROFILE,MULTI,GOALS} from './setup-actions.mjs';
+export const profileOptions=z.union(Object.entries(PROFILE).map(([preference,values])=>z.strictObject({type:z.literal('set_profile_preference'),preference:z.literal(preference),value:MULTI.includes(preference)?z.array(z.enum(values)).max(values.length):z.enum(values)})));
+export const goalOptions=z.union(Object.entries(GOALS).map(([goal,[unit,min,max]])=>z.strictObject({type:z.literal('set_goal'),goal:z.literal(goal),value:z.number().min(min).max(max)})));
