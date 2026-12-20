@@ -82,7 +82,7 @@ body.viewing header{padding-top:calc(5px + env(safe-area-inset-top));padding-bot
 #chat-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 9px 5px 16px;border-bottom:1px solid #cfd8e3;flex:none}
 #chat-title{font-size:15px;margin:0;letter-spacing:-.02em}
 #chat-close{display:grid;place-items:center;width:42px;height:42px;padding:0;border:none;background:transparent;color:inherit}
-#chat-close:hover{background:#7588a520}
+#chat-host iframe[hidden]{display:none!important}#native-intelligence-toggle{margin-left:auto;min-height:40px;white-space:nowrap;font-size:13px;padding:6px 9px;color:#21568e;border:1px solid #a9bed6;background:#e8f0fa;border-radius:9px}#native-intelligence-toggle[aria-pressed=true]{background:#dce7f5;border-color:#235b98}#chat-close:hover{background:#7588a520}
 #chat-host{display:flex;flex-direction:column;min-height:0;flex:1;position:relative}
 #chat-host iframe{border:0;display:block;min-height:0;width:100%;flex:1}
 #chat-notice{font-size:12px;line-height:1.4;margin:0;padding:7px 16px;background:#fff4db;color:#6d4813}
@@ -252,7 +252,7 @@ body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-laun
  <footer><button type="button" id="activity-done" class="primary">Done</button></footer>
 </dialog>
 <dialog id="chat-sheet" aria-labelledby="chat-title">
- <div id="chat-bar"><h2 id="chat-title">Intelligence</h2><button id="chat-close" type="button" aria-label="Close Intelligence" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div id="chat-bar"><h2 id="chat-title">Intelligence</h2><button id="native-intelligence-toggle" type="button" hidden aria-pressed="false">New preview</button><button id="chat-close" type="button" aria-label="Close Intelligence" autofocus><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
  <p id="chat-notice" hidden></p>
  <div id="chat-host"><div id="chat-state" role="status"><span id="chat-load"></span><button id="chat-retry" type="button" hidden>Try again</button></div></div>
 </dialog>
@@ -268,7 +268,8 @@ body[data-launching]>header #brand{font-size:20px;font-weight:750}body[data-laun
  <footer><button id="back-edit">Back</button><button id="save" class="primary">Save to Basecamp</button></footer>
 </dialog>
 <script src="./releases/6.1.15/intelligence-access.js"></script>
-<script type="module" src="./releases/6.1.15/alpha-connected.js"></script>
+<script type="module" src="./releases/6.1.15/alpha-connected-native-preview.js"></script>
 <script type="module" src="./releases/6.1.15/display-diagnostics.js"></script>
 </body>
 </html>
+

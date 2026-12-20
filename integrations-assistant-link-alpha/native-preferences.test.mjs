@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {choiceKey,validateChoices,loadChoices,saveChoices,forgetChoices} from '../integrations-alpha/intelligence-preferences.mjs';
+import {choiceKey,validateChoices,presetChoices,selectedPreset,loadChoices,saveChoices,forgetChoices} from '../integrations-alpha/intelligence-preferences.mjs';
 const choices={version:1,read:['life','fitness','wellness'],write:['life'],analysis:['fitness','wellness'],workflows:true};
 const fakeStorage=()=>{const rows=new Map();return {rows,getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)}};
 test('device choices are versioned, isolated by hashed account and removable; no live session or record persisted',async()=>{
@@ -36,4 +36,15 @@ test('conversation selection is optional, boolean and never contains conversatio
  assert.deepEqual(validateChoices({...choices,conversation:true}),{...choices,conversation:true});
  assert.equal(validateChoices({...choices,conversation:[{user:'private',assistant:'reply'}]}),null);
  assert.equal(validateChoices({...choices,conversation:true,history:[]}),null);
+});
+
+test('presets are fresh valid explicit category envelopes and custom changes are detected',()=>{
+ const full=presetChoices('full'),read=presetChoices('read'),clear=presetChoices('clear');
+ for(const [key,choice] of [['full',full],['read',read],['clear',clear]]){assert.deepEqual(validateChoices(choice),choice);assert.equal(selectedPreset(choice),key)}
+ assert.equal(full.read.length,13);assert.equal(full.write.length,12);assert.equal(full.analysis.length,4);
+ assert.ok(!full.write.includes('wellness'));assert.ok(full.read.includes('calendar'));assert.equal(full.contextPlanning,true);
+ assert.equal(selectedPreset({...full,analysis:full.analysis.filter(k=>k!=='wellness')}),null);
+ full.read.pop();assert.equal(presetChoices('full').read.length,13);
+ assert.deepEqual(read.write,[]);assert.deepEqual(read.analysis,[]);assert.equal(clear.contextPlanning,false);
+ assert.equal(presetChoices('unknown'),null);
 });

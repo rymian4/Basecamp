@@ -28,3 +28,21 @@ export function forgetChoices(storage,key){
  if(!key)return false;
  try{storage.removeItem(key);return true}catch{return false}
 }
+
+// Presets are only UI selections. The unchanged server validates literal
+// category arrays and consent for every new session.
+export function presetChoices(preset){
+ const common={version:1,workflows:false,contextPlanning:false,conversation:false};
+ if(preset==='full')return {...common,read:[...modules],write:[...writable],analysis:[...analyzable],workflows:true,contextPlanning:true,conversation:true};
+ if(preset==='read')return {...common,read:[...modules],write:[],analysis:[]};
+ if(preset==='clear')return {...common,read:[],write:[],analysis:[]};
+ return null;
+}
+export function selectedPreset(value){
+ const choice=validateChoices(value);if(!choice)return null;
+ for(const key of ['full','read','clear']){
+  const p=presetChoices(key);
+  if(['read','write','analysis'].every(k=>choice[k].length===p[k].length&&p[k].every(x=>choice[k].includes(x)))&&['workflows','contextPlanning','conversation'].every(k=>(choice[k]===true)===p[k]))return key;
+ }
+ return null;
+}
