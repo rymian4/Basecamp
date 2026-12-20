@@ -16,12 +16,14 @@ history.replaceState(null,'',location.pathname);
 let busy=false,context=null,sequence=0;
 const node=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 const button=(text,cls,run)=>{const b=node('button',cls,text);b.type='button';b.onclick=run;return b};
-const selected=scope=>[...scope.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value);
+const selected=scope=>[...scope.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value).filter(k=>Object.hasOwn(modules,k));
+const writeSelected=scope=>scope.querySelector('[data-write]')?.checked===true;
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 function syncControls(){
  for(const x of document.querySelectorAll('button,input[type=checkbox]'))x.disabled=busy||x.dataset.locked==='true';
+ for(const scope of document.querySelectorAll('#consent,.permission-editor')){const w=scope.querySelector('[data-write]');if(w){const allowed=selected(scope).includes('life')&&(scope.id!=='consent'||context?.writeOffered===true);w.disabled=busy||!allowed;if(!allowed)w.checked=false;}}
  for(const editor of document.querySelectorAll('.permission-editor')){
-  const save=editor.querySelector('button[data-save]');if(save)save.disabled=busy||!selected(editor).length||same(selected(editor),JSON.parse(editor.dataset.original||'[]'));
+  const save=editor.querySelector('button[data-save]');if(save)save.disabled=busy||!selected(editor).length||(same(selected(editor),JSON.parse(editor.dataset.original||'[]'))&&writeSelected(editor)===(editor.dataset.originalWrite==='true'));
  }
 }
 const setBusy=b=>{busy=b;syncControls()};
@@ -35,19 +37,19 @@ async function call(path,data){
  return res.json()
 }
 function validConnection(c){
- return c&&Object.hasOwn(names,c.provider)&&typeof c.linked==='boolean'&&Array.isArray(c.categories)&&new Set(c.categories).size===c.categories.length&&c.categories.every(k=>Object.hasOwn(modules,k))&&(c.linked?c.categories.length>0&&Number.isSafeInteger(c.expiresAt)&&/^[A-Za-z0-9_-]{43}$/.test(c.permissionRevision):c.categories.length===0)
+ return c&&typeof c.writeEligible==='boolean'&&typeof c.writeLife==='boolean'&&(!c.writeLife||(c.writeEligible&&c.categories?.includes('life')))&&Object.hasOwn(names,c.provider)&&typeof c.linked==='boolean'&&Array.isArray(c.categories)&&new Set(c.categories).size===c.categories.length&&c.categories.every(k=>Object.hasOwn(modules,k))&&(c.linked?c.categories.length>0&&Number.isSafeInteger(c.expiresAt)&&/^[A-Za-z0-9_-]{43}$/.test(c.permissionRevision):c.categories.length===0)
 }
 function renderConnection(c){
  const card=node('article','provider'),head=node('div','provider-head'),title=node('h3','provider-name',names[c.provider]),badge=node('span',c.linked?'connection-state connected':'connection-state',c.linked?'Connected':'Not connected');
  head.append(title,badge);card.append(head);
  if(!c.linked){card.append(node('p','small','Connect from '+names[c.provider]+' using the server URL below.'));return card}
  const expires=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.expiresAt));
- card.append(node('p','small','Read-only · Expires '+expires));
+ card.append(node('p','small',(c.writeLife?'Actions with confirmation':'Read-only')+' · Expires '+expires));
  const chips=node('div','permission-chips');for(const k of c.categories)chips.append(node('span','permission-chip',modules[k][0]));card.append(chips);
- const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);
+ const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);editor.dataset.originalWrite=String(c.writeLife);
  const manage=button('Manage permissions','secondary',()=>{
   for(const other of document.querySelectorAll('.permission-editor'))if(other!==editor){other.hidden=true;other.parentElement.querySelector('[data-manage]').setAttribute('aria-expanded','false')}
-  const open=editor.hidden;editor.hidden=!open;manage.setAttribute('aria-expanded',String(open));if(open){for(const x of editor.querySelectorAll('input'))x.checked=c.categories.includes(x.value);syncControls()}
+  const open=editor.hidden;editor.hidden=!open;manage.setAttribute('aria-expanded',String(open));if(open){for(const x of editor.querySelectorAll('input'))x.checked=x.dataset.write==='true'?c.writeLife:c.categories.includes(x.value);syncControls()}
  });
  manage.dataset.manage='true';manage.setAttribute('aria-expanded','false');
  const disconnect=button('Disconnect','danger',async()=>{
@@ -61,13 +63,16 @@ function renderConnection(c){
   const copy=node('span','module-copy');copy.append(node('strong','',name),node('span','',description));label.append(input,copy);fieldset.append(label)
  }
  editor.append(fieldset,node('p','small','Select at least one module. Access covers the last 90 days through 7 days ahead; no private notes, profile or body measurements. To remove all access, disconnect.'));
+ if(c.writeEligible){
+  const section=node('section','action-permission'),label=node('label','module-choice'),input=node('input'),copy=node('span','module-copy');input.type='checkbox';input.dataset.write='true';input.checked=c.writeLife;input.onchange=syncControls;copy.append(node('strong','','Allow Life actions with confirmation'),node('span','','Add dated to-dos, complete to-dos and check off due habits. The server cannot independently verify the conversation.'));label.append(input,copy);section.append(label);editor.append(section)
+ }else editor.append(node('p','small','Read-only OAuth grant. Reconnect with the new scope to enable Life actions.'));
  const row=node('div','provider-actions'),cancel=button('Cancel','secondary',()=>{editor.hidden=true;manage.setAttribute('aria-expanded','false')}),save=button('Save permissions','',async()=>{
-  if(busy)return;const categories=selected(editor);if(!categories.length||same(categories,c.categories))return;
-  const added=categories.filter(k=>!c.categories.includes(k));if(added.length&&!confirm('Allow '+names[c.provider]+' to also read '+added.map(k=>modules[k][0]).join(', ')+' from your real Basecamp account?'))return;
+  if(busy)return;const categories=selected(editor),writeLife=writeSelected(editor);if(!categories.length||(same(categories,c.categories)&&writeLife===c.writeLife))return;
+  const added=categories.filter(k=>!c.categories.includes(k));if((added.length||writeLife&&!c.writeLife)&&!confirm('Allow '+names[c.provider]+(added.length?' to also read '+added.map(k=>modules[k][0]).join(', '):'')+(writeLife&&!c.writeLife?(added.length?' and':' to')+' save confirmed Life actions':'')+' in your real Basecamp account?'))return;
   setBusy(true);
   try{
-   const result=await call('/link/permissions',{provider:c.provider,categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3});
-   if(!validConnection(result.connection)||result.connection.provider!==c.provider||!same(result.connection.categories,categories))throw Error('Permissions could not be verified. Refresh the connection.');
+   const result=await call('/link/permissions',{provider:c.provider,categories,expectedRevision:c.permissionRevision,approved:true,consentVersion:3,writeLife,writeConsentVersion:1});
+   if(!validConnection(result.connection)||result.connection.provider!==c.provider||!same(result.connection.categories,categories)||result.connection.writeLife!==writeLife)throw Error('Permissions could not be verified. Refresh the connection.');
    card.replaceWith(renderConnection(result.connection));status(names[c.provider]+' permissions updated.');
   }catch(e){if(e.httpStatus===409){await load();status(e.message)}else status(e.message)}finally{setBusy(false)}
  });save.dataset.save='true';save.disabled=true;row.append(cancel,save);editor.append(row);card.append(editor);return card
@@ -81,7 +86,7 @@ async function load(){
   if(request){
    const next=await call('/link/context',{request});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Object.hasOwn(names,next.provider)||next.consentVersion!==3||next.realDataEnabled!==true)throw Error('Unsupported assistant.');
-   context=next;el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
+   context=next;el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
   }else{
    const {connections}=await call('/link/status',{});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Array.isArray(connections)||connections.length!==2||new Set(connections.map(c=>c?.provider)).size!==2||connections.some(c=>!validConnection(c)))throw Error('Could not verify assistant connections. Sign in again or update the backend.');
@@ -95,11 +100,12 @@ async function decide(approved){
  try{
   const categories=approved?selected(el('consent')):[];
   if(approved&&!categories.length)throw Error('Select at least one module to authorize.');
-  const result=await call('/link/decide',{request,approved,categories,consentVersion:3}),url=new URL(result.redirect);
+  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1}),url=new URL(result.redirect);
   const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}
 }
+for(const x of el('consent').querySelectorAll('input[type=checkbox]'))x.onchange=syncControls;
 el('approve').onclick=()=>decide(true);el('deny').onclick=()=>decide(false);
 el('google').onclick=async()=>{if(busy)return;setBusy(true);try{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider)}catch{status('Google sign-in did not finish. Try again in your browser.')}finally{setBusy(false)}};
 el('logout').onclick=async()=>{if(!busy)await signOut(auth)};

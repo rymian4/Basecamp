@@ -1,6 +1,6 @@
 {
   "name": "basecamp-assistant-link-alpha",
-  "version": "12.4.4",
+  "version": "12.5.0",
   "private": true,
   "type": "module",
   "main": "index.mjs",

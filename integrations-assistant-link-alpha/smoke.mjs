@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,VERSION,CALLBACKS,SCOPE,LINK_PAGE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
+import {API,APP,ISSUER,RESOURCE,RESOURCE_METADATA,VERSION,CALLBACKS,FULL_SCOPE,LINK_PAGE,authorizationMetadata,resourceMetadata} from './oauth.mjs';
 const request=(url,options={})=>fetch(url,{...options,redirect:'manual',signal:AbortSignal.timeout(15000)});
 const json=async(response,status)=>{assert.equal(response.status,status);assert.match(response.headers.get('content-type')||'',/^application\/json\b/i);return response.json()};
-const health=await json(await request(API+'/healthz'),200);assert.equal(health.version,VERSION);assert.equal(health.routing,'direct-functions');assert.equal(health.realDataEnabled,true);assert.equal(health.writesEnabled,false);
+const health=await json(await request(API+'/healthz'),200);assert.equal(health.version,VERSION);assert.equal(health.routing,'direct-functions');assert.equal(health.realDataEnabled,true);assert.equal(health.writesEnabled,true);assert.equal(health.confirmationRequired,true);
 // Follow the exact discovery chain a real MCP client uses, rather than assuming
 // that the metadata and dynamic endpoints live at the same origin.
 const protectedResponse=await request(RESOURCE,{method:'POST',headers:{'content-type':'application/json'},body:'{}'});assert.equal(protectedResponse.status,401);
@@ -15,8 +15,8 @@ const permissionsPreflight=await request(API+'/link/permissions',{method:'OPTION
 const permissionsMissingAuth=await request(API+'/link/permissions',{method:'POST',headers:{origin:APP,'content-type':'application/json'},body:'{}'});assert.equal(permissionsMissingAuth.status,401);
 const missingAuth=await request(API+'/link/status',{method:'POST',headers:{origin:APP,'content-type':'application/json'},body:'{}'});assert.equal(missingAuth.status,401);
 for(const [provider,redirect] of Object.entries(CALLBACKS)){
- const registration=await json(await request(md.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[redirect],token_endpoint_auth_method:'none'})}),201);assert.ok(registration.client_id);assert.equal(registration.token_endpoint_auth_method,'none');
- const query=new URLSearchParams({client_id:registration.client_id,redirect_uri:redirect,response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update('s'.repeat(64)).digest('base64url'),state:'smoke-test',resource:RESOURCE,scope:SCOPE});
+ const registration=await json(await request(md.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[redirect],token_endpoint_auth_method:'none'})}),201);assert.ok(registration.client_id);assert.equal(registration.scope,FULL_SCOPE);assert.equal(registration.token_endpoint_auth_method,'none');
+ const query=new URLSearchParams({client_id:registration.client_id,redirect_uri:redirect,response_type:'code',code_challenge_method:'S256',code_challenge:createHash('sha256').update('s'.repeat(64)).digest('base64url'),state:'smoke-test',resource:RESOURCE,scope:FULL_SCOPE});
  const auth=await request(md.authorization_endpoint+'?'+query);assert.equal(auth.status,302);const link=new URL(auth.headers.get('location'));assert.equal(link.origin+link.pathname,LINK_PAGE);assert.ok(new URLSearchParams(link.hash.slice(1)).has('request'));
  console.log(provider+': registration, PKCE authorization redirect and protected discovery passed.');
 }
