@@ -1,6 +1,7 @@
 // One hardcoded owner document, GET only. Return only bounded, allowlisted fields.
 // Never return IDs, free-form notes, source metadata, profiles or raw documents.
 import {CATEGORIES,OAuthError} from './oauth.mjs';
+import {extensionOptions,extensionReadFields,extensionRead} from './extended-actions.mjs';
 import {setupReadFields,setupRead} from './setup-actions.mjs';
 import {DEFAULT_ZONE,normalizeZone} from './timezone.mjs';
 const fail=(code='temporarily_unavailable',status=503)=>{throw new OAuthError(code,status)};
@@ -42,6 +43,7 @@ function currentGoals(data,category){
 }
 export function masks(category,date){
  const d='`'+date+'`',goals=Object.keys(get(goalFields,category)||{}).map(k=>'data.goals.'+k);
+ if(Object.hasOwn(extensionOptions,category))return extensionReadFields(category,date).map(k=>'data.'+k);
  switch(category){
  case 'profile':case 'goals':return setupReadFields(category).map(k=>'data.'+k);
  case 'life':return ['data.todoItems','data.todoCompletions','data.habitMissed','data.recurringCompletionDays',...goals];
@@ -197,10 +199,10 @@ export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.n
   // Never use a UID or path from the tool caller. Live consent is checked before network access.
   if(grant?.uid!==ownerUid||grant.status?.realDataEnabled!==true||!grant.status.selectedCategories?.includes(category)||!CATEGORIES.includes(category))fail('insufficient_scope',403);
   const timeZone=grant.status.timeZone??DEFAULT_ZONE,today=ownerToday(clock(),timeZone);date=date??today;
-  const setup=['profile','goals'].includes(category);if(setup&&(endDate!==undefined||exerciseName!==undefined))fail('invalid_request',400);
+  const extension=Object.hasOwn(extensionOptions,category),setup=['profile','goals'].includes(category);if((setup||extension)&&endDate!==undefined||setup&&exerciseName!==undefined)fail('invalid_request',400);
   const range=endDate!==undefined,valid=d=>dateOK(d)&&ord(d)>=ord(today)-90&&ord(d)<=ord(today)+7;
-  if(!valid(date)||range&&(!valid(endDate)||endDate<date||ord(endDate)-ord(date)>6))fail('invalid_date',400);
-  if(exerciseName!==undefined&&(!range||category!=='fitness'||typeof exerciseName!=='string'||!exerciseName.trim()||exerciseName.length>120))fail('invalid_request',400);
+  if(!valid(date)||category==='checkins'&&date>today||range&&(!valid(endDate)||endDate<date||ord(endDate)-ord(date)>6))fail('invalid_date',400);
+  if(exerciseName!==undefined&&((!extension&&(!range||category!=='fitness'))||category==='checkins'||typeof exerciseName!=='string'||!exerciseName.trim()||exerciseName.length>120))fail('invalid_request',400);
   if(exerciseName)exerciseName=exerciseName.trim();
   const dates=range?Array.from({length:ord(endDate)-ord(date)+1},(_,i)=>shift(date,i)):[date];
   const url=new URL('https://firestore.googleapis.com/v1/'+path);
@@ -209,8 +211,9 @@ export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.n
   if(!response.ok)fail();
   const body=await response.text();if(body.length>3_000_000)fail();
   let doc;try{doc=JSON.parse(body)}catch{fail()}
-  if(doc.name!==path||(!map(doc.fields?.data?.mapValue)&&!(setup&&doc.fields?.data===undefined)))fail();
+  if(doc.name!==path||(!map(doc.fields?.data?.mapValue)&&!((setup||extension)&&doc.fields?.data===undefined)))fail();
   const data=decodeValue(doc.fields?.data??{mapValue:{fields:{}}});
+  if(extension){const result={category,today,timeZone,source:'saved Basecamp planner',readOnly:true,...extensionRead(data,category,date,exerciseName)};if(Buffer.byteLength(JSON.stringify(result),'utf8')>96000)fail('result_too_large',413);return result}
   if(setup)return {category,source:'saved Basecamp planner',readOnly:true,...setupRead(data,category)};
   const result={category,...(range?{startDate:date,endDate,...(exerciseName?{exerciseName}:{})}:{date}),today,timeZone,source:'saved Basecamp planner',readOnly:true,currentGoals:currentGoals(data,category),records:range?rangeRecords(data,category,dates,today,exerciseName):projectDay(data,category,date,today)};
   // A second absolute output bound; never silently discard coverage or send oversized content.
