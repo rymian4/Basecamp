@@ -63,3 +63,11 @@ test('only consented native meal refinement can replace one unlogged unprepared 
  const s=native(setup()),r=await s.preview(command);assert.equal(r.preview.meals[0].kind,'replace');assert.equal(r.preview.meals[0].previous,'Old lunch');assert.ok(s.reads[0].includes('data.prepMealChecks'));assert.equal(s.patches.length,0);
  await s.confirm(r);assert.deepEqual(s.patches[0].mask,['data.mealEntries.`'+key+'`','updatedAt']);const result=s.patches[0].fields.data.mapValue.fields.mealEntries.mapValue.fields[key].mapValue.fields;assert.equal(result.name.stringValue,'New rice bowl');assert.equal(result.calories,undefined);assert.ok(result.recipe);
 });
+test('bulk plans are native-only, require contextual consent, and cannot use saved refs or replacement mode',async()=>{
+ const weekly={type:'plan_weekly_workouts',date:day,end:'2026-12-20',mode:'create',days:[{date:day,title:'A',exercises:[exercise]},{date:'2026-12-20',title:'B',exercises:[exercise]}]};
+ const mealWeekly={type:'plan_weekly_meals',date:day,end:'2026-12-20',mode:'fill',days:[{date:day,meals:[{mealType:'Lunch',savedMeal:'Saved meal'}]},{date:'2026-12-20',meals:[{mealType:'Lunch',savedMeal:'Saved meal'}]}]};
+ const s=setup();await assert.rejects(s.preview(weekly));await assert.rejects(s.preview(mealWeekly));assert.equal(s.reads.length,0);
+ s.grant.status.provider='native';s.grant.status.accountMode='owner';s.grant.status.contextPlanning=true;
+ for(const c of [{...weekly,mode:'replace'},{...weekly,days:[weekly.days[1],weekly.days[0]]},mealWeekly,{...mealWeekly,mode:'replace'}])await assert.rejects(s.preview(c));
+ assert.equal(s.reads.length,0);assert.equal(s.patches.length,0);
+});

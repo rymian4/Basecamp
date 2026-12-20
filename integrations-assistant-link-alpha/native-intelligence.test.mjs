@@ -29,7 +29,7 @@ test('explicit native session: no OAuth, owner only, scope subset, exact consent
  await assert.rejects(t.start([],['life']));
  await assert.rejects(t.start(['life'],['life','life']));
  await assert.rejects(t.start(['wellness'],['wellness']));
- const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.4');assert.equal(t.calls.length,0);
+ const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.9');assert.equal(t.calls.length,0);
  await assert.rejects(t.run('read',{session:s.session,request:{kind:'read',category:'life'}},{...owner,authTime:owner.authTime+1}));
  t.advance(600001);await assert.rejects(t.ask(s.session),e=>e.code==='native_session_expired');assert.equal(t.calls.length,0)
 });

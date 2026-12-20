@@ -145,7 +145,7 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  function authorized(grant,command){
   const type=typeof command==='string'?command:command?.type;
   if(grant?.uid!==ownerUid||grant.status?.accountMode==='read-only'||grant.status?.provider==='native'&&grant.status?.accountMode!=='owner'||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude','native'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
-  if(type==='replace_planned_meals'&&(grant.status.provider!=='native'||grant.status.contextPlanning!==true))fail('insufficient_write_permission',403);
+  if(['replace_planned_meals','plan_weekly_meals','plan_weekly_workouts'].includes(type)&&(grant.status.provider!=='native'||grant.status.contextPlanning!==true))fail('insufficient_write_permission',403);
   if(type==='workflow'){if(grant.status.workflowActions!==true||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type)))fail('insufficient_write_permission',403);for(const c of command.commands)authorized(grant,c)}
   else if(extensionType(type)){const d=extensionType(type);if(grant.extensionScopes?.[d]!==true||grant.status.extensionActions?.[d]!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
   else if(domainType(type)||setupType(type)){const d=domainType(type)||setupType(type);if(grant[d+'Scope']!==true||grant.status[d+'Actions']!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
@@ -197,12 +197,30 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
    const selected=rows.filter(r=>filter==='all'||r.checked===(filter==='checked'));
    return {readOnly:true,list:'Groceries',filter,total:rows.length,open:rows.filter(r=>!r.checked).length,checked:rows.filter(r=>r.checked).length,items:selected.slice(0,120).map(({name,quantity,category,checked})=>({name,quantity,category,checked})),truncated:selected.length>120};
   },
-  async preview(grant,command,recheck){
+  async preview(grant,command,recheck,previous=null){
    const who=authorized(grant,command),now=clock(),today=ownerToday(now,who.timeZone),normalized=normalize(command,today);await quota(who,'preview',now);
-   const snap=await snapshot(normalized),id=randomUUID(),plan=planFor(snap,normalized,id,today),reviewId=randomBytes(32).toString('base64url'),expiresAt=now+REVIEW_MS;
+   const snap=await snapshot(normalized);
+   if(previous&&(previous.today!==today||digest(planFor(snap,previous.command,previous.recordId,today))!==previous.planHash))fail('planner_changed_review_again',409);
+   const id=randomUUID(),plan=planFor(snap,normalized,id,today),reviewId=randomBytes(32).toString('base64url'),expiresAt=now+REVIEW_MS;
    if(!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
    if(!await store.write('code/'+reviewId,{kind:'assistant-action-review',who,recordId:id,commandHash:digest(normalized),planHash:digest(plan),today,exp:expiresAt,used:false},0))fail('temporarily_unavailable',503);
    return {state:'review_required',reviewId,command:normalized,preview:plan.summary,expiresAt,readOnlyPreview:true,confirmationRequired:true,notice:'Nothing changed. Show this exact action and date to the user, then wait for explicit confirmation before committing.'}
+  },
+  // Only the native owner may retire an exact review for revision/discard.
+  // Claim with the same CAS key used by confirmation, so old reviews are never reusable.
+  async retireDraft(grant,{reviewId,command},recheck,{discard=false}={}){
+   const who=authorized(grant,command),now=clock(),today=ownerToday(now,who.timeZone);
+   if(who.provider!=='native'||grant.status.contextPlanning!==true||!['plan_workout','plan_meals','replace_planned_meals','plan_weekly_meals','plan_weekly_workouts'].includes(command.type)||!word(reviewId))fail('insufficient_write_permission',403);
+   const normalized=normalize(command,today),key='code/'+reviewId,row=await store.read(key),r=row?.value;
+   if(!r||r.kind!=='assistant-action-review'||r.used||r.exp<=now||r.today!==today||!map(r.who)||!same(who,r.who)||r.commandHash!==digest(normalized)||!safeId(r.recordId))fail('review_invalid_expired_or_used',409);
+   if(!same(who,authorized(await recheck(),normalized))||clock()>=r.exp)fail('review_permission_changed',409);
+   if(!await store.write(key,{kind:r.kind,used:true,exp:r.exp},row.generation))fail('review_invalid_expired_or_used',409);
+   if(!discard){
+    const snap=await snapshot(normalized);
+    if(digest(planFor(snap,normalized,r.recordId,today))!==r.planHash)fail('planner_changed_review_again',409);
+    if(!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
+   }
+   return {command:normalized,today,recordId:r.recordId,planHash:r.planHash};
   },
   async confirm(grant,{reviewId,command,confirmed},recheck){
    const who=authorized(grant,command),now=clock(),today=ownerToday(now,who.timeZone);
