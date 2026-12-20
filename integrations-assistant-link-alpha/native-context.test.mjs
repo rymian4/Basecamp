@@ -17,3 +17,14 @@ test('context rejects wrong category or date, unknown modes, excessive payloads 
  assert.throws(()=>contextSnapshot({category:'fitness',date},payload('fitness',{exercises:Array.from({length:61},()=>({name:'x'}))})),e=>e.code==='native_context_too_large');
  assert.throws(()=>contextSnapshot({category:'fitness',date,endDate:'2026-12-31'},payload('fitness',{})));
 });
+test('combined snapshot must match the exact shared categories and date range, with total size bound',async()=>{
+ const {multiSnapshot}=await import('./native-context.mjs');
+ const spec={categories:['fitness','wellness'],date};
+ const fit=contextSnapshot({category:'fitness',date},payload('fitness',{checkedSets:2}));
+ const well=contextSnapshot({category:'wellness',date},payload('wellness',{readings:{steps:{value:500,unit:'steps'}}}));
+ assert.deepEqual(multiSnapshot(spec,[fit,well]).snapshots,[fit,well]);
+ assert.throws(()=>multiSnapshot(spec,[well,fit]),e=>e.code==='native_context_invalid');
+ assert.throws(()=>multiSnapshot(spec,[fit,{...well,date:'2026-12-18'}]));
+ assert.throws(()=>multiSnapshot({...spec,categories:['fitness','fitness']},[fit,fit]));
+ assert.throws(()=>multiSnapshot(spec,[{...fit,records:{summary:'x'.repeat(30000)}},{...well,records:{summary:'y'.repeat(30000)}}]),e=>e.code==='native_context_too_large');
+});

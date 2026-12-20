@@ -29,7 +29,7 @@ test('explicit native session: no OAuth, owner only, scope subset, exact consent
  await assert.rejects(t.start([],['life']));
  await assert.rejects(t.start(['life'],['life','life']));
  await assert.rejects(t.start(['wellness'],['wellness']));
- const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.2');assert.equal(t.calls.length,0);
+ const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.3');assert.equal(t.calls.length,0);
  await assert.rejects(t.run('read',{session:s.session,request:{kind:'read',category:'life'}},{...owner,authTime:owner.authTime+1}));
  t.advance(600001);await assert.rejects(t.ask(s.session),e=>e.code==='native_session_expired');assert.equal(t.calls.length,0)
 });
@@ -213,4 +213,50 @@ test('contextual wire request uses JSON mode, no stored response, tools, write s
  assert.ok(body.instructions.includes('read-only analysis mode'));assert.ok(!body.instructions.includes('create_custom_list'));
  const data=JSON.parse(body.input.slice('Return only a JSON object. Input data: '.length));
  assert.deepEqual(Object.keys(data).sort(),['context','message','timeZone','today'].sort());assert.equal(data.context.records.checkedSets,1);
+});
+
+function multiFixture({failCategory=null,revokeCategory=null}={}){
+ const f=fixture(),calls=[];let active=owner,out={kind:'analyze_multi',categories:['fitness','wellness'],date:'2026-12-13',endDate:'2026-12-19'};
+ const svc=createNativeIntelligence({store:f.store,clock:()=>now0,calendar:{},actions:{async preview(){calls.push(['write']);throw Error('unexpected write')}},reader:async(g,category,date,endDate)=>{
+  calls.push(['read',category,date,endDate]);if(category===failCategory)throw Error('fixture failure');if(category===revokeCategory)active=null;
+  const rec=category==='fitness'?{summary:{checkedSets:7,prescribedSets:9}}:category==='wellness'?{summary:{steps:{average:8000,daysRecorded:6,unit:'steps'}}}:{summary:{loggedMeals:4,daysWithLoggedMeals:3}};
+  return {category,readOnly:true,...(endDate?{startDate:date,endDate}:{date}),records:{...rec,notes:'PRIVATE-DO-NOT-SEND'},uid:'private-uid'}
+ },route:async p=>{calls.push([p.context?'analysis':'route',p]);return p.context?{kind:'answer',text:'Reviewed the selected records.'}:out}});
+ const run=(path,body)=>svc({path,body,who:owner,verify:async()=>active});
+ const start=(read,analysis)=>run('session',{...input(read,[]),analysis,analysisConsent:'native-context-v1'});
+ const ask=(session,previousRead)=>run('ask',{session,message:'Compare my workout and health progress.',consent:'native-prompt-v1',...(previousRead?{previousRead}:{})});
+ return {calls,start,ask,route:x=>out=x}
+}
+test('cross-module analysis authorizes all distinct modules and dates first, compares aligned masked records in one answer-only call',async()=>{
+ const t=multiFixture(),s=await t.start(['fitness','wellness'],['fitness','wellness']),result=await t.ask(s.session);
+ assert.deepEqual(result.followUp,{categories:['fitness','wellness'],date:'2026-12-13',endDate:'2026-12-19'});
+ assert.deepEqual(t.calls.filter(c=>c[0]==='read').map(x=>x.slice(1)).sort(),[['fitness','2026-12-13','2026-12-19'],['wellness','2026-12-13','2026-12-19']]);
+ assert.equal(t.calls[0][1].context,undefined);
+ const context=t.calls.at(-1)[1].context;assert.deepEqual(context.snapshots.map(x=>x.category),['fitness','wellness']);assert.equal(context.snapshots[0].records.summary.checkedSets,7);assert.equal(context.snapshots[1].records.summary.steps.daysRecorded,6);
+ assert.ok(!JSON.stringify(context).includes('PRIVATE-DO-NOT-SEND'));assert.ok(!JSON.stringify(context).includes('private-uid'));
+ assert.equal(t.calls.filter(c=>c[0]==='analysis').length,1);assert.equal(t.calls.filter(c=>c[0]==='write').length,0);
+ t.route({kind:'followup'});
+ const follow=await t.ask(s.session,result.followUp);assert.deepEqual(follow.followUp,result.followUp);
+ assert.equal(t.calls.filter(c=>c[0]==='read').length,4);assert.equal(t.calls.filter(c=>c[0]==='analysis').length,2)
+});
+test('multi-module requests fail before any read for denied module, duplicate category, malformed dates, old range or injected records',async()=>{
+ for(const [route,read,analysis] of [
+  [{kind:'analyze_multi',categories:['fitness','wellness']},['fitness','wellness'],['fitness']],
+  [{kind:'analyze_multi',categories:['fitness','fitness']},['fitness'],['fitness']],
+  [{kind:'analyze_multi',categories:['fitness','wellness'],date:'2026-02-30'},['fitness','wellness'],['fitness','wellness']],
+  [{kind:'analyze_multi',categories:['fitness','wellness'],date:'2025-12-01'},['fitness','wellness'],['fitness','wellness']],
+  [{kind:'analyze_multi',categories:['fitness','wellness'],date:'2026-12-01',endDate:'2026-12-10'},['fitness','wellness'],['fitness','wellness']],
+  [{kind:'analyze_multi',categories:['fitness','wellness'],records:{fixture:true}},['fitness','wellness'],['fitness','wellness']]
+ ]){
+  const t=multiFixture(),s=await t.start(read,analysis);t.route(route);
+  await assert.rejects(t.ask(s.session));assert.equal(t.calls.filter(c=>c[0]==='read'||c[0]==='analysis').length,0)
+ }
+ const t=multiFixture(),s=await t.start(['fitness','wellness'],['fitness']);
+ await assert.rejects(t.ask(s.session,{categories:['fitness','wellness'],date:'2026-12-19'}),e=>e.code==='native_analysis_permission_required');assert.equal(t.calls.length,0);
+});
+test('read failure or identity revocation in any category blocks combined analysis delivery',async()=>{
+ for(const options of [{failCategory:'wellness'},{revokeCategory:'wellness'}]){
+  const t=multiFixture(options),s=await t.start(['fitness','wellness'],['fitness','wellness']);
+  await assert.rejects(t.ask(s.session));assert.equal(t.calls.filter(c=>c[0]==='analysis'||c[0]==='write').length,0);
+ }
 });
