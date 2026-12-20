@@ -166,9 +166,15 @@ function wellness(data,date){
 }
 export const projectDay=(data,category,date,today,options)=>({life,fitness,nutrition,wellness}[category])(data,date,category==='life'?today:options);
 const shift=(date,n)=>new Date((ord(date)+n)*86400000).toISOString().slice(0,10);
-function rangeRecords(data,category,dates,today,exerciseName){
+function rangeRecords(data,category,dates,today,exerciseName,planningDetail=false){
  const days=dates.map(date=>{
-  const records=projectDay(data,category,date,today,{detail:!!exerciseName,exerciseName});
+  const records=projectDay(data,category,date,today,{detail:!!exerciseName||planningDetail,exerciseName});
+  if(planningDetail&&category==='nutrition'){
+   records.meals=(records.meals??[]).map(({name,type,status})=>({name,type,status}));
+  }
+  if(planningDetail&&category==='fitness'&&Array.isArray(records.exercises)){
+   records.exercises=records.exercises.map(({name,section,sets,checked,skipped,trackingType,prescribedReps,prescribedRest})=>Object.fromEntries(Object.entries({name,section,sets,checked,skipped,trackingType,prescribedReps,prescribedRest}).filter(([,v])=>v!==undefined)));
+  }
   if(category==='life'){const {tasks,habits,truncated,...summary}=records;return {date,...summary}}
   return {date,...records}
  });
@@ -195,9 +201,10 @@ function rangeRecords(data,category,dates,today,exerciseName){
 export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.now}){
  if(!uidOK(ownerUid)||typeof getToken!=='function')throw Error('Pinned owner UID required');
  const path='projects/basecamp-app-beta/databases/(default)/documents/users/'+ownerUid+'/planner/main';
- return async(grant,category,date,endDate,exerciseName)=>{
+ return async(grant,category,date,endDate,exerciseName,planningDetail=false)=>{
   // Never use a UID or path from the tool caller. Live consent is checked before network access.
   if(grant?.uid!==ownerUid||grant.status?.realDataEnabled!==true||!grant.status.selectedCategories?.includes(category)||!CATEGORIES.includes(category))fail('insufficient_scope',403);
+  if(planningDetail!==false&&!(planningDetail===true&&grant.status.provider==='native'&&grant.status.contextPlanning===true&&grant.status.selectedAnalysisCategories?.includes(category)&&['fitness','nutrition'].includes(category)&&endDate!==undefined&&exerciseName===undefined))fail('insufficient_scope',403);
   const timeZone=grant.status.timeZone??DEFAULT_ZONE,today=ownerToday(clock(),timeZone);date=date??today;
   const extension=Object.hasOwn(extensionOptions,category),setup=['profile','goals'].includes(category);if((setup||extension)&&endDate!==undefined||setup&&exerciseName!==undefined)fail('invalid_request',400);
   const range=endDate!==undefined,valid=d=>dateOK(d)&&ord(d)>=ord(today)-90&&ord(d)<=ord(today)+7;
@@ -215,7 +222,7 @@ export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.n
   const data=decodeValue(doc.fields?.data??{mapValue:{fields:{}}});
   if(extension){const result={category,today,timeZone,source:'saved Basecamp planner',readOnly:true,...extensionRead(data,category,date,exerciseName)};if(Buffer.byteLength(JSON.stringify(result),'utf8')>96000)fail('result_too_large',413);return result}
   if(setup)return {category,source:'saved Basecamp planner',readOnly:true,...setupRead(data,category)};
-  const result={category,...(range?{startDate:date,endDate,...(exerciseName?{exerciseName}:{})}:{date}),today,timeZone,source:'saved Basecamp planner',readOnly:true,currentGoals:currentGoals(data,category),records:range?rangeRecords(data,category,dates,today,exerciseName):projectDay(data,category,date,today)};
+  const result={category,...(range?{startDate:date,endDate,...(exerciseName?{exerciseName}:{})}:{date}),today,timeZone,source:'saved Basecamp planner',readOnly:true,currentGoals:currentGoals(data,category),records:range?rangeRecords(data,category,dates,today,exerciseName,planningDetail):projectDay(data,category,date,today)};
   // A second absolute output bound; never silently discard coverage or send oversized content.
   if(Buffer.byteLength(JSON.stringify(result),'utf8')>96_000)fail('result_too_large',413);
   return result

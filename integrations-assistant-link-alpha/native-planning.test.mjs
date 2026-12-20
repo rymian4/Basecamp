@@ -34,3 +34,26 @@ test('existing and protected targets and truncated plans fail closed; planning c
  const ctx=planContext(mealSpec,target,[target]);assert.equal(ctx.target.records.meals[0].name,'Rice bowl');assert.equal(ctx.target.records.loggedCount,1);assert.equal(ctx.history[0].records.meals[0].calories,undefined);assert.equal(ctx.target.records.loggedTotals,undefined);assert.equal(target.records.meals[0].calories,400);
  assert.throws(()=>planContext(spec,{category:'fitness',records:{title:'x'.repeat(48001)}},[]),e=>e.code==='native_context_too_large')
 });
+test('multi-day fill pins exact dates and slot types; refuses missing days, duplicate types, oversized or replace ranges',()=>{
+ const weekly={kind:'draft_week',domain:'nutrition',date:'2026-12-20',end:'2026-12-22',mode:'fill',mealTypes:['Lunch'],history:[]};
+ const selection=planSelection(weekly,grant,today,'Plan lunch for three days');
+ assert.deepEqual(selection.target,{category:'nutrition',date:weekly.date,endDate:weekly.end});
+ const result={kind:'draft',plan:{days:Array.from({length:3},()=>({meals:[meal]}))}};
+ const command=planningCommand(weekly,result);
+ assert.equal(command.type,'plan_weekly_meals');assert.deepEqual(command.days.map(d=>d.date),['2026-12-20','2026-12-21','2026-12-22']);
+ for(const x of [{...weekly,mode:'replace'},{...weekly,end:'2026-12-27'},{...weekly,end:weekly.date},{...weekly,end:'2026-12-26',mealTypes:['Breakfast','Lunch','Dinner']}])assert.throws(()=>planSelection(x,grant,today,'Plan meals'));
+ for(const x of [{kind:'draft',plan:{days:result.plan.days.slice(0,2)}},{kind:'draft',plan:{days:[{date:weekly.date,meals:[meal]},...result.plan.days.slice(1)]}},{kind:'draft',plan:{days:[{meals:[{...meal,mealType:'Dinner'}]},...result.plan.days.slice(1)]}}])assert.throws(()=>planningCommand(weekly,x));
+});
+test('multi-day workout command pins dates and create mode, refuses existing or missing target days and excess exercises',()=>{
+ const weekly={kind:'draft_workout_week',domain:'fitness',date:'2026-12-20',end:'2026-12-21',mode:'create',history:['fitness']};
+ const plan={title:'Walk and mobility',exercises:[{name:'Walk',block:'Warmup',sets:1,reps:'5 min',rest:'',trackingType:'completion',completionMode:'single',superset:''}]};
+ assert.equal(planSelection(weekly,grant,today,'Plan two days').target.endDate,weekly.end);
+ const cmd=planningCommand(weekly,{kind:'draft',plan:{days:[plan,plan]}});assert.equal(cmd.type,'plan_weekly_workouts');assert.deepEqual(cmd.days.map(d=>d.date),[weekly.date,weekly.end]);
+ assert.throws(()=>planSelection({...weekly,mode:'replace'},grant,today,'Replace workouts'));
+ assert.throws(()=>planningCommand(weekly,{kind:'draft',plan:{days:[plan]}}));
+ assert.throws(()=>planningCommand(weekly,{kind:'draft',plan:{days:[{...plan,date:weekly.date},plan]}}));
+ const available=[{date:weekly.date,status:'no_record'},{date:weekly.end,status:'no_record'}];
+ assert.doesNotThrow(()=>checkTarget(weekly,{records:{days:available}}));
+ assert.throws(()=>checkTarget(weekly,{records:{days:available.slice(0,1)}}));
+ assert.throws(()=>checkTarget(weekly,{records:{days:[available[0],{...available[1],status:'planned'}]}}));
+});

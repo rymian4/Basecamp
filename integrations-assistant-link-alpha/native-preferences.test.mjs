@@ -32,3 +32,8 @@ test('context planning choices require dependent permissions and preserve legacy
  assert.equal(validateChoices({...p,contextPlanning:'true'}),null);
  assert.equal(validateChoices({...p,analysis:['wellness']}),null);
 });
+test('conversation selection is optional, boolean and never contains conversation messages',()=>{
+ assert.deepEqual(validateChoices({...choices,conversation:true}),{...choices,conversation:true});
+ assert.equal(validateChoices({...choices,conversation:[{user:'private',assistant:'reply'}]}),null);
+ assert.equal(validateChoices({...choices,conversation:true,history:[]}),null);
+});

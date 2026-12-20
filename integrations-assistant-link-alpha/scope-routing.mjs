@@ -17,6 +17,7 @@ export function createScopedActions(options){
  return {
   async readGroceries(grant,...args){return service(grant).readGroceries(grant,...args)},
   async preview(grant,...args){return service(grant).preview(grant,...args)},
+  async retireDraft(grant,...args){return service(grant).retireDraft(grant,...args)},
   async confirm(grant,...args){return service(grant).confirm(grant,...args)}
  }
 }

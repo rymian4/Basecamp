@@ -60,3 +60,11 @@ test('detail has explicit bounds on checked-set actuals and recipe ingredients',
  const w=(await f.r(grant,'fitness',date)).records.exercises[0];assert.equal(w.checked,100);assert.equal(w.recordedSets,100);assert.equal(w.actuals.length,20);assert.equal(w.actualsTruncated,true);
  const m=(await f.r(grant,'nutrition',date)).records.meals[0].recipe;assert.equal(m.ingredients.length,16);assert.equal(m.ingredientsTruncated,true);
 });
+test('only native context-planning consent permits detailed history projection; no saved recipes or actuals and ordinary external ranges unchanged',async()=>{
+ const f=setup();await assert.rejects(f.r(grant,'nutrition','2026-12-17',date,undefined,true));assert.equal(f.calls.length,0);
+ const g={...grant,status:{...grant.status,provider:'native',contextPlanning:true,selectedAnalysisCategories:['fitness','nutrition']}};
+ const n=await f.r(g,'nutrition','2026-12-17',date,undefined,true);assert.equal(n.records.days[1].meals[0].name,'Sample lunch');assert.equal(n.records.days[1].meals[0].recipe,undefined);assert.equal(n.records.days[1].meals[0].calories,undefined);
+ const w=await f.r(g,'fitness','2026-12-17',date,undefined,true);assert.equal(w.records.days[1].exercises[0].name,'Sample press');assert.equal(w.records.days[1].exercises[0].actuals,undefined);assert.equal(w.records.days[1].exercises[1].trackingType,undefined);
+ assert.equal((await f.r(grant,'nutrition','2026-12-17',date)).records.days[1].meals,undefined);
+ assert.doesNotMatch(JSON.stringify([n,w]),/PRIVATE_NOTE|EXERCISE_ID|PROFILE_PRIVATE/);
+});
