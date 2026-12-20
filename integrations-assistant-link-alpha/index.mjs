@@ -32,3 +32,28 @@ export const basecampAssistantLink=onRequest({
   await handler(req,res)
  }catch{console.warn('Assistant link initialization unavailable');if(!res.headersSent)res.status(503).json({error:'temporarily_unavailable'})}
 });
+
+// Separate native browser interface; no OAuth connector token or secret is
+// accepted here. The OpenAI secret is injected only into this function.
+import {createNativeIntelligence,createNativeRouter} from './native-intelligence.mjs';
+import {createNativeHandler} from './native-http.mjs';
+const nativeModelKey=defineSecret('OPENAI_API_KEY');
+let nativeHandler;
+export const basecampNativeIntelligence=onRequest({
+ region:'us-central1',invoker:'public',ingressSettings:'ALLOW_ALL',cors:false,
+ serviceAccount:'basecamp-assistant-link@basecamp-app-beta.iam.gserviceaccount.com',
+ secrets:[nativeModelKey],memory:'256MiB',cpu:1,minInstances:0,maxInstances:1,concurrency:4,timeoutSeconds:90
+},async(req,res)=>{
+ try{
+  if(!nativeHandler){
+   const app=getApps()[0]||initializeApp({projectId:PROJECT});
+   const store=cloudStore(new Storage({projectId:PROJECT}).bucket(BUCKET));
+   const identity=firebaseIdentity(getAuth(app),owner.value().trim().toLowerCase(),uid.value());
+   const credential=applicationDefault(),getToken=async()=>(await credential.getAccessToken()).access_token;
+   const reader=createScopedReader({getToken}),actions=createScopedActions({store,getToken});
+   const calendar=createCalendarActions({store,call:async data=>createCalendarClient({url:bridgeUrl.value()})(data)});
+   nativeHandler=createNativeHandler({identity,native:createNativeIntelligence({store,reader,actions,calendar,route:createNativeRouter({apiKey:()=>nativeModelKey.value()})})});
+  }
+  await nativeHandler(req,res)
+ }catch{if(!res.headersSent)res.status(503).json({error:'temporarily_unavailable'})}
+});
