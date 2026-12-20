@@ -18,6 +18,8 @@ Live smoke checks verify only health and anonymous rejection. Test actual data s
 
 Exact, single-category read phrases for dated workouts/calendar, goals, due or open tasks and groceries now use the same authorized server-side reader without a provider call. No fuzzy or compound requests or writes take this shortcut. Relative dates come from the verified session time zone. All other messages still use the model and exact review workflow.
 
+A synthetic live request reproduced upstream HTTP 400 on the input parameter. The router now explicitly requests JSON in the input string as well as instructions, keeping the original serialized request data and strict output validation.
+
 The native provider now normalizes surrounding key whitespace and reports a bounded diagnostic for configuration, transport, upstream HTTP rejection, incomplete response or malformed output. Diagnostics include only fixed stage labels, elapsed time, request schema byte count, an HTTP status and enumerated error categories. No API keys, identity, prompts, raw provider response or exception messages are logged. Search native service logs for "Native Intelligence provider diagnostic". No external connector or production function changes. Contextual reasoning, persistent native consent and multi-turn memory remain future work; this release is intentionally a troubleshooting hotfix.
 
 Deploy via the same named function-only deployment script, now checking 12.9.1.
