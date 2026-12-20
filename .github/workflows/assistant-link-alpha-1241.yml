@@ -1,7 +1,7 @@
-name: Basecamp 12.8.0 calendar and assistant regression
+name: Basecamp 12.9.0 native Intelligence and assistant regression
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273, alpha-assistant-calendar-1280]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273, alpha-assistant-calendar-1280, alpha-native-intelligence-1290]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,8 @@ jobs:
           npm test
           bash -n deploy.sh
           bash -n invite.sh
+          bash -n deploy-native-1290.sh
+          node --input-type=module -e 'import {basecampNativeIntelligence as f} from "./index.mjs";const e=f.__endpoint;if(e.platform!=="gcfv2"||e.serviceAccountEmail!=="basecamp-assistant-link@basecamp-app-beta.iam.gserviceaccount.com"||e.maxInstances!==1||e.secretEnvironmentVariables.length!==1||e.secretEnvironmentVariables[0].key!=="OPENAI_API_KEY")throw Error("Invalid native function export");console.log("Native Gen2 export verified")'
           node --input-type=module -e 'import {basecampAssistantLink as f} from "./index.mjs";const e=f.__endpoint;if(e.platform!=="gcfv2"||e.serviceAccountEmail!=="basecamp-assistant-link@basecamp-app-beta.iam.gserviceaccount.com"||e.maxInstances!==1||e.secretEnvironmentVariables[0].key!=="BASECAMP_ASSISTANT_LINK_KEY")throw Error("Invalid isolated function export");console.log("Gen2 export verified")'
       - name: Isolated Apple Calendar service tests
         run: |
@@ -42,4 +44,5 @@ jobs:
           node review/assistant-link-1241-ui.cjs
           node review/calendar-assistant-1280-ui.cjs
           node review/assistant-preference-1260-ui.cjs
+          node review/native-intelligence-1290-ui.cjs
           node --check integrations-alpha/profile.mjs

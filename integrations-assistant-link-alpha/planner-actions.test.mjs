@@ -69,3 +69,13 @@ test('concurrent use claims once, update precondition rejects competing changes,
   await assert.rejects(s.confirm(r),error('review_invalid_expired_or_used'));assert.equal(s.patches.length,1);
  }
 });
+
+test('native owner review uses the same exact planner patch and cannot consume a connector review',async()=>{
+ const s=await setup(),g={...s.g,grantRevision:'n'.repeat(43),status:{...s.g.status,provider:'native',accountMode:'owner'}};
+ const recheck=async()=>g,c={type:'add_task',title:'Native fixture',date:day};
+ const p=await s.service.preview(g,c,recheck);assert.equal(s.patches.length,0);
+ await assert.rejects(s.confirm(p),error('review_invalid_expired_or_used'));
+ await assert.rejects(s.service.preview({...g,status:{...g.status,accountMode:'confirmed'}},c,recheck),error('insufficient_write_permission'));
+ assert.equal((await s.service.confirm(g,{reviewId:p.reviewId,command:p.command,confirmed:true},recheck)).state,'saved');
+ assert.equal(s.patches.length,1);assert.ok(s.patches[0].mask[0].startsWith('data.todoItems.'));
+});

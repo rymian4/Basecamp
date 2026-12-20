@@ -144,7 +144,7 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  const url=()=>new URL('https://firestore.googleapis.com/v1/'+path);
  function authorized(grant,command){
   const type=typeof command==='string'?command:command?.type;
-  if(grant?.uid!==ownerUid||grant.status?.accountMode==='read-only'||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
+  if(grant?.uid!==ownerUid||grant.status?.accountMode==='read-only'||grant.status?.provider==='native'&&grant.status?.accountMode!=='owner'||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude','native'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
   if(type==='workflow'){if(grant.status.workflowActions!==true||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type)))fail('insufficient_write_permission',403);for(const c of command.commands)authorized(grant,c)}
   else if(extensionType(type)){const d=extensionType(type);if(grant.extensionScopes?.[d]!==true||grant.status.extensionActions?.[d]!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
   else if(domainType(type)||setupType(type)){const d=domainType(type)||setupType(type);if(grant[d+'Scope']!==true||grant.status[d+'Actions']!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
@@ -189,9 +189,10 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  }
  return {
   async readGroceries(grant,filter,recheck){
-   const who=authorized(grant,'add_grocery');if(!['all','open','checked'].includes(filter))fail();
+   const groceryAuthorization=g=>{if(g?.status?.provider!=='native')return authorized(g,'add_grocery');if(g.uid!==ownerUid||g.status.accountMode!=='owner'||g.status.realDataEnabled!==true||!g.status.selectedCategories?.includes('groceries')||!word(g.grantRevision)||!normalizeZone(g.status.timeZone))fail('insufficient_scope',403);return {uid:ownerUid,provider:'native',revision:g.grantRevision,timeZone:g.status.timeZone}};
+   const who=groceryAuthorization(grant);if(!['all','open','checked'].includes(filter))fail();
    const snap=await snapshot({type:'add_grocery'}),{rows}=groceryRows(snap.rawGroceries);
-   if(!same(who,authorized(await recheck(),'add_grocery')))fail('review_permission_changed',409);
+   if(!same(who,groceryAuthorization(await recheck())))fail('review_permission_changed',409);
    const selected=rows.filter(r=>filter==='all'||r.checked===(filter==='checked'));
    return {readOnly:true,list:'Groceries',filter,total:rows.length,open:rows.filter(r=>!r.checked).length,checked:rows.filter(r=>r.checked).length,items:selected.slice(0,120).map(({name,quantity,category,checked})=>({name,quantity,category,checked})),truncated:selected.length>120};
   },
