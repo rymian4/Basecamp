@@ -25,7 +25,7 @@ const domainState=scope=>({writeFitness:domainSelected(scope,'fitness'),writeNut
 const sameDomains=(a,b)=>['writeFitness','writeNutrition','workflows'].every(k=>a[k]===b[k]);
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
 function syncControls(){
- for(const x of document.querySelectorAll('button,input[type=checkbox]'))x.disabled=busy||x.dataset.locked==='true';
+ for(const x of document.querySelectorAll('button,input[type=checkbox],#calendar-zone'))x.disabled=busy||x.dataset.locked==='true';
  for(const scope of document.querySelectorAll('#consent,.permission-editor')){
   const w=scope.querySelector('[data-write]'),ex=scope.querySelector('[data-expanded]'),gr=scope.querySelector('[data-grocery]');
   if(w){const allowed=selected(scope).includes('life')&&(scope.id!=='consent'||context?.writeOffered===true);w.disabled=busy||!allowed;if(!allowed)w.checked=false;}
@@ -45,7 +45,7 @@ async function call(path,data){
  if(auth.currentUser!==user)throw Error('Account changed. Sign in again.');
  const res=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
  if(auth.currentUser!==user)throw Error('Account changed. Sign in again.');
- if(!res.ok){const e=Error(res.status===401?'This alpha requires the verified Basecamp owner. Sign in again if your session expired.':res.status===409?'This connection changed. Refresh the connection and try again.':res.status===503?'Connection service is temporarily unavailable.':'This connection request is invalid or expired. Start again from your assistant.');e.httpStatus=res.status;throw e}
+ if(!res.ok){const e=Error(res.status===401?'This account needs an active Basecamp beta invitation and verified sign-in. Sign in again if your session expired.':res.status===409?'This connection changed. Refresh the connection and try again.':res.status===503?'Connection service is temporarily unavailable.':'This connection request is invalid or expired. Start again from your assistant.');e.httpStatus=res.status;throw e}
  return res.json()
 }
 function validConnection(c){
@@ -53,10 +53,13 @@ function validConnection(c){
 }
 function renderConnection(c){
  const card=node('article','provider'),head=node('div','provider-head'),title=node('h3','provider-name',names[c.provider]),badge=node('span',c.linked?'connection-state connected':'connection-state',c.linked?'Connected':'Not connected');
+ const logo=document.createElement('img');logo.src='./assistant-assets/'+c.provider+'.svg';logo.alt='';logo.width=26;logo.height=26;title.prepend(logo);
  head.append(title,badge);card.append(head);
+ const launch=document.createElement('a');launch.className='provider-launch';launch.href=c.provider==='chatgpt'?'https://chatgpt.com/':'https://claude.ai/';launch.target='_blank';launch.rel='noopener noreferrer';launch.textContent='Open '+names[c.provider];card.append(launch);
  if(!c.linked){card.append(node('p','small','Connect from '+names[c.provider]+' using the server URL below.'));return card}
  const expires=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(c.expiresAt));
  card.append(node('p','small',(c.writeLife||c.writeGroceries||c.writeFitness||c.writeNutrition?'Actions with confirmation':'Read-only')+' · Expires '+expires));
+ if(c.timeZone)card.append(node('p','small','Calendar timezone: '+c.timeZone));
  const chips=node('div','permission-chips');for(const k of c.categories)chips.append(node('span','permission-chip',modules[k][0]));card.append(chips);if(c.expandedTasks||c.writeGroceries||c.writeFitness||c.writeNutrition||c.workflows)card.append(node('p','small',[c.expandedTasks?'Expanded tasks':null,c.writeGroceries?'Groceries':null,c.writeFitness?'Fitness actions':null,c.writeNutrition?'Nutrition actions':null,c.workflows?'Combined workflows':null].filter(Boolean).join(' · ')+' enabled'));
  const actions=node('div','provider-actions'),editor=node('div','permission-editor');editor.hidden=true;editor.dataset.original=JSON.stringify(c.categories);editor.dataset.originalWrite=String(c.writeLife);editor.dataset.originalExpanded=String(c.expandedTasks);editor.dataset.originalGrocery=String(c.writeGroceries);editor.dataset.originalDomains=JSON.stringify({writeFitness:c.writeFitness,writeNutrition:c.writeNutrition,workflows:c.workflows});
  const manage=button('Manage permissions','secondary',()=>{
@@ -109,7 +112,7 @@ async function load(){
   if(request){
    const next=await call('/link/context',{request});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Object.hasOwn(names,next.provider)||next.consentVersion!==3||next.realDataEnabled!==true)throw Error('Unsupported assistant.');
-   context=next;el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;for(const k of ['fitness','nutrition','workflow']){el(k+'-offer').hidden=k!=='workflow'&&next[k+'Offered']!==true;el(k+'-consent').checked=false;}el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
+   context=next;el('calendar-zone').value=Intl.DateTimeFormat().resolvedOptions().timeZone||next.timeZone||'America/Denver';el('write-offer').hidden=next.writeOffered!==true;el('write-consent').checked=false;el('expanded-consent').checked=false;el('grocery-offer').hidden=next.groceryOffered!==true;el('grocery-consent').checked=false;for(const k of ['fitness','nutrition','workflow']){el(k+'-offer').hidden=k==='workflow'?next.accountMode==='read-only':next[k+'Offered']!==true;el(k+'-consent').checked=false;}el('provider').textContent='Connect '+names[context.provider];el('consent').hidden=false
   }else{
    const {connections}=await call('/link/status',{});if(epoch!==sequence||auth.currentUser!==user)return;
    if(!Array.isArray(connections)||connections.length!==2||new Set(connections.map(c=>c?.provider)).size!==2||connections.some(c=>!validConnection(c)))throw Error('Could not verify assistant connections. Sign in again or update the backend.');
@@ -123,7 +126,8 @@ async function decide(approved){
  try{
   const categories=approved?selected(el('consent')):[];
   if(approved&&!categories.length)throw Error('Select at least one module to authorize.');
-  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1,expandedTasks:approved&&context.writeOffered===true&&expandedSelected(el('consent')),writeGroceries:approved&&context.groceryOffered===true&&grocerySelected(el('consent')),expandedConsentVersion:1,...(approved?domainState(el('consent')):{writeFitness:false,writeNutrition:false,workflows:false}),domainConsentVersion:1}),url=new URL(result.redirect);
+  if(approved){try{new Intl.DateTimeFormat('en-US',{timeZone:el('calendar-zone').value.trim()})}catch{throw Error('Enter a valid calendar timezone, such as America/Denver.')}}
+  const result=await call('/link/decide',{request,approved,categories,consentVersion:3,writeLife:approved&&context.writeOffered===true&&writeSelected(el('consent')),writeConsentVersion:1,expandedTasks:approved&&context.writeOffered===true&&expandedSelected(el('consent')),writeGroceries:approved&&context.groceryOffered===true&&grocerySelected(el('consent')),expandedConsentVersion:1,...(approved?domainState(el('consent')):{writeFitness:false,writeNutrition:false,workflows:false}),domainConsentVersion:1,timeZone:el('calendar-zone').value.trim()}),url=new URL(result.redirect);
   const allowed=new URL(callbacks[context.provider]);if(url.origin!==allowed.origin||url.pathname!==allowed.pathname||url.hash||url.username||url.password||url.searchParams.get('iss')!==ISSUER)throw Error('Unexpected callback; stop and retry.');
   location.replace(url.href)
  }catch(e){status(e.message);setBusy(false)}

@@ -1,6 +1,7 @@
 // One hardcoded owner document, GET only. Return only bounded, allowlisted fields.
 // Never return IDs, free-form notes, source metadata, profiles or raw documents.
 import {CATEGORIES,OAuthError} from './oauth.mjs';
+import {DEFAULT_ZONE,normalizeZone} from './timezone.mjs';
 const fail=(code='temporarily_unavailable',status=503)=>{throw new OAuthError(code,status)};
 const uidOK=v=>typeof v==='string'&&/^[-A-Za-z0-9_]{1,128}$/.test(v);
 const map=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -10,7 +11,7 @@ const str=(v,n=120)=>typeof v==='string'?v.trim().slice(0,n):'';
 const num=(v,max=1e8)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max?v:null;
 const dateOK=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const ord=v=>Date.parse(v+'T00:00:00Z')/86400000;
-export function ownerToday(now=Date.now()){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now));return ['year','month','day'].map(k=>p.find(r=>r.type===k).value).join('-')}
+export function ownerToday(now=Date.now(),timeZone=DEFAULT_ZONE){if(!normalizeZone(timeZone))fail('invalid_date',400);const p=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now));return ['year','month','day'].map(k=>p.find(r=>r.type===k).value).join('-')}
 const metrics=Object.freeze({steps:'steps',activeCalories:'kcal',exerciseMinutes:'min',distanceMiles:'mi',sleepMinutes:'min',restingHR:'bpm',hrv:'ms',vo2max:'mL/kg/min'});
 const goalFields=Object.freeze({
  life:{habitPercent:['%',1,100]},fitness:{weeklyWorkouts:['sessions/week',1,7]},
@@ -193,7 +194,7 @@ export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.n
  return async(grant,category,date,endDate,exerciseName)=>{
   // Never use a UID or path from the tool caller. Live consent is checked before network access.
   if(grant?.uid!==ownerUid||grant.status?.realDataEnabled!==true||!grant.status.selectedCategories?.includes(category)||!CATEGORIES.includes(category))fail('insufficient_scope',403);
-  const today=ownerToday(clock());date=date??today;
+  const timeZone=grant.status.timeZone??DEFAULT_ZONE,today=ownerToday(clock(),timeZone);date=date??today;
   const range=endDate!==undefined,valid=d=>dateOK(d)&&ord(d)>=ord(today)-90&&ord(d)<=ord(today)+7;
   if(!valid(date)||range&&(!valid(endDate)||endDate<date||ord(endDate)-ord(date)>6))fail('invalid_date',400);
   if(exerciseName!==undefined&&(!range||category!=='fitness'||typeof exerciseName!=='string'||!exerciseName.trim()||exerciseName.length>120))fail('invalid_request',400);
@@ -207,7 +208,7 @@ export function createLiveReader({ownerUid,getToken,fetchImpl=fetch,clock=Date.n
   let doc;try{doc=JSON.parse(body)}catch{fail()}
   if(doc.name!==path||!map(doc.fields?.data?.mapValue))fail();
   const data=decodeValue(doc.fields.data);
-  const result={category,...(range?{startDate:date,endDate,...(exerciseName?{exerciseName}:{})}:{date}),today,timeZone:'America/Denver',source:'saved Basecamp planner',readOnly:true,currentGoals:currentGoals(data,category),records:range?rangeRecords(data,category,dates,today,exerciseName):projectDay(data,category,date,today)};
+  const result={category,...(range?{startDate:date,endDate,...(exerciseName?{exerciseName}:{})}:{date}),today,timeZone,source:'saved Basecamp planner',readOnly:true,currentGoals:currentGoals(data,category),records:range?rangeRecords(data,category,dates,today,exerciseName):projectDay(data,category,date,today)};
   // A second absolute output bound; never silently discard coverage or send oversized content.
   if(Buffer.byteLength(JSON.stringify(result),'utf8')>96_000)fail('result_too_large',413);
   return result

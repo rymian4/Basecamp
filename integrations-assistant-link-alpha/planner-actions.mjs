@@ -3,6 +3,7 @@
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {domainType,normalizeDomain,domainFields,buildDomainPlan,nativeMutation} from './domain-actions.mjs';
 import {OAuthError} from './oauth.mjs';
+import {DEFAULT_ZONE,normalizeZone} from './timezone.mjs';
 import {ownerToday,decodeValue,due} from './planner-read.mjs';
 const fail=(code='invalid_action',status=400)=>{throw new OAuthError(code,status)};
 const map=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -139,14 +140,14 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
  const url=()=>new URL('https://firestore.googleapis.com/v1/'+path);
  function authorized(grant,command){
   const type=typeof command==='string'?command:command?.type;
-  if(grant?.uid!==ownerUid||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
+  if(grant?.uid!==ownerUid||grant.status?.accountMode==='read-only'||grant.status?.realDataEnabled!==true||grant.status?.writesEnabled!==true||!['chatgpt','claude'].includes(grant.status.provider)||!word(grant.grantRevision))fail('insufficient_write_permission',403);
   if(type==='workflow'){if(grant.status.workflowActions!==true||!Array.isArray(command.commands)||command.commands.length<2||command.commands.length>4||command.commands.some(c=>!domain(c?.type)))fail('insufficient_write_permission',403);for(const c of command.commands)authorized(grant,c)}
   else if(domainType(type)){const d=domainType(type);if(grant[d+'Scope']!==true||grant.status[d+'Actions']!==true||!grant.status.selectedCategories?.includes(d)||!grant.status.selectedWriteCategories?.includes(d))fail('insufficient_write_permission',403)}
   else if(groceryType(type)){if(grant.groceryScope!==true||grant.status.groceryActions!==true||!grant.status.selectedCategories?.includes('nutrition')||!grant.status.selectedWriteCategories?.includes('groceries'))fail('insufficient_write_permission',403)}
   else if(grant.writeScope!==true||!grant.status.selectedCategories?.includes('life')||!grant.status.selectedWriteCategories?.includes('life')||expandedType(type)&&grant.status.expandedTaskActions!==true)fail('insufficient_write_permission',403);
-  return {uid:ownerUid,provider:grant.status.provider,revision:grant.grantRevision}
+  const timeZone=grant.status.timeZone??DEFAULT_ZONE;if(!normalizeZone(timeZone))fail('invalid_date');return {uid:ownerUid,provider:grant.status.provider,revision:grant.grantRevision,timeZone}
  }
- const same=(a,b)=>a.uid===b.uid&&a.provider===b.provider&&a.revision===b.revision;
+ const same=(a,b)=>a.uid===b.uid&&a.provider===b.provider&&a.revision===b.revision&&a.timeZone===b.timeZone;
  async function quota(who,kind,now){
   const day=ownerToday(now),minute=Math.floor(now/60000),key='code/'+digest(['assistant-action-quota',who.uid,who.provider,day,kind]),cap=kind==='preview'?40:20;
   for(let n=0;n<4;n++){
@@ -190,14 +191,14 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
    return {readOnly:true,list:'Groceries',filter,total:rows.length,open:rows.filter(r=>!r.checked).length,checked:rows.filter(r=>r.checked).length,items:selected.slice(0,120).map(({name,quantity,category,checked})=>({name,quantity,category,checked})),truncated:selected.length>120};
   },
   async preview(grant,command,recheck){
-   const who=authorized(grant,command),now=clock(),today=ownerToday(now),normalized=normalize(command,today);await quota(who,'preview',now);
+   const who=authorized(grant,command),now=clock(),today=ownerToday(now,who.timeZone),normalized=normalize(command,today);await quota(who,'preview',now);
    const snap=await snapshot(normalized),id=randomUUID(),plan=planFor(snap,normalized,id,today),reviewId=randomBytes(32).toString('base64url'),expiresAt=now+REVIEW_MS;
    if(!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
    if(!await store.write('code/'+reviewId,{kind:'assistant-action-review',who,recordId:id,commandHash:digest(normalized),planHash:digest(plan),today,exp:expiresAt,used:false},0))fail('temporarily_unavailable',503);
    return {state:'review_required',reviewId,command:normalized,preview:plan.summary,expiresAt,readOnlyPreview:true,confirmationRequired:true,notice:'Nothing changed. Show this exact action and date to the user, then wait for explicit confirmation before committing.'}
   },
   async confirm(grant,{reviewId,command,confirmed},recheck){
-   const who=authorized(grant,command),now=clock(),today=ownerToday(now);
+   const who=authorized(grant,command),now=clock(),today=ownerToday(now,who.timeZone);
    if(confirmed!==true||!word(reviewId))fail('confirmation_required');
    const normalized=normalize(command,today),key='code/'+reviewId,row=await store.read(key),r=row?.value;
    if(!r||r.kind!=='assistant-action-review'||r.used||r.exp<=now||r.today!==today||!map(r.who)||!same(who,r.who)||r.commandHash!==digest(normalized)||!safeId(r.recordId))fail('review_invalid_expired_or_used',409);
@@ -207,7 +208,7 @@ export function createActionService({ownerUid,store,getToken,fetchImpl=fetch,clo
    // Claim before the only PATCH. Failed/unknown outcomes are never automatically retried.
    if(!await store.write(key,{kind:r.kind,used:true,exp:r.exp},row.generation))fail('review_invalid_expired_or_used',409);
    await quota(who,'commit',now);
-   if(clock()>=r.exp||ownerToday(clock())!==today||!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
+   if(clock()>=r.exp||ownerToday(clock(),who.timeZone)!==today||!same(who,authorized(await recheck(),normalized)))fail('review_permission_changed',409);
    await patch(plan,snap.updateTime,clock());
    return {state:'saved',action:plan.summary,readOnly:false,notice:'Saved exactly this change in Basecamp. No other planner fields changed.'}
   }
