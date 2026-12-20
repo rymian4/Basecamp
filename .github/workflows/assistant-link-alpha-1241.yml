@@ -1,7 +1,7 @@
-name: Basecamp 12.7.3 settings and assistant regression
+name: Basecamp 12.8.0 calendar and assistant regression
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273, alpha-assistant-calendar-1280]
 permissions:
   contents: read
 jobs:
@@ -23,6 +23,14 @@ jobs:
           bash -n deploy.sh
           bash -n invite.sh
           node --input-type=module -e 'import {basecampAssistantLink as f} from "./index.mjs";const e=f.__endpoint;if(e.platform!=="gcfv2"||e.serviceAccountEmail!=="basecamp-assistant-link@basecamp-app-beta.iam.gserviceaccount.com"||e.maxInstances!==1||e.secretEnvironmentVariables[0].key!=="BASECAMP_ASSISTANT_LINK_KEY")throw Error("Invalid isolated function export");console.log("Gen2 export verified")'
+      - name: Isolated Apple Calendar service tests
+        run: |
+          cd integrations-sync-backend
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          bash -n deploy-1280.sh
+          node --check index.cjs
+          node -e 'const f=require("./index.cjs").basecampAppleCalendarActions.__endpoint;if(f.platform!=="gcfv2"||f.serviceAccountEmail!=="basecamp-calendar-sync@basecamp-app-beta.iam.gserviceaccount.com"||f.httpsTrigger.invoker[0]!=="private"||f.maxInstances!==1)throw Error("Invalid private calendar export");console.log("Private calendar Gen2 export verified")'
       - name: Mobile consent and connection management UI (mocked sign-in)
         run: |
           npm --prefix integrations-assistant-link-alpha install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
@@ -32,5 +40,6 @@ jobs:
             npx --prefix integrations-assistant-link-alpha playwright install --with-deps chromium
           fi
           node review/assistant-link-1241-ui.cjs
+          node review/calendar-assistant-1280-ui.cjs
           node review/assistant-preference-1260-ui.cjs
           node --check integrations-alpha/profile.mjs

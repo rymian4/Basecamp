@@ -30,8 +30,11 @@ OWNER_UID=$(gcloud functions describe importDailyWorkout --gen2 --region="$REGIO
 for F in syncWorkoutHistory syncHealth syncNutrition syncBasecampProfile; do
   [[ "$(gcloud functions describe "$F" --gen2 --region="$REGION" --project="$PROJECT" --format='value(serviceConfig.environmentVariables.FITNESS_USER_ID)')" == "$OWNER_UID" ]]
 done
+BRIDGE=$(gcloud functions describe basecampAppleCalendarActions --gen2 --region="$REGION" --project="$PROJECT" --format='value(serviceConfig.uri)')
+[[ "$BRIDGE" =~ ^https://basecampapplecalendaractions-([a-z0-9-]+-uc\.a|252782198398\.us-central1)\.run\.app$ ]] || { echo "Deploy the private calendar bridge first."; exit 1; }
 umask 077
-printf 'BASECAMP_ASSISTANT_ALPHA_OWNER_EMAIL=%s\nBASECAMP_ASSISTANT_ALPHA_OWNER_UID=%s\n' "$OWNER" "$OWNER_UID" > ".env.$PROJECT"
+printf 'BASECAMP_ASSISTANT_ALPHA_OWNER_EMAIL=%s\nBASECAMP_ASSISTANT_ALPHA_OWNER_UID=%s\nBASECAMP_CALENDAR_BRIDGE_URL=%s\n' "$OWNER" "$OWNER_UID" "$BRIDGE" > ".env.$PROJECT"
+unset BRIDGE
 unset OWNER OWNER_UID
 # Existing native (default) database only; do not provision or edit rules.
 gcloud firestore databases describe --database='(default)' --project="$PROJECT" --format=json | jq -e '.type=="FIRESTORE_NATIVE" and ((.databaseEdition // "STANDARD")=="STANDARD")' >/dev/null
@@ -100,4 +103,4 @@ node integrations-assistant-link-alpha/smoke.mjs
 gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$WRITE_ROLE" --condition="expression=$READ_CONDITION,title=BasecampAssistantWriteDefaultDatabase" --quiet >/dev/null
 echo "Existing confirmed-action update role verified; no additional permissions or live planner changes."
 echo "ALPHA MCP URL: $URL/mcp"
-echo "Existing grants remain valid. Recreate both connectors once for the new 12.7 write scopes. No accounts are invited by deploy. Run invite.sh invite for each verified beta tester."
+echo "Existing grants remain valid. Recreate both connectors once for the new 12.8 Calendar write scope. No accounts are invited by deploy. Run invite.sh invite for each verified beta tester."

@@ -8,7 +8,7 @@ import {createScopedActions,createScopedReader} from './scope-routing.mjs';
 import {createHandler} from './http.mjs';
 import {decodeValue} from './planner-read.mjs';
 import {normalizeExtension,FITNESS_KEYS,extensionOptions} from './extended-actions.mjs';
-const today='2026-12-19',now0=Date.parse(today+'T18:00:00Z'),keys=Object.keys(EXTENSION_SCOPES),flags=(...on)=>Object.fromEntries(keys.map(k=>[k,on.includes(k)]));
+const today='2026-12-19',now0=Date.parse(today+'T18:00:00Z'),keys=Object.keys(EXTENSION_SCOPES).filter(k=>k!=='calendar'),flags=(...on)=>Object.fromEntries(Object.keys(EXTENSION_SCOPES).map(k=>[k,on.includes(k)]));
 const exercise={name:'Fixture squat',block:'Lift',sets:2,reps:'8',rest:'60 sec',trackingType:'reps',completionMode:'sets',superset:''};
 const fexercise={name:'Fixture exercise',block:'Lift',muscle:'Core',equipment:'Bodyweight',defaultCompletionMode:'sets',defaultTrackingType:'reps'};
 const list=(id,name,type)=>({id,name,type,icon:'list',color:'slate',view:'upcoming',archived:false});
@@ -172,7 +172,7 @@ test('actual browser consent route accepts precise new permissions and rejects r
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  const post=(path,body)=>fetch(base+path,{method:'POST',headers:{'content-type':'application/json',origin:'https://rymian4.github.io',authorization:'Bearer firebase-owner'},body:JSON.stringify(body)});
  try{
-  const s=f.start('chatgpt',f.register('chatgpt'),{scope:ALL_SCOPE}),ctx=await post('/link/context',{request:s.request});assert.equal(ctx.status,200);assert.deepEqual((await ctx.json()).extensionOffered,flags(...keys));
+  const s=f.start('chatgpt',f.register('chatgpt'),{scope:ALL_SCOPE}),ctx=await post('/link/context',{request:s.request});assert.equal(ctx.status,200);assert.deepEqual((await ctx.json()).extensionOffered,flags(...keys,"calendar"));
   const body={request:s.request,approved:true,categories:['habits','checkins'],consentVersion:3,timeZone:'America/Denver',extensionWrites:flags('habits'),extensionConsentVersion:1};
   assert.equal((await post('/link/decide',{...body,extensionWrites:flags('fitnessLibrary')})).status,400);
   assert.equal((await post('/link/decide',{...body,extensionConsentVersion:0})).status,400);

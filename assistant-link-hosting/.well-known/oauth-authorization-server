@@ -32,7 +32,8 @@
     "basecamp:write:nutrition-library",
     "basecamp:write:custom-lists",
     "basecamp:write:habits",
-    "basecamp:write:checkins"
+    "basecamp:write:checkins",
+    "basecamp:write:calendar"
   ],
   "authorization_response_iss_parameter_supported": true
 }
