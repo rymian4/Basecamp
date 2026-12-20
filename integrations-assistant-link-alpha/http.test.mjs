@@ -53,3 +53,26 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   const blocked=await fetch(base+'/mcp',{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json'},body:'{}'});assert.equal(blocked.status,401);assert.ok(blocked.headers.get('www-authenticate')?.includes(RESOURCE_METADATA));
  });
 }
+test('browser-only permission management updates real SDK read access immediately, denies injected or untrusted requests',async()=>{
+ const a=await f.connect('chatgpt',undefined,['life']),b=await f.connect('claude',undefined,['wellness']);
+ const headers={origin:APP,authorization:'Bearer firebase-owner','content-type':'application/json'};
+ const post=(path,data,h=headers)=>fetch(base+path,{method:'POST',headers:h,body:JSON.stringify(data)});
+ const initial=await (await post('/link/status',{})).json(),c=initial.connections.find(c=>c.provider==='chatgpt');
+ const payload={provider:'chatgpt',categories:['fitness'],expectedRevision:c.permissionRevision,approved:true,consentVersion:3};
+ assert.equal((await post('/link/permissions',payload,{...headers,origin:'https://evil.invalid'})).status,403);
+ assert.equal((await post('/link/permissions',payload,{...headers,authorization:'Bearer '+a.tokens.access_token})).status,401);
+ assert.equal((await post('/link/permissions',{...payload,uid:'fixture-other'})).status,400);
+ assert.equal((await post('/link/permissions',{...payload,categories:['fitness','fitness']})).status,400);
+ assert.equal((await fetch(base+'/link/permissions',{method:'OPTIONS',headers:{origin:APP}})).status,204);
+ const client=new Client({name:'management-test',version:'1'},{versionNegotiation:{mode:'auto'}});
+ try{
+  await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+a.tokens.access_token}}}));
+  assert.deepEqual((await client.listTools()).tools.map(t=>t.name),['basecamp_link_status','basecamp_read_day','basecamp_read_range']);
+  assert.equal((await client.callTool({name:'basecamp_read_day',arguments:{category:'fitness'}})).isError,true);
+  const update=await post('/link/permissions',payload);assert.equal(update.status,200);assert.deepEqual((await update.json()).connection.categories,['fitness']);
+  assert.equal((await client.callTool({name:'basecamp_read_day',arguments:{category:'life'}})).isError,true);
+  assert.notEqual((await client.callTool({name:'basecamp_read_range',arguments:{category:'fitness',startDate:'2026-12-13',endDate:'2026-12-19'}})).isError,true);
+  assert.equal((await post('/link/permissions',payload)).status,409);
+  assert.deepEqual((await f.oauth.access(b.tokens.access_token)).status.selectedCategories,['wellness']);
+ }finally{await client.close()}
+});

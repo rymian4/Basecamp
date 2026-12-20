@@ -11,6 +11,8 @@ const metadataUrl=/resource_metadata="([^"]+)"/.exec(protectedResponse.headers.g
 const resource=await json(await request(metadataUrl),200);assert.deepEqual(resource,resourceMetadata());
 const md=await json(await request(resource.authorization_servers[0]+'/.well-known/oauth-authorization-server'),200);assert.deepEqual(md,authorizationMetadata());
 const preflight=await request(API+'/link/status',{method:'OPTIONS',headers:{origin:APP,'access-control-request-method':'POST','access-control-request-headers':'authorization, content-type'}});assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-control-allow-origin'),APP);
+const permissionsPreflight=await request(API+'/link/permissions',{method:'OPTIONS',headers:{origin:APP,'access-control-request-method':'POST','access-control-request-headers':'authorization, content-type'}});assert.equal(permissionsPreflight.status,204);
+const permissionsMissingAuth=await request(API+'/link/permissions',{method:'POST',headers:{origin:APP,'content-type':'application/json'},body:'{}'});assert.equal(permissionsMissingAuth.status,401);
 const missingAuth=await request(API+'/link/status',{method:'POST',headers:{origin:APP,'content-type':'application/json'},body:'{}'});assert.equal(missingAuth.status,401);
 for(const [provider,redirect] of Object.entries(CALLBACKS)){
  const registration=await json(await request(md.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[redirect],token_endpoint_auth_method:'none'})}),201);assert.ok(registration.client_id);assert.equal(registration.token_endpoint_auth_method,'none');
