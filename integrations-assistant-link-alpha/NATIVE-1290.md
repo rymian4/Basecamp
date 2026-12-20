@@ -13,3 +13,11 @@ BASECAMP_ENABLE_NATIVE_INTELLIGENCE=1 bash integrations-assistant-link-alpha/dep
 ```
 
 Live smoke checks verify only health and anonymous rejection. Test actual data separately after sign-in, first read, then preview, then click Confirm. If a write outcome is unknown, inspect the real record and do not retry automatically. No MCP connector recreation is needed. The separate production native Intelligence remains unchanged until this Alpha has been validated.
+
+## 12.9.1 troubleshooting hotfix
+
+Exact, single-category read phrases for dated workouts/calendar, goals, due or open tasks and groceries now use the same authorized server-side reader without a provider call. No fuzzy or compound requests or writes take this shortcut. Relative dates come from the verified session time zone. All other messages still use the model and exact review workflow.
+
+The native provider now normalizes surrounding key whitespace and reports a bounded diagnostic for configuration, transport, upstream HTTP rejection, incomplete response or malformed output. Diagnostics include only fixed stage labels, elapsed time, request schema byte count, an HTTP status and enumerated error categories. No API keys, identity, prompts, raw provider response or exception messages are logged. Search native service logs for "Native Intelligence provider diagnostic". No external connector or production function changes. Contextual reasoning, persistent native consent and multi-turn memory remain future work; this release is intentionally a troubleshooting hotfix.
+
+Deploy via the same named function-only deployment script, now checking 12.9.1.

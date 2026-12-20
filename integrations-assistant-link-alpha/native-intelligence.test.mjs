@@ -29,7 +29,7 @@ test('explicit native session: no OAuth, owner only, scope subset, exact consent
  await assert.rejects(t.start([],['life']));
  await assert.rejects(t.start(['life'],['life','life']));
  await assert.rejects(t.start(['wellness'],['wellness']));
- const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.0');assert.equal(t.calls.length,0);
+ const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.1');assert.equal(t.calls.length,0);
  await assert.rejects(t.run('read',{session:s.session,request:{kind:'read',category:'life'}},{...owner,authTime:owner.authTime+1}));
  t.advance(600001);await assert.rejects(t.ask(s.session),e=>e.code==='native_session_expired');assert.equal(t.calls.length,0)
 });
@@ -97,4 +97,49 @@ test('obvious credentials and account identifiers never enter the model',async()
  const t=setup(),s=await t.start([],[]);
  for(const message of ['email fixture@example.invalid','SSN 123-45-6789','sk-proj-abcdefghijklmnopqrstuv','-----BEGIN PRIVATE KEY-----','https://example.invalid/private'])await assert.rejects(t.ask(s.session,message));
  assert.equal(t.calls.length,0);
+});
+
+test('exact read prompts bypass provider and use local date, not UTC, with permission checks',async()=>{
+ const t=setup(),s=await t.start(['fitness','calendar','goals','life'],[]);
+ assert.equal((await t.ask(s.session,"Show me tomorrow's workout.")).state,'read');
+ assert.equal(t.calls.at(-1)[2],'fitness');assert.equal(t.calls.at(-1)[3],'2026-12-20');
+ assert.equal((await t.ask(s.session,"What's on my calendar tomorrow?")).state,'read');
+ assert.equal(t.calls.at(-1)[1].from,'2026-12-20');
+ await t.ask(s.session,'Show me my current goals.');assert.equal(t.calls.at(-1)[2],'goals');
+ await t.ask(s.session,'Show me my incomplete to-dos.');assert.equal(t.calls.at(-1)[2],'life');
+ assert.equal(t.calls.filter(c=>c[0]==='model').length,0);
+ const f=await t.start(['life'],[]);await assert.rejects(t.ask(f.session,"Show me tomorrow's workout."),e=>e.code==='insufficient_scope');
+ assert.equal(t.calls.filter(c=>c[0]==='model').length,0);
+});
+test('exact direct reads handle date boundaries and never swallow compound or write instructions',async()=>{
+ const {directRead}=await import('./native-intelligence.mjs');
+ assert.deepEqual(directRead("Show me tomorrow’s workout.",'2026-12-31'),{kind:'read',category:'fitness',date:'2027-01-01'});
+ assert.equal(directRead("Show me tomorrow's workout and cancel it.",'2026-12-31'),null);
+ assert.equal(directRead("Don't show me tomorrow's workout.",'2026-12-31'),null);
+ assert.equal(directRead('Show me tomorrow’s workout, then log it','2026-12-31'),null);
+ assert.equal(directRead('If you could show me tomorrow’s workout','2026-12-31'),null);
+});
+test('provider diagnostics distinguish failure types and never log prompt, key, or arbitrary upstream details',async()=>{
+ const t=setup(),s=await t.start(['fitness'],[]);
+ await t.ask(s.session,'Hello');const p=t.calls[0][1],logs=[];
+ const sensitive='fixture secret private prompt';
+ const cases=[
+  [async()=>new Response(JSON.stringify({error:{code:'invalid_api_key',param:sensitive,type:'invalid_request_error',message:sensitive}}),{status:401,headers:{'content-type':'application/json'}}),'native_provider_auth','http_rejected'],
+  [async()=>new Response('<html>'+sensitive+'</html>',{status:403,headers:{'content-type':'text/html'}}),'native_provider_auth','http_rejected'],
+  [async()=>{throw new TypeError(sensitive)},'native_provider_transport','transport_failure'],
+  [async()=>{throw new DOMException(sensitive,'TimeoutError')},'native_provider_timeout','transport_timeout'],
+  [async()=>Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'}}),'native_provider_incomplete','incomplete'],
+  [async()=>Response.json({status:'completed',output:'invalid'}),'native_provider_invalid_output','missing_or_oversized_output'],
+  [async()=>Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({kind:'bad',sensitive})}]}]}),'native_provider_invalid_output','schema_mismatch']
+ ];
+ for(const [fetchImpl,code,stage] of cases){
+  const route=createNativeRouter({apiKey:()=> 'fake-secret',fetchImpl,log:x=>logs.push(x)});
+  await assert.rejects(route(p),e=>e.code===code);assert.equal(logs.at(-1).stage,stage);
+ }
+ assert.equal(JSON.stringify(logs).includes(sensitive),false);assert.equal(JSON.stringify(logs).includes('fake-secret'),false);
+ assert.equal(logs[0].parameter,'unknown');assert.equal(logs[0].providerCode,'invalid_api_key');assert.equal(logs[1].format,'html');
+ const empty=createNativeRouter({apiKey:()=>'',log:x=>logs.push(x),fetchImpl:async()=>assert.fail('no network')});
+ await assert.rejects(empty(p),e=>e.code==='native_provider_not_configured');
+ const working=createNativeRouter({apiKey:()=> ' fake-secret\n',log:x=>logs.push(x),fetchImpl:async(_,opt)=>{assert.equal(opt.headers.Authorization,'Bearer fake-secret');return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"kind":"answer","text":"Hello"}'}]}]})}});
+ assert.deepEqual(await working(p),{kind:'answer',text:'Hello'});
 });
