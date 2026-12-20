@@ -29,7 +29,7 @@ test('explicit native session: no OAuth, owner only, scope subset, exact consent
  await assert.rejects(t.start([],['life']));
  await assert.rejects(t.start(['life'],['life','life']));
  await assert.rejects(t.start(['wellness'],['wellness']));
- const s=await t.start(['life'],[]);assert.equal(s.version,'12.9.9');assert.equal(t.calls.length,0);
+ const s=await t.start(['life'],[]);assert.equal(s.version,'6.2.0');assert.equal(t.calls.length,0);
  await assert.rejects(t.run('read',{session:s.session,request:{kind:'read',category:'life'}},{...owner,authTime:owner.authTime+1}));
  t.advance(600001);await assert.rejects(t.ask(s.session),e=>e.code==='native_session_expired');assert.equal(t.calls.length,0)
 });
@@ -298,4 +298,33 @@ test('planning opt-in, missing history consent, stale target, revoked owner, and
   const v=planningFixture(opts),vs=await v.start();await assert.rejects(v.ask(vs));assert.equal(v.calls.filter(c=>c[0]==='preview').length,0);
   if(opts.revoke)assert.equal(v.calls.filter(c=>c[0]==='planning').length,0);
  }
+});
+
+test('account choices are explicit CAS-only templates, expire, revoke existing sessions and never send planner data',async()=>{
+ const t=setup(),choices={version:1,read:['life','fitness'],write:['life'],analysis:['fitness'],contextPlanning:false,conversation:false,workflows:false};
+ const blank=await t.run('preferences',{});assert.deepEqual(blank,{state:'preferences',version:'6.2.0',revision:null,choices:null,expiresAt:null});
+ const prior=await t.start(['life'],['life']);
+ const save={choices,expectedRevision:null,confirmed:true,consent:'native-preferences-v1'};
+ for(const bad of [{...save,confirmed:false},{...save,uid:'other'},{...save,choices:{...choices,analysis:['wellness']}},{...save,choices:{...choices,read:['life','life']}},{...save,choices:{...choices,contextPlanning:true}}])await assert.rejects(t.run('preferences-save',bad));
+ await assert.rejects(t.run('preferences-save',save,invited),e=>e.code==='insufficient_scope');
+ const result=await t.run('preferences-save',save);assert.deepEqual(result.choices,choices);assert.equal(result.expiresAt,now0+30*86400000);
+ assert.deepEqual(await t.run('preferences',{}),result);
+ assert.equal(t.calls.length,0);
+ await assert.rejects(t.ask(prior.session),e=>e.code==='native_session_expired');
+ await assert.rejects(t.run('preferences-save',save),e=>e.code==='native_preferences_changed');
+ const empty=await t.start([],[]);await assert.rejects(t.run('read',{session:empty.session,request:{kind:'read',category:'life'}}),e=>e.code==='insufficient_scope');
+ const current=await t.start(['life'],[]);
+ const next={...save,expectedRevision:result.revision,choices:null};
+ const both=await Promise.allSettled([t.run('preferences-save',next),t.run('preferences-save',next)]);
+ assert.equal(both.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal((await t.run('preferences',{})).choices,null);await assert.rejects(t.ask(current.session),e=>e.code==='native_session_expired');
+ const forgotten=await t.run('preferences',{}),saved=await t.run('preferences-save',{...save,expectedRevision:forgotten.revision});t.advance(30*86400000+1);
+ const expired=await t.run('preferences',{});assert.equal(expired.choices,null);assert.equal(expired.revision,saved.revision);
+ assert.equal(t.calls.length,0);
+});
+test('existing verified owner authentication may start a new bounded session days later',async()=>{
+ const t=setup();t.advance(3*86400000);
+ const s=await t.start(['life'],[]);assert.equal(s.expiresAt,now0+3*86400000+600000);
+ assert.equal((await t.run('read',{session:s.session,request:{kind:'read',category:'life'}})).state,'read');
+ t.advance(600001);await assert.rejects(t.ask(s.session),e=>e.code==='native_session_expired');
 });

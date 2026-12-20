@@ -1,7 +1,7 @@
 name: Basecamp native Intelligence preview and assistant regression
 on:
   push:
-    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273, alpha-assistant-calendar-1280, alpha-native-intelligence-1290, alpha-native-intelligence-1291, alpha-native-intelligence-1292, alpha-native-intelligence-1293, alpha-native-intelligence-1294, alpha-native-intelligence-1299, production-native-intelligence-preview]
+    branches: [alpha-assistant-link-12.4.1, alpha-assistant-link-1241-routing, alpha-assistant-read-1242, alpha-assistant-rich-read-1243, alpha-assistant-settings-1244, alpha-assistant-actions-1250, alpha-assistant-groceries-1251, alpha-assistant-complete-1254, alpha-assistant-multiuser-1260, alpha-settings-1261, alpha-assistant-profile-goals-1270, alpha-assistant-complete-1273, alpha-assistant-calendar-1280, alpha-native-intelligence-1290, alpha-native-intelligence-1291, alpha-native-intelligence-1292, alpha-native-intelligence-1293, alpha-native-intelligence-1294, alpha-native-intelligence-1299, production-native-intelligence-preview, production-intelligence-620]
 permissions:
   contents: read
 jobs:
@@ -48,3 +48,8 @@ jobs:
           node --check releases/6.1.15/alpha-connected-native-preview.js
           node --check releases/6.1.15/alpha-sheet-native-preview.js
           node --check integrations-alpha/profile.mjs
+          node --test review/test-production-intelligence620.cjs
+          node review/native-intelligence-620-ui.cjs
+          node --check releases/6.2.0/alpha-connected.js
+          node --check releases/6.2.0/alpha-sheet.js
+          node --check integrations-alpha/intelligence-production.mjs

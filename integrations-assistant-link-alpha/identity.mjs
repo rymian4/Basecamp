@@ -13,16 +13,22 @@ export function firebaseIdentity(auth,ownerEmail,ownerUid,clock=Date.now,{readIn
   return {email:r.email,accountMode:r.mode,enrollment:r.enrollment,accessUntil:r.expiresAt};
  };
  const allowed=(u,email)=>u&&!u.disabled&&u.emailVerified===true&&typeof u.email==='string'&&u.email.toLowerCase()===email;
- return {
-  async verify(token){
+ async function verifyToken(token,recent){
    try{
     const x=await auth.verifyIdToken(token,true);
-    if(!uidOK(x.uid)||x.firebase?.tenant||x.email_verified!==true||!['google.com','password'].includes(x.firebase?.sign_in_provider)||!Number.isInteger(x.auth_time)||x.auth_time*1000<clock()-15*60000||x.auth_time*1000>clock()+60000)return null;
+    if(!uidOK(x.uid)||x.firebase?.tenant||x.email_verified!==true||!['google.com','password'].includes(x.firebase?.sign_in_provider)||!Number.isInteger(x.auth_time)||x.auth_time<=0||recent&&x.auth_time*1000<clock()-15*60000||x.auth_time*1000>clock()+60000)return null;
     const p=await policy(x.uid);
-    if(!p||String(x.email).toLowerCase()!==p.email||!allowed(await auth.getUser(x.uid),p.email))return null;
+    if(!p||!recent&&p.accountMode!=='owner'||String(x.email).toLowerCase()!==p.email)return null;
+    const u=await auth.getUser(x.uid);if(!allowed(u,p.email))return null;
+    if(!recent){const since=Date.parse(u.tokensValidAfterTime);if(!Number.isFinite(since)||x.auth_time*1000<since)return null}
     return {uid:x.uid,email:x.email,authTime:x.auth_time,accountMode:p.accountMode,enrollment:p.enrollment,...(p.accessUntil?{accessUntil:p.accessUntil}:{})}
    }catch{return null}
-  },
+  }
+ return {
+  async verify(token){return verifyToken(token,true)},
+  // Native requests reuse the current verified owner session; connector registration
+  // retains its independent 15-minute recent-auth policy.
+  async verifyNative(token){return verifyToken(token,false)},
   async active(uid,authTime,enrollment,accountMode){
    try{
     const p=await policy(uid);if(!p)return false;

@@ -1,7 +1,7 @@
 import {APP,OAuthError} from './oauth.mjs';
 import {NATIVE_VERSION} from './native-intelligence.mjs';
 const HEADERS={'Cache-Control':'private, no-store','Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
-const paths=new Set(['/session','/ask','/read','/confirm','/revoke','/revise','/discard']);
+const paths=new Set(['/session','/ask','/read','/confirm','/revoke','/revise','/discard','/preferences','/preferences-save']);
 export function createNativeHandler({identity,native}){
  return async(req,res)=>{
   const send=(status,body)=>{res.writeHead(status,HEADERS);res.end(body===undefined?'':JSON.stringify(body))};

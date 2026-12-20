@@ -9,7 +9,7 @@ import {ownerToday} from './planner-read.mjs';
 import {analysisCategories,contextSpec,contextSnapshot,multiContextSpec,followUpSpec,contextCategories,multiSnapshot} from './native-context.mjs';
 import {planRoute,planSelection,planningSchema,planningCommand,checkTarget,planContext,draftSpec} from './native-planning.mjs';
 import {conversationSchema,approvedConversation} from './native-conversation.mjs';
-export const NATIVE_VERSION='12.9.9';
+export const NATIVE_VERSION='6.2.0';
 const fail=(code='invalid_request',status=400)=>{throw new OAuthError(code,status)};
 const word=z.string().regex(/^[A-Za-z0-9_-]{43}$/),day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const categories=['life','fitness','nutrition','wellness','profile','goals','fitnessLibrary','nutritionLibrary','customLists','habits','checkins','calendar','groceries'];
@@ -25,6 +25,17 @@ const calendarDraft=z.discriminatedUnion('type',[
 ]);
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('base64url'),nonce=()=>randomBytes(32).toString('base64url');
 const equalList=a=>new Set(a).size===a.length;
+const choicesSchema=z.strictObject({version:z.literal(1),read:z.array(cat).max(categories.length),write:z.array(writeCat).max(writable.length),analysis:z.array(analysisCat).max(analysisCategories.length),workflows:z.boolean(),contextPlanning:z.boolean(),conversation:z.boolean()});
+function checkedChoices(value){
+ const x=parse(choicesSchema,value);
+ if(!equalList(x.read)||!equalList(x.write)||!equalList(x.analysis)||x.write.some(k=>!x.read.includes(k))||x.analysis.some(k=>!x.read.includes(k))||x.contextPlanning&&!['fitness','nutrition'].some(k=>x.write.includes(k)&&x.analysis.includes(k)))fail();
+ return x
+}
+// This namespace is separate from connector grant keys, and contains only
+// permission preferences. A template never grants live access.
+const preferenceKey=uid=>'grant/'+digest(['native-preferences-v1',uid]);
+const preferenceRecord=z.strictObject({kind:z.literal('native-preferences-v1'),revision:word,choices:choicesSchema.nullable(),expiresAt:z.number().int().positive()});
+
 const analyzeSchema=z.strictObject({kind:z.literal('analyze'),category:analysisCat,date:day.optional(),endDate:day.optional()});
 const multiAnalyzeSchema=z.strictObject({kind:z.literal('analyze_multi'),categories:z.array(analysisCat).min(2).max(4),date:day.optional(),endDate:day.optional()});
 const followupSchema=z.strictObject({kind:z.literal('followup')});
@@ -128,10 +139,19 @@ export function directRead(message,today){
  return null;
 }
 export function createNativeIntelligence({store,reader,actions,calendar,route,clock=Date.now}){
+ const loadPreference=async who=>{
+  const row=await store.read(preferenceKey(who.uid));
+  if(!row)return {row:null,revision:null,choices:null,expiresAt:null};
+  const valid=preferenceRecord.safeParse(row.value);
+  if(!valid.success)fail('temporarily_unavailable',503);
+  const p=valid.data;if(p.choices)checkedChoices(p.choices);
+  return {row,revision:p.revision,choices:p.expiresAt>clock()?p.choices:null,expiresAt:p.expiresAt>clock()&&p.choices?p.expiresAt:null}
+ };
  const get=async(who,sid)=>{
   if(who?.accountMode!=='owner'||!word.safeParse(sid).success)fail('insufficient_scope',403);
   const row=await store.read('code/'+sid),r=row?.value;
   if(!r||r.kind!=='native-session-v1'||r.uid!==who.uid||r.authTime!==who.authTime||r.exp<=clock())fail('native_session_expired',401);
+  const pref=await loadPreference(who);if(!Object.hasOwn(r,'preferenceRevision')||r.preferenceRevision!==pref.revision)fail('native_session_expired',401);
   return {r,row,g:grantFor(r,sid)}
  };
  async function quota(who){
@@ -176,13 +196,27 @@ export function createNativeIntelligence({store,reader,actions,calendar,route,cl
  }
  return async({path,who,body,verify} )=>{
   if(who?.accountMode!=='owner')fail('insufficient_scope',403);
+  if(path==='preferences'){
+   parse(z.strictObject({}),body);
+   const p=await loadPreference(who);
+   return {state:'preferences',version:NATIVE_VERSION,revision:p.revision,choices:p.choices,expiresAt:p.expiresAt}
+  }
+  if(path==='preferences-save'){
+   const x=parse(z.strictObject({choices:choicesSchema.nullable(),expectedRevision:word.nullable(),confirmed:z.literal(true),consent:z.literal('native-preferences-v1')}),body);
+   const choices=x.choices?checkedChoices(x.choices):null,p=await loadPreference(who);
+   if(x.expectedRevision!==p.revision)fail('native_preferences_changed',409);
+   const current=await verify();if(!current||current.uid!==who.uid||current.authTime!==who.authTime||current.accountMode!=='owner')fail('insufficient_scope',403);
+   const revision=nonce(),expiresAt=clock()+30*86400000;
+   if(!await store.write(preferenceKey(who.uid),{kind:'native-preferences-v1',revision,choices,expiresAt},p.row?.generation||0))fail('native_preferences_changed',409);
+   return {state:'preferences',version:NATIVE_VERSION,revision,choices,expiresAt:choices?expiresAt:null}
+  }
   if(path==='session'){
    const x=parse(consent,body),zone=normalizeZone(x.timeZone);
    const analysis=x.analysis??[],contextPlanning=x.contextPlanning===true,conversation=x.conversation===true;
    if(conversation&&x.conversationConsent!=='native-conversation-v1'||!zone||!equalList(x.read)||!equalList(x.write)||!equalList(analysis)||x.write.some(k=>!x.read.includes(k))||analysis.some(k=>!x.read.includes(k))||(analysis.length>0&&x.analysisConsent!=='native-context-v1')||(contextPlanning&&(x.planningConsent!=='native-planning-v1'||!['fitness','nutrition'].some(k=>x.write.includes(k)&&analysis.includes(k)))))fail();
-   const sid=nonce(),exp=Math.min(clock()+10*60000,who.authTime*1000+15*60000);
+   const p=await loadPreference(who),sid=nonce(),exp=clock()+10*60000;
    if(exp<=clock())fail('native_session_expired',401);
-   if(!await store.write('code/'+sid,{kind:'native-session-v1',uid:who.uid,authTime:who.authTime,read:x.read,write:x.write,analysis,contextPlanning,conversation,workflows:x.workflows,timeZone:zone,exp},0))fail('temporarily_unavailable',503);
+   if(!await store.write('code/'+sid,{kind:'native-session-v1',uid:who.uid,authTime:who.authTime,preferenceRevision:p.revision,read:x.read,write:x.write,analysis,contextPlanning,conversation,workflows:x.workflows,timeZone:zone,exp},0))fail('temporarily_unavailable',503);
    return {state:'ready',session:sid,expiresAt:exp,read:x.read,write:x.write,analysis,contextPlanning,conversation,timeZone:zone,version:NATIVE_VERSION}
   }
   const sid=body?.session,{r,row,g}=await get(who,sid);
