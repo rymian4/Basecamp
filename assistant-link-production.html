@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Basecamp · Connected assistants</title>
+<link rel="stylesheet" href="./assistant-link-alpha.css?v=12.8.0">
+</head>
+<body>
+
+<main>
+
+<section class="notice"><strong>Choose what assistants can do</strong><p>Read access is separate from optional confirmed Life, grocery, Fitness, Nutrition, profile, goal, library, list, habit and wellness check-in actions and combined workflows. Use ChatGPT and Claude in their own apps. Basecamp Intelligence remains separate.</p></section>
+<section class="card" id="verify-card" hidden><h2>Verify your Basecamp account</h2><p>For security, managing connected assistants requires a recent sign-in. Verify using your existing Basecamp account; this does not disconnect either assistant.</p><button id="verify" type="button">Verify with Google</button><p class="small">If the verification window fails, open Basecamp in Safari (not an in-app browser) or use a recent sign-in on your computer.</p></section>
+<section id="connections" class="card" hidden><div class="row"><h2>Your connections</h2><button class="secondary" id="refresh" type="button">Refresh</button></div><div id="list"></div><p class="small">Changes apply to the selected assistant; a save already in progress may finish. Previously shared data may remain in that assistant’s conversations. Disconnecting revokes its Basecamp tokens without affecting the other.</p></section>
+<section class="card" id="setup" hidden><h2>Connect another assistant</h2><p>In ChatGPT or Claude, add a custom MCP connector using this server URL and OAuth. Choose read modules and optionally enable confirmed actions and combined workflows when prompted to sign in to Basecamp.</p><label class="url-label" for="server-url">MCP server URL</label><div class="copy-row"><input id="server-url" type="text" readonly value="https://us-central1-basecamp-app-beta.cloudfunctions.net/basecampAssistantLink/mcp"><button class="secondary" id="copy-url" type="button">Copy</button></div><p class="small">If actions are not offered, recreate the connector to request the new OAuth scope. Refresh its tool list or start a new chat.</p></section>
+<p id="status" aria-live="polite" role="status"></p>
+
+</main>
+<script type="module" src="./assistant-link-production.js?v=6.2.2"></script>
+</body></html>
