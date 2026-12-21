@@ -44,7 +44,7 @@ const ROOT=path.resolve(__dirname,'..');
  await page.getByRole('button',{name:'Read only'}).click();
  assert.equal(await page.locator('#write-consent').isChecked(),false);
  assert.equal(await page.locator('#fitness-consent').isChecked(),false);
- for(const x of await page.locator('#consent fieldset input:checked').all())await x.uncheck();
+ while(await page.locator('#consent fieldset input:checked').count())await page.locator('#consent fieldset input:checked').first().uncheck();
  await page.getByRole('button',{name:'Authorize access'}).click();
  await page.getByText('Select at least one module to authorize.').waitFor();assert.equal(consent,undefined);
  await page.locator('#calendar-zone').fill('America/New_York');await page.getByLabel('Life & tasks',{exact:false}).check();assert.equal(await page.locator('#write-consent').isDisabled(),false);await page.locator('#write-consent').check();await page.locator('#expanded-consent').check();assert.equal(await page.locator('#grocery-consent').isDisabled(),true);await page.locator('input[value=nutrition]').check();await page.locator('#grocery-consent').check();await page.locator('#nutrition-consent').check();await page.locator('#workflow-consent').check();await page.getByLabel('Health & wellness',{exact:false}).check();
