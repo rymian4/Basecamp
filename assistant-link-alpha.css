@@ -33,3 +33,11 @@ header a{font-size:1rem;min-height:44px;display:flex;align-items:center}.provide
 .provider .permission-editor .provider-actions button{min-height:46px;padding-inline:8px}
 #calendar-zone{margin:4px 0}
 @media(max-width:360px){.provider .provider-actions{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Compact permission presets and consolidated scope diagnostics. */
+.access-presets{padding:12px;background:#edf3fa;border:1px solid #bdcde1;border-radius:12px;margin:0 0 12px}
+.access-presets .provider-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.access-presets .provider-actions button{flex:1 1 auto;min-width:0;font-size:0.95rem;padding:10px 12px}
+.access-presets .small{margin:8px 0 0}
+.scope-warning{font-size:.9rem;line-height:1.45;color:#784316;margin:10px 0 0}

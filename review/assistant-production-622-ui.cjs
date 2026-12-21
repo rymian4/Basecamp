@@ -43,7 +43,7 @@ const ROOT=path.resolve(__dirname,'..');
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.op==='verify').length),1);
   const g=frame.locator('article.provider').filter({hasText:'ChatGPT'}),c=frame.locator('article.provider').filter({hasText:'Claude'});
   await g.getByRole('button',{name:'Manage permissions'}).click();
-  await g.getByText('Reconnect to enable the Fitness action scope.',{exact:true}).waitFor();
+  await g.getByText(/^Not offered by this connection:.*Fitness/).waitFor();
   assert.equal(await g.locator('input[data-fitness]').count(),0);
   // With the other grant, the action can be revoked with the existing expected revision.
   await c.getByRole('button',{name:'Manage permissions'}).click();

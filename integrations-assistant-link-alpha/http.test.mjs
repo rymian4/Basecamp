@@ -54,7 +54,7 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   const code=new URL(approval.redirect).searchParams.get('code');
   const exchange=await fetch(base+'/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id,redirect_uri:CALLBACKS[provider],grant_type:'authorization_code',code,code_verifier:verifier,resource:RESOURCE})});assert.equal(exchange.status,200);const tokens=await exchange.json();
   const client=new Client({name:provider+'-test',version:'1'},{versionNegotiation:{mode}});
-  try{await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));const names=(await client.listTools()).tools.map(t=>t.name);assert.deepEqual(names,['basecamp_link_status','basecamp_read_day','basecamp_read_range']);const result=await client.callTool({name:'basecamp_link_status',arguments:{}});assert.equal(result.structuredContent.provider,provider);assert.equal(result.structuredContent.realDataEnabled,true);assert.equal(result.structuredContent.accountLinked,true);const allowed=await client.callTool({name:'basecamp_read_day',arguments:{category:'life',date:'2026-12-19'}});assert.equal(allowed.structuredContent.records.sample,'fixture');const denied=await client.callTool({name:'basecamp_read_day',arguments:{category:'fitness'}});assert.equal(denied.isError,true);const range=await client.callTool({name:'basecamp_read_range',arguments:{category:'life',startDate:'2026-12-13',endDate:'2026-12-19'}});assert.equal(range.structuredContent.endDate,'2026-12-19');const deniedRange=await client.callTool({name:'basecamp_read_range',arguments:{category:'fitness',startDate:'2026-12-13',endDate:'2026-12-19',exerciseName:'Sample'}});assert.equal(deniedRange.isError,true)}finally{await client.close()}
+  try{await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));const names=(await client.listTools()).tools.map(t=>t.name);assert.deepEqual(names,['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_request_action_access']);const result=await client.callTool({name:'basecamp_link_status',arguments:{}});assert.equal(result.structuredContent.provider,provider);assert.equal(result.structuredContent.realDataEnabled,true);assert.equal(result.structuredContent.accountLinked,true);const allowed=await client.callTool({name:'basecamp_read_day',arguments:{category:'life',date:'2026-12-19'}});assert.equal(allowed.structuredContent.records.sample,'fixture');const denied=await client.callTool({name:'basecamp_read_day',arguments:{category:'fitness'}});assert.equal(denied.isError,true);const range=await client.callTool({name:'basecamp_read_range',arguments:{category:'life',startDate:'2026-12-13',endDate:'2026-12-19'}});assert.equal(range.structuredContent.endDate,'2026-12-19');const deniedRange=await client.callTool({name:'basecamp_read_range',arguments:{category:'fitness',startDate:'2026-12-13',endDate:'2026-12-19',exerciseName:'Sample'}});assert.equal(deniedRange.isError,true)}finally{await client.close()}
   const disconnect=await post('/link/disconnect',{provider});assert.equal(disconnect.status,200);
   const blocked=await fetch(base+'/mcp',{method:'POST',headers:{authorization:'Bearer '+tokens.access_token,'content-type':'application/json'},body:'{}'});assert.equal(blocked.status,401);assert.ok(blocked.headers.get('www-authenticate')?.includes(RESOURCE_METADATA));
  });
@@ -73,7 +73,7 @@ test('browser-only permission management updates real SDK read access immediatel
  const client=new Client({name:'management-test',version:'1'},{versionNegotiation:{mode:'auto'}});
  try{
   await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+a.tokens.access_token}}}));
-  assert.deepEqual((await client.listTools()).tools.map(t=>t.name),['basecamp_link_status','basecamp_read_day','basecamp_read_range']);
+  assert.deepEqual((await client.listTools()).tools.map(t=>t.name),['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_request_action_access']);
   assert.equal((await client.callTool({name:'basecamp_read_day',arguments:{category:'fitness'}})).isError,true);
   const update=await post('/link/permissions',payload);assert.equal(update.status,200);assert.deepEqual((await update.json()).connection.categories,['fitness']);
   assert.equal((await client.callTool({name:'basecamp_read_day',arguments:{category:'life'}})).isError,true);
@@ -87,7 +87,7 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   const link=await f.connectWrite(provider),client=new Client({name:'confirmed-action-test',version:'1'},{versionNegotiation:{mode}});
   try{
    await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+link.tokens.access_token}}}));
-   const tools=(await client.listTools()).tools;assert.deepEqual(tools.map(t=>t.name),['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_preview_action','basecamp_confirm_action']);
+   const tools=(await client.listTools()).tools;assert.deepEqual(tools.map(t=>t.name),['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_preview_action','basecamp_confirm_action','basecamp_request_action_access']);
    assert.equal(tools[4].annotations.destructiveHint,true);assert.equal(tools[4].annotations.readOnlyHint,false);
    const n=patchCount,command={type:'add_task',title:'Disposable SDK fixture',date:'2026-12-19'};
    const preview=await client.callTool({name:'basecamp_preview_action',arguments:{command}});assert.equal(preview.structuredContent.state,'review_required');assert.equal(patchCount,n);
@@ -120,7 +120,7 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   try{
    await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));
    const names=(await client.listTools()).tools.map(t=>t.name);
-   assert.deepEqual(names,['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_read_groceries','basecamp_grocery_preview_action','basecamp_grocery_confirm_action']);
+   assert.deepEqual(names,['basecamp_link_status','basecamp_read_day','basecamp_read_range','basecamp_read_groceries','basecamp_grocery_preview_action','basecamp_grocery_confirm_action','basecamp_request_action_access']);
    const list=await client.callTool({name:'basecamp_read_groceries',arguments:{filter:'open'}});assert.equal(list.structuredContent.open,0);
    const n=patchCount,command={type:'add_grocery',name:'Fixture shopping',quantity:'2'};
    const p=await client.callTool({name:'basecamp_grocery_preview_action',arguments:{command}});assert.equal(p.structuredContent.state,'review_required');assert.equal(patchCount,n);
@@ -159,3 +159,22 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   }finally{await client.close()}
  });
 }
+
+test('limited grant can request reauthorization without expanding or writing anything',async()=>{
+ const link=await f.connect('chatgpt',undefined,['fitness']),client=new Client({name:'scope-recovery',version:'1'},{versionNegotiation:{mode:'auto'}});
+ try{
+  await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+link.tokens.access_token}}}));
+  const tools=(await client.listTools()).tools,request=tools.find(t=>t.name==='basecamp_request_action_access');
+  assert.deepEqual(request._meta.securitySchemes[0].scopes,ALL_SCOPE.split(' '));
+  assert.ok(!tools.some(t=>t.name==='basecamp_fitness_preview_action'));
+  const before=await f.oauth.access(link.tokens.access_token),n=patchCount;
+  const result=await client.callTool({name:request.name,arguments:{}});
+  assert.equal(result.isError,true);
+  assert.ok(result.structuredContent.missing.includes('basecamp:write:fitness'));
+  assert.ok(result._meta['mcp/www_authenticate'][0].includes('error="insufficient_scope"'));
+  assert.ok(result._meta['mcp/www_authenticate'][0].includes(RESOURCE_METADATA));
+  assert.ok(result._meta['mcp/www_authenticate'][0].includes('basecamp:write:fitness'));
+  assert.deepEqual(await f.oauth.access(link.tokens.access_token),before);
+  assert.equal(patchCount,n);
+ }finally{await client.close()}
+});
