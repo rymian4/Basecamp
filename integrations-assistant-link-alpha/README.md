@@ -353,3 +353,7 @@ Apple Calendar and Basecamp. Read back, preview rescheduling, confirm
 only intentionally, then preview and confirm cancellation. Repeat with
 Claude; test revoke of master and per-connector permission. No real event
 is read or modified by the deployment script or mocked CI tests.
+
+## 12.8.1 — Connector reauthorization recovery
+
+The discoverable `basecamp_request_action_access` tool is available on write-eligible accounts even when individual action tools are absent. It requests the supported OAuth scopes using tool security metadata and an insufficient-scope challenge. It does not modify grants, read planner records or execute actions. The client may prompt for authorization, or require a newly registered connector. All requested scopes are still limited by the registered client and selected consent; calendar remains owner-only. Check actual permissions with `basecamp_link_status` after consent. Basecamp's review/confirmation requirements are unchanged.

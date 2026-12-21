@@ -90,6 +90,20 @@ async function mcp(req,res,grant,oauth,token,reader,actions,calendar){
    pair('basecamp_workflow',z.strictObject({type:z.literal('workflow'),commands:z.array(z.discriminatedUnion('type',options)).min(2).max(4)}),status.permissions.filter(x=>[WRITE_SCOPE,GROCERY_SCOPE,FITNESS_SCOPE,NUTRITION_SCOPE].includes(x)),'combined workflow','Review two to four independent actions, at most one per authorized domain. Show EVERY exact change together and wait for confirmation of the complete group. All changes save atomically or none do.');
   }
  }
+ // Explicit recovery tool: advertises the full eligible action scope set even when
+ // write tools are intentionally absent. It never modifies grants or planner data.
+ if(actions&&status.accountMode!=='read-only'){
+  const requested=ALL_SCOPE.split(' ').filter(scope=>status.accountMode==='owner'||scope!==EXTENSION_SCOPES.calendar);
+  s.registerTool('basecamp_request_action_access',{title:'Request full Basecamp action authorization',description:'Only call when the user explicitly requests full Basecamp action access or reauthorization. Requests OAuth consent for all available read and confirmed action scopes; never grants access or changes records. After reconnection, check the actual grant again. Every write still requires the exact preview and a new confirmation.',inputSchema:z.strictObject({}),annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:'oauth2',scopes:requested}]}},async()=>{
+   try{
+    const current=await oauth.access(token),allowed=ALL_SCOPE.split(' ').filter(scope=>current.status.accountMode==='owner'||scope!==EXTENSION_SCOPES.calendar);
+    if(current.status.accountMode==='read-only')return {isError:true,content:[{type:'text',text:'This account is limited to read-only access.'}]};
+    const missing=allowed.filter(scope=>!current.status.permissions.includes(scope));
+    if(!missing.length)return {content:[{type:'text',text:'All eligible action scopes are authorized. Check connection status for individual action settings and workflow consent.'}],structuredContent:{state:'already_authorized',missing:[]}};
+    return {isError:true,content:[{type:'text',text:'Reauthorization required. In Basecamp consent, review and select the requested actions, then authorize. No records or permissions changed. If the assistant cannot reopen consent, recreate its connector and choose the available actions.'}],_meta:{'mcp/www_authenticate':['Bearer resource_metadata="'+RESOURCE_METADATA+'", error="insufficient_scope", scope="'+allowed.join(' ')+'", error_description="User authorization required"']},structuredContent:{state:'reauthorization_required',missing}};
+   }catch{return {isError:true,content:[{type:'text',text:'Connection unavailable. Reconnect using the Basecamp consent screen.'}]}}
+  });
+ }
  return s},{legacy:'stateless',responseMode:'json'});
  try{
   const parsed=body(req,'application/json');if(!parsed||Array.isArray(parsed)||typeof parsed!=='object'||['subscriptions/listen','events/stream'].includes(parsed.method))reject();
