@@ -146,9 +146,9 @@ for(const [provider,mode] of [['chatgpt','auto'],['claude','legacy']]){
   const tokens=await exchange.json(),client=new Client({name:'full-test',version:'1'},{versionNegotiation:{mode}});
   try{
    await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+tokens.access_token}}}));
-   const names=(await client.listTools()).tools.map(t=>t.name);for(const d of ['fitness','nutrition','workflow'])for(const a of ['preview','confirm'])assert.ok(names.includes('basecamp_'+d+'_'+a+'_action'));
+   const names=(await client.listTools()).tools.map(t=>t.name);for(const d of ['fitness','nutrition','workflow','workout_plan'])for(const a of ['preview','confirm'])assert.ok(names.includes('basecamp_'+d+'_'+a+'_action'));
    actionNow+=60000;const date='2026-12-19',fitness={type:'plan_workout',date,mode:'create',title:'Fixture',exercises:[{name:'Mobility',block:'MobilityWork',sets:1,reps:'5 min',rest:'',trackingType:'completion',completionMode:'single',superset:''}]},nutrition={type:'log_new_meal',date,name:'Fixture',mealType:'Lunch',nutrition:null};
-   for(const [domain,command] of [['fitness',fitness],['nutrition',nutrition],['workflow',{type:'workflow',commands:[fitness,nutrition]}]]){
+   for(const [domain,command] of [['fitness',fitness],['workout_plan',fitness],['nutrition',nutrition],['workflow',{type:'workflow',commands:[fitness,nutrition]}]]){
     const n=patchCount,p=await client.callTool({name:'basecamp_'+domain+'_preview_action',arguments:{command}});assert.equal(p.structuredContent?.state,'review_required',JSON.stringify(p));assert.equal(patchCount,n);
     const args={reviewId:p.structuredContent.reviewId,command:p.structuredContent.command,confirmed:true};
     const saved=await client.callTool({name:'basecamp_'+domain+'_confirm_action',arguments:args});assert.equal(saved.structuredContent?.state,'saved',JSON.stringify(saved));assert.equal(patchCount,n+1);
@@ -166,7 +166,7 @@ test('limited grant can request reauthorization without expanding or writing any
   await client.connect(new StreamableHTTPClientTransport(new URL(base+'/mcp'),{requestInit:{headers:{authorization:'Bearer '+link.tokens.access_token}}}));
   const tools=(await client.listTools()).tools,request=tools.find(t=>t.name==='basecamp_request_action_access');
   assert.deepEqual(request._meta.securitySchemes[0].scopes,ALL_SCOPE.split(' '));
-  assert.ok(!tools.some(t=>t.name==='basecamp_fitness_preview_action'));
+  assert.ok(!tools.some(t=>t.name==='basecamp_fitness_preview_action'));assert.ok(!tools.some(t=>t.name==='basecamp_workout_plan_preview_action'));
   const before=await f.oauth.access(link.tokens.access_token),n=patchCount;
   const result=await client.callTool({name:request.name,arguments:{}});
   assert.equal(result.isError,true);

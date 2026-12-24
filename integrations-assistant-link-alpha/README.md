@@ -357,3 +357,9 @@ is read or modified by the deployment script or mocked CI tests.
 ## 12.8.1 — Connector reauthorization recovery
 
 The discoverable `basecamp_request_action_access` tool is available on write-eligible accounts even when individual action tools are absent. It requests the supported OAuth scopes using tool security metadata and an insufficient-scope challenge. It does not modify grants, read planner records or execute actions. The client may prompt for authorization, or require a newly registered connector. All requested scopes are still limited by the registered client and selected consent; calendar remains owner-only. Check actual permissions with `basecamp_link_status` after consent. Basecamp's review/confirmation requirements are unchanged.
+
+## 12.8.2 — Post a workout from conversation
+
+The focused `basecamp_workout_plan_preview_action` and `basecamp_workout_plan_confirm_action` tools use the existing fitness OAuth scope and the same per-action review/confirmation service. Drafts in natural-language conversations or JSON are mapped to the structured ordered exercise array, with no upload required. Existing logged or finished sessions cannot be replaced; individual prescription edits still preserve logged sets. Both native and external assistant workout validators retain the supplied order, including separate runs of the same section and adjacent supersets. Nonadjacent singleton superset members are rejected rather than silently relocated.
+
+Run `bash integrations-assistant-link-alpha/deploy-workout-625.sh` from the existing checkout. It reads only the already deployed configuration, tests the code, updates only the two existing functions and runs unauthenticated smoke tests. No new OAuth scopes, IAM permissions, or secret values are required. Refresh the connector tool catalog if the client has cached the older tools. Test a preview without confirming if you only want to check discovery.

@@ -117,7 +117,7 @@ function validatePlanningSelection(value,now,{validateDate,dateValue}){
 function validateWorkoutPlan(c,now,helpers){
  const choice=validatePlanningSelection(c,now,helpers),{cleanLabel}=helpers;
  if(!Array.isArray(c.exercises)||c.exercises.length<1||c.exercises.length>20)fail('invalid-argument',ERRORS.planFormat);
- const names=new Set(),groups=new Map(),normalized=[];let total=0;
+ const names=new Set(),normalized=[];let total=0;
  for(const row of c.exercises){
   if(!exact(row,['name','block','sets','reps','rest','trackingType','completionMode','superset']))fail('invalid-argument',ERRORS.planFormat);
   const name=cleanLabel(displayName(cleanLabel(row.name))),key=norm(name);
@@ -126,24 +126,17 @@ function validateWorkoutPlan(c,now,helpers){
   const trackingType=prescriptionValue('trackingType',row.trackingType,cleanLabel),completionMode=prescriptionValue('completionMode',row.completionMode,cleanLabel);
   if(completionMode==='single'&&sets!==1||typeof row.superset!=='string'||row.superset!==''&&!/^(Superset|Circuit|Tri-set|Giant Set) [A-Z]$/.test(row.superset))fail('invalid-argument',ERRORS.planFormat);
   total+=sets;if(total>80)fail('invalid-argument',ERRORS.planFormat);
-  if(row.superset){const group=block+'|'+row.superset;groups.set(group,(groups.get(group)||0)+1);}
   normalized.push({name,block,sets,reps,rest,trackingType,completionMode,superset:row.superset});
  }
- if([...groups.values()].some(n=>n<2))fail('invalid-argument',ERRORS.planFormat);
- // Native section order and atomic superset clusters; reletter per section in displayed order.
- const exercises=[];
- for(const block of BLOCKS){
-  const units=[],byLabel=new Map();let nextLetter=0;
-  for(const e of normalized.filter(e=>e.block===block)){
-   if(!e.superset){units.push([e]);continue;}
-   if(!byLabel.has(e.superset)){const unit=[];byLabel.set(e.superset,unit);units.push(unit);}
-   byLabel.get(e.superset).push(e);
-  }
-  for(const unit of units){
-   const first=unit[0],label=first.superset.startsWith('Superset ')?'Superset '+String.fromCharCode(65+nextLetter++):first.superset;
-   exercises.push(...unit.map(e=>({...e,superset:label})));
-  }
+ // Preserve the exact sequence supplied by the user/model. A superset is
+ // a contiguous group, not a reason to move exercises across other sections.
+ for(let i=0;i<normalized.length;){
+  const first=normalized[i];if(!first.superset){i++;continue}
+  let j=i+1;while(j<normalized.length&&normalized[j].block===first.block&&normalized[j].superset===first.superset)j++;
+  if(j-i<2)fail('invalid-argument',ERRORS.planFormat);
+  i=j
  }
+ const exercises=normalized;
  return {type:'plan_workout',...choice,title:cleanLabel(c.title),exercises};
 }
 function validateCommand(c,now,{validateDate,dateValue,cleanLabel}){
@@ -247,8 +240,7 @@ function additionPlan(log,c,reviewId,hash){
  const next={id:reviewId,name:c.exercise,block:c.section,sectionExplicit:true,sets:c.sets,reps:c.target,rest:c.rest,trackingType:c.trackingType,completionMode:c.completionMode,superset:''};
  const exercises=structuredClone(log.exercises);
  const index=exercises.reduce((last,e,i)=>sectionOf(e)===c.section?i+1:last,-1);
- const after=index<0?exercises.findIndex(e=>BLOCKS.indexOf(sectionOf(e))>BLOCKS.indexOf(c.section)):index;
- exercises.splice(after<0?exercises.length:after,0,next);
+ exercises.splice(index<0?exercises.length:index,0,next);
  const rows=[{label:'Workout',value:String(log.title||'Workout').slice(0,240)},{label:'Section',value:SECTION_LABEL[c.section]},{label:'Prescription',value:prescriptionText(next)},{label:'Tracking',value:TRACKING_LABEL[c.trackingType]},{label:'Status',value:'New exercise · no sets checked · no superset assigned'}];
  return {summary:{type:c.type,title:c.exercise,list:'Train',detail:c.date+' · Add exercise',rows},writes:[{path:['data','workoutLogs',c.date,'exercises'],operation:'value',value:exercises}],targetHash:hash({title:log.title??null,status:log.status??null,finishedAt:log.finishedAt??null,dayType:log.dayType??null,importSource:log.importSource??null})};
 }

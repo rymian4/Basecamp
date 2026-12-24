@@ -71,3 +71,12 @@ test('bulk plans are native-only, require contextual consent, and cannot use sav
  for(const c of [{...weekly,mode:'replace'},{...weekly,days:[weekly.days[1],weekly.days[0]]},mealWeekly,{...mealWeekly,mode:'replace'}])await assert.rejects(s.preview(c));
  assert.equal(s.reads.length,0);assert.equal(s.patches.length,0);
 });
+
+test('assistant workout plan uses supplied section runs and never sorts or reunites them',async()=>{
+ const s=setup(),blocks=['Warmup','Core','Cardio','Lift','Core','Cardio'],exercises=blocks.map((block,i)=>({...exercise,block,name:'Fixture '+i}));
+ const r=await s.preview({...workout,exercises});assert.deepEqual(r.command.exercises.map(e=>e.name),exercises.map(e=>e.name));assert.deepEqual(r.command.exercises.map(e=>e.block),blocks);assert.equal(s.patches.length,0);
+ await s.confirm(r);const value=s.patches[0].fields.data.mapValue.fields.workoutLogs.mapValue.fields[day].mapValue.fields.exercises.arrayValue.values;assert.deepEqual(value.map(x=>x.mapValue.fields.block.stringValue),blocks);
+ const invalid=setup();await assert.rejects(invalid.preview({...workout,exercises:exercises.map((e,i)=>({...e,superset:[1,4].includes(i)?'Superset A':''}))}));assert.equal(invalid.patches.length,0);
+ const supersets=setup(),ordered=[{...exercise,name:'Start',block:'Core',superset:''},{...exercise,name:'First',superset:'Superset B'},{...exercise,name:'Second',superset:'Superset B'},{...exercise,name:'Finish',block:'Core',superset:''}];
+ const p=await supersets.preview({...workout,exercises:ordered});assert.deepEqual(p.command.exercises,ordered);
+});
