@@ -1,0 +1,25 @@
+name: Basecamp flexible workout order
+on:
+  push:
+    branches: [production-workout-order-624]
+permissions:
+  contents: read
+jobs:
+  workout-order:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test review/test-production-intelligence624.cjs
+      - name: Production workout screens on a mobile viewport with isolated fictional data
+        run: |
+          npm --prefix integrations-assistant-link-alpha install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            npx --prefix integrations-assistant-link-alpha playwright install --with-deps chromium
+          fi
+          node review/workout-order-624-ui.cjs
