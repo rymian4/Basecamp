@@ -7,7 +7,7 @@ const assemble=require('./test630.cjs');
  const js=v=>JSON.stringify(v).replaceAll('<','\\u003c');
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
  try{
-  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2}),errors=[];
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.on('dialog',d=>d.accept());
   await page.route('**/*',r=>{
