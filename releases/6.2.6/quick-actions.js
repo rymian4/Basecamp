@@ -16,12 +16,13 @@ function bcQuickInstall(){
   const name=title(raw.replace(/^of /i,'').replace(/^jump[ -]?rope(?: swings?| jumps?)?$/i,'Jump rope'));
   const sets=Number(edit?.[2]||prefix?.[1]||suffix?.[2]||1);
   const count=Number(prefix?.[2]||suffix?.[3]),unit=prefix?.[3]||suffix?.[4]||'';
-  if(!name||name.length>120||/\d|\b(and|sets?|reps?|lbs?|kg|at|with)\b/i.test(name)||sets<1||sets>20||(!edit&&(!count||count>9999)))throw Error('Use one exercise, 1–20 sets and a count or time.');
+  if(!name||name.length>120||!/^[a-z]/i.test(name)||/\d|\b(and|sets?|reps?|lbs?|kg|at|with|miles?|km|minutes?|seconds?)\b/i.test(name)||sets<1||sets>20||(!edit&&(!count||count>9999)))throw Error('Use one exercise, 1–20 sets and a count or time.');
   const seconds=/^(min|sec)/i.test(unit)?count*(/^min/i.test(unit)?60:1):0;
   const reps=seconds?count+(/^min/i.test(unit)?' min':' sec'):String(count);
   const matches=bcWorkoutRunExercises(log.exercises,run).filter(e=>norm(e.name).replace(/^jump rope swings?$/,'jump rope')===norm(name));
   if(matches.length>1||edit&&!matches.length)throw Error('Use the pencil on the exact exercise to edit it.');
   const old=matches[0],records=log.sets?.[old?.id]||[];
+  if(!edit&&old&&old.sets>sets)throw Error('Use “Change '+name+' to '+sets+' sets” before reducing a plan.');
   if(old&&(old.skipped||Object.keys(records).some(i=>Number(i)>=sets&&a641HasValuesOrDone(records[i]))))throw Error('Use the pencil to review existing sets first.');
   function a641HasValuesOrDone(r){return r&&(r.done||a641HasValues(r))}
   if(old&&!edit&&Object.values(records).some(a641HasValuesOrDone))throw Error('Already started. Use “Change '+name+' to 4 sets” or the pencil to keep your actuals.');
@@ -90,6 +91,7 @@ function bcQuickInstall(){
    const done=box.dataset.mode?box.dataset.mode==='log':/^(did|completed|finished|log|ate|had|drank|ran|walked)\b/i.test(clean);
    let item=clean.replace(/^(?:want(?: to add| to do)?|plan(?: to do)?|do|add|did|completed|finished|log|ate|had|drank)\s+/i,'').replace(/^ran /i,'Running ').replace(/^walked /i,'Walking ');
    if(!food)item=item.replace(/^(one|two|three|four|five|six|seven|eight|nine|ten) (?=sets? of)/i,w=>String('one two three four five six seven eight nine ten'.split(' ').indexOf(w.trim().toLowerCase())+1)+' ');
+   if(!item.trim()||/^(?:want|add|log|ate|had|did|plan|i just did|i want|i had)$/i.test(clean))throw Error('Include what you want to add.');
    const action=food?meal(item,done):workout(item,box,done);
    toggle.hidden=!!action.edit;
    toggle.textContent=done?'Plan instead':'Log instead';
@@ -107,11 +109,11 @@ export function addQuickActions(editor){
  return editor.replace('function a71OpenAdd(',()=>bcQuickInstall.toString()+'\nbcQuickInstall();\nfunction a71OpenAdd(')
  .replace('<div class="a71-add-top">',()=>'<div class="a71-add-top">'+field('✦  I had two eggs for breakfast'))
  .replace('a71AddContext={date,preset,replaceSlot};',"$&document.querySelector('#a71-add-dialog .bc-quick input').value='';bcQuickPreview(document.querySelector('#a71-add-dialog .bc-quick input'));")
- .replace('<form class="workout-add-form"',()=>field('✦  I did 3 sets of 100 jump rope swings')+'<form class="workout-add-form"')
+ .replace('<form class="workout-add-form"',()=>field('✦  I did 3 × 100 jump rope swings')+'<form class="workout-add-form"')
  .replace('"] .add-exercise-name\')?.focus()', '"] .bc-quick input\')?.focus()')
  .replace('</head>',`<style>
  .bc-quick{display:grid;gap:6px;min-width:0;grid-template-columns:minmax(0,1fr);padding-bottom:10px;border-bottom:1px solid #8496ab44}
- .bc-quick input,.bc-quick button{width:100%;min-width:0;min-height:44px;margin:0;font-size:16px;white-space:normal;overflow-wrap:anywhere}
+ .bc-quick input,.bc-quick button{width:100%;min-width:0;min-height:44px;margin:0;box-sizing:border-box;font-size:16px;white-space:normal;overflow-wrap:anywhere}
  .bc-quick input{border:1px solid #7294b8;border-radius:12px;padding:10px}
  .bc-quick small:empty,.bc-quick [hidden]{display:none!important}
  .bc-quick .bc-switch{background:transparent;border:none;font-size:14px;color:inherit}
