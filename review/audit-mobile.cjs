@@ -11,7 +11,7 @@ try{
   page.on('dialog',d=>d.accept());
   await page.route('**/*',r=>{
    if(r.request().url()!=='https://rymian4.github.io/Basecamp/workout-order-fixture.html')return r.abort();
-   return r.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><iframe id="fixture" sandbox="allow-scripts allow-modals allow-forms" style="position:fixed;inset:0;width:390px;height:844px;border:0"></iframe><script>
+   return r.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><iframe id="fixture" sandbox="allow-scripts allow-modals allow-forms" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe><script>
    const fixture=document.getElementById('fixture');window.messages=[];
    window.addEventListener('message',e=>{if(e.source!==fixture.contentWindow||e.data!=='basecamp:preview-port')return;const port=e.ports[0];window.port=port;port.onmessage=e=>messages.push(e.data);port.postMessage(${js(empty)})});
    fixture.srcdoc=${js(html)};
@@ -25,7 +25,7 @@ try{
   page.setDefaultTimeout(6000);
 
  async function sample(name,photo=true){
-  await page.waitForTimeout(185);
+  await page.waitForTimeout(245);
   const data=await frame.evaluate(()=>{
    const root=document.querySelector('dialog[open]')||document.getElementById('bc-mobile-scroll');
    const small=[],spill=[];
@@ -53,9 +53,24 @@ try{
   const snap=(k)=>sample(k,width===390);
   for(const id of ['home','workouts','meals','health','lists','home']){
    await frame.locator('#app-bottom-nav [data-app-tab="'+id+'"]').click();
-   if(id!=='home')await snap(id);
+   if(id==='home')continue;
+   if(width===390)await snap(id);else await sample(id,false);
+   const nav={workouts:'workout-subtabs',meals:'meal-subtabs',health:'a81-health-views',lists:'v6-life-subtabs'}[id];
+   const items=frame.locator('#'+nav+' button');
+   for(let i=1;i<await items.count();i++){
+    await items.nth(i).click();
+    await sample(id+i, width===340&&[1,2].includes(i));
+   }
+   await items.first().click();
+   await frame.locator('#app-bottom-nav [data-app-tab="'+id+'"].active').waitFor();
+   if(width===340)await sample(id+'n',true);
   }
   await snap('home');
+  await frame.evaluate(()=>v6OpenHomeCustomize());
+  await snap('layout');await dismiss();
+  await frame.evaluate(()=>{chooseFitnessTheme('midnight');renderHomeDashboard()});
+  await snap('dark');
+  await frame.evaluate(()=>{chooseFitnessTheme('slate');renderHomeDashboard()});
   await frame.evaluate(()=>toggleAppSettings());
   await snap('settings');await dismiss();
   await frame.evaluate(()=>document.getElementById('bc-notification-bell').click());
