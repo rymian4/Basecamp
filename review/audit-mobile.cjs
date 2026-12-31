@@ -4,7 +4,7 @@ const {chromium}=require('../integrations-assistant-link-alpha/node_modules/play
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
 try{
- const {html,empty}=await require('./test631.cjs')();
+ const {html,empty}=await require('./test632.cjs')();
  const js=v=>JSON.stringify(v).replaceAll('<','\\u003c');
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
@@ -40,6 +40,7 @@ try{
    return {view,name:document.querySelector('dialog[open]')?.id||'',root:root.scrollWidth,win:innerWidth,small:small.slice(0,14),spill:spill.slice(0,10)};
   });
   console.log('MOBILE',name,JSON.stringify(data));
+  assert.ok(data.root<=data.win+1,'Overflow in '+name+' at '+data.win+'px');
   if(photo&&process.env.RENDER_PLANNER==='yes'){
    const data=(await page.screenshot({type:'jpeg',quality:67})).toString('base64');
    for(let i=0;i<data.length;i+=5500)console.log('MOBPHOTO '+name+' '+data.slice(i,i+5500));
@@ -67,12 +68,25 @@ try{
   }
   await snap('home');
   await frame.evaluate(()=>v6OpenHomeCustomize());
+  assert.equal(await frame.locator('#bc-grid-title').isVisible(),true);
   await snap('layout');await dismiss();
   await frame.evaluate(()=>{chooseFitnessTheme('midnight');renderHomeDashboard()});
   await snap('dark');
   await frame.evaluate(()=>{chooseFitnessTheme('slate');renderHomeDashboard()});
   await frame.evaluate(()=>toggleAppSettings());
-  await snap('settings');await dismiss();
+  await snap('settings');
+  await frame.fill('#bc-find-setting','updates');
+  assert.equal(await frame.isVisible('#release-sync'),true);
+  assert.equal(await frame.isVisible('#bc-personalize'),false);
+  await frame.fill('#bc-find-setting','theme');
+  assert.equal(await frame.isVisible('#theme-picker'),true);
+  await frame.fill('#bc-find-setting','xyzmissing');
+  assert.equal(await frame.isVisible('#bc-no-setting'),true);
+  await dismiss();
+  await frame.evaluate(()=>toggleAppSettings());
+  assert.equal(await frame.inputValue('#bc-find-setting'),'');
+  assert.equal(await frame.isVisible('#bc-personalize'),true);
+  await dismiss();
   await frame.evaluate(()=>document.getElementById('bc-notification-bell').click());
   await snap('inbox');await dismiss();
   await frame.locator('.bc-home-capture').click();
@@ -80,8 +94,54 @@ try{
   await frame.locator('#bc-cap-input').fill('Two eggs for breakfast, call the tailor Friday at 2pm, and need to pick up dog food tomorrow');
   await page.waitForTimeout(270);
   await page.setViewportSize({width,height:368});
-  await sample('typing',width===390);await dismiss();
+  await sample('typing',width===390);
+  assert.equal(await frame.locator('#bc-cap-rows label').count(),3);
+  await frame.click('#bc-cap-all');
+  assert.ok(await frame.isDisabled('#bc-cap-save'));
+  await frame.click('#bc-cap-all');
+  assert.equal(await frame.innerText('#bc-cap-count'),'3 of 3 selected');
+  const save=await frame.locator('#bc-cap-save').boundingBox();
+  assert.ok(save.y+save.height<=369,'Save is outside keyboard viewport');
+  await dismiss();
+  await page.setViewportSize({width,height:width===390?802:620});
+  await frame.evaluate(()=>openGroceryAdd(localDate()));
+  await frame.fill('#newGName','eggs, spinach, chicken');
+  await frame.press('#newGName','Enter');
+  await frame.waitForSelector('#bc-capture[open]');
+  assert.equal(await frame.inputValue('#bc-cap-input'),'eggs, spinach, chicken');
+  await frame.click('#bc-cap-close');
+  assert.equal(await frame.inputValue('#newGName'),'eggs, spinach, chicken');
+  await dismiss();
+  await frame.evaluate(()=>a71OpenAdd(mealToday()));
+  await frame.fill('#a71-add-dialog .bc-quick input','I had two eggs for breakfast');
+  await sample('addMeal',width===340);
+  await dismiss();
+  for(const [tab,selector] of [['lists','#v6-life-subtabs button:nth-child(2)'],['health','#a81-health-views button:nth-child(3)']]){
+   await frame.click('#app-bottom-nav [data-app-tab='+tab+']');
+   await frame.click(selector);
+   await frame.click(tab==='lists'?'#bc-schedule-quick':'[data-life-entry=checkin]');
+   await frame.waitForSelector('#bc-capture[open]');
+   await dismiss();
+  }
  }
+ await frame.evaluate(()=>{
+  const date=localDate(),exercises=['Push-ups','Squats'].map(name=>({name,reps:'10',sets:3,block:'Lift',rest:'30 sec',trackingType:'reps',completionMode:'sets',sectionExplicit:true}));
+  homeOpenWorkout(date);bcOpenWorkoutImport();
+  document.getElementById('bc-workout-import-text').value=JSON.stringify({date,title:'Training',exercises});
+  bcImportWorkout();bcTrainStart();
+ });
+ await sample('training');
+ await frame.click('#b53-workout-focus [data-next-id]');
+ await frame.click('#bc632-target');
+ assert.equal(await frame.inputValue('#set-log-reps'),'10');
+ await sample('targets');
+ await frame.fill('#set-log-reps','9');
+ await frame.click('#set-log-save');
+ await frame.waitForSelector('#set-log-dialog',{state:'hidden'});
+ await frame.locator('#workouts .exercise-handle').first().click();
+ await frame.click('#bc632-down');
+ assert.deepEqual(await frame.evaluate(()=>{const log=getWorkoutLog(),ex=log.exercises[1];return [ex.name,log.sets[ex.id][0].actualReps]}),['Push-ups',9]);
  assert.deepEqual(errors,[]);
+ console.log('Planner navigation, settings, keyboard, form handoffs, next set, and reorder passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
