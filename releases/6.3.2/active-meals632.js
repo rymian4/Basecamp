@@ -166,7 +166,7 @@ export function adaptMeals(editor){
   '#bc-meal-adjust{width:min(92vw,440px);max-height:88dvh;padding:16px;overflow:auto;overflow-wrap:anywhere;box-sizing:border-box;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--ink)}',
   '#bc-meal-adjust [hidden]{display:none!important}#bc-meal-adjust::backdrop{background:#0006}',
   '#bc-meal-adjust .bc-adjust-line{display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}',
-  '#bc-meal-adjust p{font-size:14px;line-height:1.4}#bc-meal-adjust h4{margin:10px 0}#bc-meal-adjust #bc-adjust-snack{width:100%}',
+  '#bc-meal-adjust p{font-size:14px;line-height:1.4}#bc-meal-adjust h4{margin:10px 0}#bc-meal-adjust #bc-adjust-snack{width:100%;margin:2px 0 10px}',
   '</style>'
  ].join('\n'));
  return editor;

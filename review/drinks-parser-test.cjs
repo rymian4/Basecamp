@@ -30,4 +30,9 @@ assert.deepEqual(parse('8 oz coffee yesterday','2026-01-01','2026-01-01','ml'),[
 for(const s of ['','I ate a peach','Log 8 oz salmon','8 oz steak','I had a 12oz burger','2 cups of rice','12 oz flour','10 oz of tofu','coffee cake','buy milk','Add water to my grocery list','Remind me to drink water','3 sets of 100 jump rope swings','180 lb','I slept 7 hours'])assert.equal(drink(s),null,s);
 for(const s of ['water','I drank a glass of water','two bottles of water','2 cans of Coke','8-16 oz water','0oz water','-12 oz water','12 oz tea or 16 oz coffee','12 oz water and tea','300 ml of water 8 oz','2 waters','I want to drink 16 oz of water','I did not drink 8 oz tea','I drank 12 oz water tomorrow','water 12 oz on Monday','10oz water last week','12 oz water 2027-01-01','water 4 oz 2026-02-29','11 L water','12 oz '+('x'.repeat(65))+' tea'])assert.throws(()=>drink(s),Error,s);
 assert.throws(()=>parse('water 12 oz','2027-01-01',today,'oz'));
+const home=s=>parse(s,today,today,'oz',true);
+for(const s of ['add coffee to my list','need to get milk tomorrow','log coffee habit','buy 1L water','I had a protein shake','I had coffee cake','24','12 oz', 'schedule coffee tomorrow at 9'])assert.equal(home(s),null,s);
+assert.equal(home('I drank 12 oz pop')[0].type,'soda');
+assert.equal(home('I had a 12oz Fanta')[0].type,'soda');
+assert.equal(home('I had 8 oz of matcha')[0].type,'tea');
 console.log('Drink amounts, dates, categories, lists, food exclusions and ambiguity checks passed.');

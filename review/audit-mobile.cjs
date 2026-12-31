@@ -41,7 +41,7 @@ try{
   });
   console.log('MOBILE',name,JSON.stringify(data));
   assert.ok(data.root<=data.win+1,'Overflow in '+name+' at '+data.win+'px');
-  if(photo&&process.env.RENDER_PLANNER==='yes'&&['meals','drinks','portion','workoutAdvice','mealAdjust','mealHabit','dailyLog'].includes(name)){
+  if(photo&&process.env.RENDER_PLANNER==='yes'&&['mealsn','portion','mealAdjust','mealHabit','dailyLog'].includes(name)){
    const data=(await page.screenshot({type:'jpeg',quality:67})).toString('base64');
    for(let i=0;i<data.length;i+=5500)console.log('MOBPHOTO '+name+' '+data.slice(i,i+5500));
   }
@@ -64,7 +64,13 @@ try{
    }
    await items.first().click();
    await frame.locator('#app-bottom-nav [data-app-tab="'+id+'"].active').waitFor();
-   if(width===340)await sample(id+'n',true);
+   if(width===340){
+    await sample(id+'n',true);
+    if(id==='meals'){
+     const slot=await frame.locator('#dayeditor .bc-slot-quick[data-type="Breakfast"]').boundingBox();
+     assert.ok(slot&&slot.y+slot.height<=560,'Empty breakfast shortcut should fit above phone navigation');
+    }
+   }
   }
   await snap('home');
   await frame.evaluate(()=>v6OpenHomeCustomize());

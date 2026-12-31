@@ -1,7 +1,7 @@
 // Standalone so the planner can install this in its isolated editor.
 // Dates are calendar days supplied by the caller. A size always refers to
 // actual fluid volume. A container name never implies a serving size.
-export function bcDrinkParser(text,defaultDay,today,unit='oz'){
+export function bcDrinkParser(text,defaultDay,today,unit='oz',home=false){
  if(typeof text!=='string'||!text.trim())return null;
  const ounce=29.5735295625;
  const sizes={
@@ -13,7 +13,7 @@ export function bcDrinkParser(text,defaultDay,today,unit='oz'){
   ['other',/\b(?:non[- ]alcoholic|alcohol[- ]free|mocktails?|protein shakes?|milkshakes?|smoothies?|kombucha|energy drinks?|red bull|monster energy|celsius)\b/i],
   ['alcohol',/\b(?:hard (?:seltzer|cider|lemonade)|white claw|wine|champagne|prosecco|whisk(?:e)?y|bourbon|vodka|tequila|gin|rum|cocktails?|margaritas?|lager|ipa|stout)\b/i],
   ['sparkling',/\b(?:sparkling (?:mineral )?water|carbonated water|soda water|club soda|seltzers?|la ?croix|bubly|topo chico|spindrift|perrier|pellegrino)\b/i],
-  ['soda',/\b(?:sodas?|soft drinks?|cokes?|coca[- ]?cola|colas?|pepsi|sprite|fanta|dr\.? pepper|(?:mountain|mtn) dew|7[- ]?up|root beer|ginger (?:ale|beer)|tonic water)\b/i],
+  ['soda',/\b(?:sodas?|pop|soft drinks?|cokes?|coca[- ]?cola|colas?|pepsi|sprite|fanta|dr\.? pepper|(?:mountain|mtn) dew|7[- ]?up|root beer|ginger (?:ale|beer)|tonic water)\b/i],
   ['alcohol',/\b(?:beers?|ales?)\b/i],
   ['sports',/\b(?:sports? drinks?|electrolytes?(?: drinks?)?|gatorade|powerade|body ?armor|liquid i\.?v|prime hydration|pedialyte)\b/i],
   ['tea',/\b(?:teas?|matcha|chai|boba)\b/i],
@@ -32,6 +32,12 @@ export function bcDrinkParser(text,defaultDay,today,unit='oz'){
  if(/\b(?:grocery|groceries|shopping|buy|pick up|remind|to-do|task|recipe|ingredients?|ate|cooked|baking soda|soda bread|soda crackers?|coffee (?:cake|beans?|grounds?)|milk chocolate|tea bags?|tea leaves|water chestnuts?|chicken|bacon|steak|salmon|beef|rice|pasta|eggs?|flour|cereal|sandwich|burger|soup|yogurt|oatmeal|cheese)\b/i.test(source))return null;
  const drinking=/\b(?:drank|sipped|chugged|hydration|drink)\b/i;
  const likely=!!kind(source)||drinking.test(source);
+ // Home also handles purchases, tasks, meal plans and habit edits. Don't
+ // intercept them because the text happens to mention a drink.
+ if(home){
+  if(!likely||/\b(?:lists?|habits?|workouts?|to do|calendar|buy|order|need to|need more|pick up|get|call|meeting|schedule|tomorrow at|every day|check off|mark|make a task|plan|goals?|add to|grocer(?:y|ies))\b/i.test(source))return null;
+  if(!drinking.test(source)&&!/(?:\d|[½¼¾]|\b(?:cup|gallon|pint|liter|litre|ounces?|ml|oz|water|fluids?)\b)/i.test(source))return null;
+ }
  if(!likely&&!/^(?:\s*(?:log|add|record|i|had|just|a|an|one|two|half|today|yesterday|tomorrow|on|for|\d{4}-\d{2}-\d{2})\s+)*[−-]?[\d.,½¼¾]/i.test(source))return null;
  if(likely&&(/\?|\b(?:not|never|didn't|don't|haven't|should|could|would|will|i'll|going to|planning|plan|want|goal|need|target|remove|undo|delete|edit|change|instead|left|remaining|usually|every|daily|almost|about|around|approximately|less than|more than|or)\b/i.test(source))){
   throw Error('Enter only what you drank, like “I drank 16 oz of water”.');

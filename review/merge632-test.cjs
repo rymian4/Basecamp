@@ -18,7 +18,7 @@ const syncUrl=moduleUrl(load('sync632.js','alpha-sync.js')
  const {validateEdit,proposedPlanner,syncPlanner,draftText,recoverDraft}=await import(syncUrl);
  const planner=preferences=>({menu:{},groceries:[],progress:[],workoutTemplates:{},...(preferences?{preferences}:{})});
  const conflict=fn=>assert.throws(fn,{code:'conflict'});
- for(const key of ['drinksById','mealHabitLinks']){
+ for(const key of ['drinksById','mealHabitLinks','mealHabitUndo','skippedMealsByKey']){
   const row=data=>planner({[key]:data});
   const a={value:1},b={value:2},c={value:3};
   for(const empty of [planner(),planner({theme:'slate'}),row({})]){

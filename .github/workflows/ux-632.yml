@@ -21,6 +21,7 @@ jobs:
           node review/meal-links632-test.cjs releases/6.3.2/meal-links632.js
           node review/meal-slots632-test.cjs releases/6.3.2/meal-slots632.js
           node review/active-fitness632-test.cjs
+          node review/active-meals632-test.cjs releases/6.3.2/active-meals632.js
           node review/fitness632-test.cjs releases/6.3.2/fitness632.js
           node review/life632-test.cjs
           node review/nutrition632-test.cjs releases/6.3.2/nutrition632.js

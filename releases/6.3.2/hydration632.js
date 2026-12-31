@@ -36,7 +36,7 @@ export function installHydration(editor){
    if(!validDay(day))return '';
    const sums=total(day),target=goal(),number=amount(sums.all)+(target?' of '+amount(target):'');
    return '<div class="bc-fluids'+(small?' compact':'')+'"><div class="bc-fluids-row">'+homeGlyph('drop')+'<div><strong>Fluids</strong> <b>'+esc(number)+'</b>'+
-    (!small?'<small>'+esc(amount(sums.water))+' plain water · '+esc(amount(sums.other))+' other</small>':'')+'</div><button type="button" class="home-link" aria-haspopup="dialog" data-date="'+day+'" onclick="bcDrinks.open(this.dataset.date)">+ Drink</button></div>'+meter(sums.all)+'</div>';
+    (!small&&!sums.all?'<small>Water, soda, coffee and more</small>':!small?'<small>'+esc(amount(sums.water))+' plain water · '+esc(amount(sums.other))+' other</small>':'')+'</div><button type="button" class="home-link" aria-haspopup="dialog" data-date="'+day+'" onclick="bcDrinks.open(this.dataset.date)">+ Drink</button></div>'+meter(sums.all)+'</div>';
   }
   function write(entry,id){
    if(!valid(entry))throw Error('Check the name, amount and date of the drink.');
@@ -46,8 +46,7 @@ export function installHydration(editor){
   }
   function quick(text,ctx){
    if(ctx.kind!=='drink'&&ctx.kind!=='home')return null;
-   if(ctx.kind==='home'&&!/\b(?:drank|drinks?|chugged|sipped|hydration|water|h2o|seltzer|soda|pop|cola|coke|pepsi|sprite|dr\.? pepper|coffee|brew|tea|latte|espresso|juice|milk|shake|smoothie|lemonade|kombucha|sports drink|gatorade|powerade|beer|wine|sparkling|electrolytes?|la ?croix|tumbler|bottle|fluids?)\b/i.test(text))return null;
-   const today=localDate(),list=bcDrinkParser(text,ctx.date||today,today,unit());
+   const today=localDate(),list=bcDrinkParser(text,ctx.date||today,today,unit(),ctx.kind==='home');
    if(!list&&ctx.kind==='drink')throw Error('Include a drink and size, like “12 oz soda”.');
    return list?.map(item=>({label:'Log '+item.name,group:'Drinks',detail:amount(item.ml)+' · '+mealDateText(item.date),apply(){write(item)}}));
   }
@@ -61,7 +60,7 @@ export function installHydration(editor){
    }
    day=validDay(date)?date:localDate();units=unit();
    draw();
-   if(!panel.open)panel.showModal();
+   if(!panel.open){panel.showModal();by('close').focus({preventScroll:true})}
   }
   function commit(){save(true);window.renderPlanner();draw()}
   function draw(id=''){
@@ -151,7 +150,7 @@ export function installHydration(editor){
    function setGoal(ml){state.preferences??={};state.preferences.fluidGoalMl=ml;commit()}
    by('goal-form').onsubmit=e=>{
     e.preventDefault();
-    const raw=by('goal').value.trim(),ml=mlOf(raw,unit());
+    const raw=by('goal').value.trim(),ml=target&&raw===String(qty(target,unit()))?target:mlOf(raw,unit());
     if(!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(raw)||!Number.isInteger(ml)||ml<1||ml>30000){by('goal-error').textContent='Enter a positive daily amount up to '+amount(30000)+'.';return}
     setGoal(ml);
    };
@@ -166,7 +165,8 @@ export function installHydration(editor){
  once("const homeActionCatalog={","const homeActionCatalog={\n 'add-drink':{label:'Add drink',icon:'drop',run:()=>bcDrinks.open(localDate())},");
  once("'a:quick-add':['Overview'", "'a:add-drink':['Nutrition','Log water, soda or another drink'],\n  'a:quick-add':['Overview'");
  once("+a71UndoMarkup(today)+'<div class=\"a71-home-plan\">'", "+a71UndoMarkup(today)+bcDrinks.summary(today,true)+'<div class=\"a71-home-plan\">'");
- once("if(ctx.kind!=='home')return groups[ctx.kind]?.parse(text,ctx);","const beverages=bcDrinks.quick(text,ctx);if(beverages)return beverages;\n  if(ctx.kind!=='home')return groups[ctx.kind]?.parse(text,ctx);");
+ once("if(ctx.kind!=='home')return groups[ctx.kind]?.parse(text,ctx);","const beverages=ctx.kind==='home'?bcDrinks.quick(text,ctx):null;if(beverages)return beverages;\n  if(ctx.kind!=='home')return groups[ctx.kind]?.parse(text,ctx);");
+ once("if(!text)throw Error('Type a quick update first.');","if(!text)throw Error('Type a quick update first.');\n  if(ctx.kind==='drink')return bcDrinks.quick(text,ctx);");
  once("const names={home:'Quick Add',life:","const names={home:'Quick Add',drink:'Log drinks',life:");
  once("home:['I had two eggs for breakfast,", "drink:['16 oz water','12 oz Diet Coke','500 ml of sparkling water','8 oz coffee and 12 oz water'],\n  home:['I had two eggs for breakfast,");
  once('ctx=context;\n  const ideas=',"ctx=context;ai.hidden=ctx.kind==='drink';\n  const ideas=");

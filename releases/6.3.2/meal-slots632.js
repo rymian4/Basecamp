@@ -75,6 +75,14 @@ export function installMealSlots(editor){
   }
   return {enabled,missing,markup,open,edit,confirm};
  }
+ // Prioritize the empty slots on small screens. Keep configured goals visible
+ // even before a meal is logged, without four empty nutritional counters.
+ before(" const totals=mealTotals(main),partial=main.length&&",[
+  " if(!entries.length){",
+  "  const goals=[['calories',' kcal'],['protein',' g protein'],['carbs',' g carbs'],['fat',' g fat']].filter(([k])=>g[k]>0).map(([k,unit])=>mealNumber(g[k])+unit);",
+  "  return goals.length?'<p class=\"bc-day-goals\"><strong>Daily goals</strong> '+esc(goals.join(' · '))+'</p>':'';",
+  " }",""
+ ].join('\n'));
  before('function renderMenu(){',bcMealSlotTools.toString()+'\nconst bcMealSlots=bcMealSlotTools();\n');
  before(" const mealList=shown.map(row).join('');"," const openSlots=bcMealSlots.markup(entries,b5315MealFilter,selectedMealDate);\n");
  once('+a71UndoMarkup(selectedMealDate)+(shown.length?mealList:', '+a71UndoMarkup(selectedMealDate)+openSlots+(shown.length||openSlots?mealList:');
@@ -97,10 +105,11 @@ export function installMealSlots(editor){
  <div class="todo-editor-actions"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button class="primary" type="submit">Save choices</button></div>
 </form></dialog>`);
  before('</head>',`<style id="bc-meal-slot-styles">
+#dayeditor .bc-day-goals{margin:10px 0 4px;font-size:13px;line-height:1.45;color:var(--muted)}#dayeditor .bc-day-goals strong{color:var(--ink);margin-right:4px}
 #dayeditor .bc-meal-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0 10px}
 #dayeditor .bc-meal-slots>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;border-radius:12px;background:var(--surface);border:1px dashed var(--input-border,var(--border));min-width:0}
 #dayeditor .bc-meal-slots button{margin:0;padding:5px 3px;min-width:0;min-height:44px;border:0;background:transparent;box-shadow:none;font-weight:600;color:var(--text);white-space:normal;overflow-wrap:anywhere;border-radius:10px}
-#dayeditor .bc-meal-slots .bc-slot-manual{display:flex;align-items:center;gap:3px;text-align:left;line-height:1.2;font-size:13px}
+#dayeditor .bc-meal-slots .bc-slot-manual{display:flex;align-items:center;gap:4px;text-align:left;line-height:1.2;font-size:13px;padding-left:8px}
 #dayeditor .bc-meal-slots .bc-slot-manual span{color:var(--muted)}
 #dayeditor .bc-meal-slots .bc-slot-quick{color:var(--accent-text);font-size:17px;background:var(--accent-soft)}
 #dayeditor .bc-meal-slots button:active{background:var(--accent-soft)}
