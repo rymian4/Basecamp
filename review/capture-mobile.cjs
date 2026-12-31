@@ -8,11 +8,11 @@ const assemble=require('./test630.cjs');
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,headless:true,args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:2}),errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.on('dialog',d=>d.accept());
   await page.route('**/*',r=>{
    if(r.request().url()!=='https://rymian4.github.io/Basecamp/workout-order-fixture.html')return r.abort();
-   return r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><iframe id="fixture" sandbox="allow-scripts allow-modals allow-forms" style="width:100%;height:95vh"></iframe><script>
+   return r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><iframe id="fixture" sandbox="allow-scripts allow-modals allow-forms" style="position:fixed;inset:0;width:390px;height:844px;border:0"></iframe><script>
    const fixture=document.getElementById('fixture');window.messages=[];
    window.addEventListener('message',e=>{if(e.source!==fixture.contentWindow||e.data!=='basecamp:preview-port')return;const port=e.ports[0];window.port=port;port.onmessage=e=>messages.push(e.data);port.postMessage(${js(empty)})});
    fixture.srcdoc=${js(html)};
@@ -28,7 +28,7 @@ const assemble=require('./test630.cjs');
   const enter=async(text,count)=>{
    const sheet=frame.locator('#bc-capture');
    await sheet.locator('textarea').fill(text);
-   await sheet.locator('#bc-cap-rows label').nth(count-1).waitFor();
+   await sheet.locator('#bc-cap-rows label').nth(count-1).waitFor().catch(async error=>{console.error('Preview',await sheet.innerText());throw error});
    assert.equal(await sheet.locator('#bc-cap-rows label').count(),count);
    const sizes=await sheet.evaluate(el=>{
     const rect=el.getBoundingClientRect();
@@ -36,6 +36,7 @@ const assemble=require('./test630.cjs');
     return {vw:window.innerWidth,client:el.clientWidth,width:el.scrollWidth,issues};
    });
    console.log(text,sizes);
+   assert.equal(sizes.vw,390);
    if(sizes.width>sizes.client+1||sizes.issues.length)overflow.push(sizes);
    assert.equal(await sheet.locator('h3').isVisible(),true);
   };
@@ -98,6 +99,40 @@ const assemble=require('./test630.cjs');
   await quick('I had a burrito for lunch, 140 calories, 12g protein',true);
   const rows=await frame.evaluate(()=>mealDayEntries(state,mealToday()));
   assert.equal(rows.length,2);assert.ok(rows.some(r=>r.protein===12&&r.status==='eaten'));
+  // Exercise the editors, including controls inserted after dialogs render.
+  async function capture(selector,text,count=1){
+   await frame.locator(selector).click();
+   await enter(text,count);
+   await frame.locator('#bc-cap-save').click();
+   await frame.locator('#bc-capture').waitFor({state:'hidden'});
+  }
+  await frame.evaluate(()=>openGroceryAdd());
+  await capture('#groceryadd .bc-qa-launch','A dozen eggs, two pounds of turkey sausage, spinach and Greek yogurt',4);
+  assert.equal(await frame.evaluate(()=>state.groceries.length),5);
+  await frame.evaluate(()=>openMealEditor(mealDayEntries(state,mealToday()).find(r=>r.protein===12).slot));
+  await capture('#meal-editor .bc-qa-icon','I only ate half of this');
+  assert.ok(await frame.evaluate(()=>mealDayEntries(state,mealToday()).some(r=>r.calories===70&&r.protein===6)));
+  await frame.evaluate(()=>a72OpenActions(mealToday(),mealDayEntries(state,mealToday()).find(r=>r.protein===6).slot));
+  await capture('#a72-action-dialog .bc-qa-launch','Add a banana and a protein shake',2);
+  await frame.evaluate(()=>a71OpenAdd(mealToday()));
+  await frame.locator('#a71-add-dialog .bc-quick input').fill('Egg bites for breakfast Monday through Thursday');
+  await frame.locator('#a71-add-dialog .bc-quick .primary').click();
+  await frame.locator('#bc-cap-rows label').first().waitFor();
+  await frame.locator('#bc-cap-save').click();
+  await frame.evaluate(()=>{homeOpenWorkout(localDate());bcTrainStart();toggleIndividualExercise(getWorkoutLog().exercises.at(-1).id)});
+  await capture('#exercise-editor-form .bc-qa-launch','Add another set');
+  assert.equal(await frame.evaluate(()=>getWorkoutLog().exercises.at(-1).sets),5);
+  await frame.evaluate(()=>{
+   const e=getWorkoutLog().exercises.find(x=>x.block==='Lift');
+   Object.assign(e,{sets:3,trackingType:'weight_reps'});
+   openSetLog(e.id,0)
+  });
+  await capture('#set-log-form .bc-qa-launch','50 pounds for 12, 10 and 8 reps');
+  assert.deepEqual(await frame.evaluate(()=>{const l=getWorkoutLog();return l.sets[l.exercises.find(x=>x.block==='Lift').id].map(x=>x.actualReps)}),[12,10,8]);
+  await frame.evaluate(()=>a83OpenBodyEditor());
+  await capture('#b533-dialog .bc-qa-launch','Waist 32 inches');
+  assert.equal(await frame.evaluate(()=>state.bodyMeasurements[localDate()].waistIn),32);
+  assert.equal(await page.evaluate(()=>messages.includes('failed')),false);
   assert.deepEqual(errors,[]);assert.deepEqual(overflow,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
