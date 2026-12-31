@@ -1,0 +1,48 @@
+// node review/life-actions-test.cjs releases/6.3.0/life-actions.js
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const editor=fs.existsSync('editor')?fs.readFileSync('editor','utf8'):JSON.parse(fs.readFileSync('planner-6.1.15.json','utf8')).editor;
+const source=fs.readFileSync(process.argv[2]||'life-actions.js','utf8').replace('export function bcLife','function bcLife');
+const helpers='mealValidDate mealShift todoOrdinal todoKey todoDateValid todoDue recurringCompletionDay recurringNextDate changeTodoCompletionModel todoOccurrences todoTime todoScheduleText habitLogStatus setHabitLogModel matchesScheduledScope scheduledList a94GroceryUpsert'.split(' ').map(name=>{
+ const from=editor.indexOf('function '+name+'(');assert.ok(from>=0,name);
+ const first=editor.slice(from,editor.indexOf('\n',from));
+ return first.trimEnd().endsWith('}')?first:editor.slice(from,editor.indexOf('\n}',from)+2);
+}).join('\n');
+const date='2026-12-31',past='2026-12-30',next='2027-01-01';
+const dateSource=fs.readFileSync(require('node:path').join(require('node:path').dirname(process.argv[2]||'life-actions.js'),'capture-core.js'),'utf8').replaceAll('export ','');
+const api=new Function('localDate',helpers+'\n'+dateSource+';return bcDates()')(()=>date);
+const state={todoItems:{},groceries:[],customLists:{pack:{id:'pack',name:'Wedding packing',type:'checklist'}}};
+const life=new Function('state','api','document',`
+let i=0;const demoUUID=()=>String(++i),todoWeekdayNames=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const customLists=p=>Object.values(p.customLists),activeCustomList=(p,id)=>p.customLists[id];
+const listEntries=(p,id)=>Object.values(p.customListEntries||{}).filter(x=>x.listId===id);
+`+helpers+'\n'+source+';return bcLife(api)')(state,api,{getElementById:()=>null,querySelector:()=>null});
+life.mount();
+const parse=(text,kind='home',id)=>life.parse(text,{kind,id});
+const run=(...args)=>{const rows=parse(...args);assert.ok(rows?.length,args.join(' '));rows.forEach(a=>a.apply());return rows};
+const last=()=>Object.values(state.todoItems).at(-1);
+run('Call the suit guy Friday at 2pm, high priority.');
+assert.equal(last().time,'14:00');assert.equal(last().title,'Call the suit guy');assert.equal(last().priority,'high');assert.equal(last().date,next);
+run('Make this recurring every other Friday.','task',last().id);
+assert.equal(last().type,'recurring');assert.equal(last().interval,2);assert.deepEqual(last().days,[4]);
+run('Stretch for 10 minutes every weekday morning.','habit');
+assert.deepEqual(last().days,[0,1,2,3,4]);assert.equal(last().time,'08:00');assert.equal(last().title,'Stretch for 10 minutes');
+run('Walk Remi daily','habit');const walk=last();
+run('Take NAC daily','habit');const nac=last();
+for(const v of Object.values(state.todoItems))if(v.type==='habit')v.date=past;
+run('I walked Remi and stretched yesterday');assert.equal(Object.keys(state.todoCompletions).length,2);
+run('took my NAC');assert.ok(state.todoCompletions[nac.id+'|'+date]);
+assert.throws(()=>run('took my NAC tomorrow'),/future/);
+assert.throws(()=>run('took my NAC'),/already/);
+const away=life.travel(next,next);assert.ok(away.every(x=>x.selected===false));away.forEach(a=>a.apply());
+assert.deepEqual(walk.pauseDates,[next]);assert.equal(life.travel(next,next).length,0);
+run('Resume','habit',walk.id);assert.deepEqual(walk.pauseDates,[]);
+run('Call Ryan yesterday');run('Move all my overdue tasks to tomorrow');assert.equal(last().date,next);
+run('need to pick up dog food tomorrow');assert.equal(state.groceries[0].name,'Dog food');assert.equal(state.groceries[0].date,next);
+run('A dozen eggs, two pounds of turkey sausage, spinach and Greek yogurt.','grocery');
+assert.equal(state.groceries[1].qty,'1 dozen');assert.equal(state.groceries[2].qty,'2 pounds');assert.equal(state.groceries[3].category,'Produce');assert.equal(state.groceries[4].name,'Greek yogurt');
+run('I bought spinach and eggs');assert.ok(state.groceries[1].checked&&state.groceries[3].checked);
+const done=parse('I just finished grocery shopping');assert.equal(done.length,3);assert.ok(done.every(a=>a.selected===false));
+run('Add dress shoes, cufflinks and a white shirt to my wedding packing list.');
+assert.equal(Object.values(state.customListEntries).length,3);
+assert.equal(parse('I had breakfast'),null);
+console.log('Life quick entry passed');

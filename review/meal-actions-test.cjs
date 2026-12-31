@@ -1,0 +1,52 @@
+// Exercises real planner helpers with an isolated synthetic planner.
+// Run at repo root with node review/meal-actions-test.cjs releases/6.3.0/meal-actions.js
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const editor=fs.existsSync('editor')?fs.readFileSync('editor','utf8'):JSON.parse(fs.readFileSync('planner-6.1.15.json','utf8')).editor;
+const moduleSource=fs.readFileSync(process.argv[2]||'meal-actions.js','utf8').replace('export function bcMeals','function bcMeals');
+function pick(name){
+ const from=editor.indexOf('function '+name+'(');
+ assert.ok(from>=0,name);
+ const first=editor.slice(from,editor.indexOf('\n',from));
+ return first.trimEnd().endsWith('}')?first:editor.slice(from,editor.indexOf('\n}',from)+2);
+}
+const helpers='mealShift mealValidDate mealSlotLabel mealSlotOrder mealDateKey mealTypeOrder orderedMealEntries mealDayEntries mealMacroText mealNumber mealDateText validMealType a610Monday a72Snapshot a72DateAllowed a72Norm a72Preview a72ApplyPreview a72NewSlot a72AppendOrder a72MovePatch a72Record a73SourceRecord a74IsPrepared a74Consolidate a74Unit a74Recipe a74BatchPatch b53161Qty b53161ValidateRecipe b53161ScaleMacros b53162PrepSignature b53162PrepRows'.split(' ').map(pick).join('\n');
+const constants=editor.split('\n').filter(l=>/^const (mealSlotNames|a74Norm)=/.test(l)).join('\n');
+const state={mealEntries:{},mealLibrary:{eggs:{name:'Egg bites',notes:'',mealType:'Breakfast',calories:300,protein:20,recipe:{ingredients:[{name:'Eggs',unit:'piece',quantity:8,category:'Dairy & eggs'}],servings:4,portion:1,instructions:''}}},groceries:[]};
+const date='2026-12-31',next='2027-01-01';
+const api={date:()=>date,day:t=>/tomorrow/i.test(t)?next:date,stripDay:t=>t.replace(/\b(tomorrow|today)\b/gi,''),life:{grocery:(name,qty,category)=>({label:name+' '+qty,apply:()=>state.groceries.push({name,qty,category})})}};
+const meals=new Function('api','state','let n=0;const demoUUID=()=>String(++n),clone=structuredClone;'+constants+'\n'+helpers+'\n'+moduleSource+';return bcMeals(api)')(api,state);
+const home={kind:'home'};
+const run=actions=>actions.forEach(a=>a.apply());
+assert.equal(meals.parse('I had a workout',home),null);
+assert.equal(meals.parse('Log 50lb for 10 reps',home),null);
+assert.equal(meals.parse("Egg bites Mon through Thurs",home).length,2);
+const week=meals.parse('Egg bites for breakfast Monday through Thursday',home);
+assert.equal(week.length,2);
+assert.equal(week[1].label,'Eggs 8 piece');assert.equal(week[1].selected,false);
+assert.equal(Object.keys(state.mealEntries).length,0);
+run(week);
+assert.deepEqual(Object.keys(state.mealEntries).map(k=>k.split('|')[0]),['2027-01-04','2027-01-05','2027-01-06','2027-01-07']);
+assert.throws(()=>meals.parse('Egg bites for breakfast Monday through Thursday',home),/already/);
+run(meals.parse('I’m making egg bites for breakfast this week',home));
+assert.equal(Object.keys(state.mealEntries).length,8);
+assert.equal(state.groceries.length,1);
+const id=Object.keys(state.mealEntries).find(k=>k.startsWith(date)),ctx={kind:'meal',id,date};
+run(meals.parse('I only ate half of this.',ctx));
+const half=state.mealEntries[id];
+assert.equal(half.status,'eaten');assert.equal(half.recipe.portion,0.5);assert.equal(half.protein,10);assert.equal(half.calories,150);
+assert.equal(state.mealLibrary.eggs.calories,300);
+run(meals.parse('Repeat this for lunch tomorrow.',ctx));
+assert.equal(Object.values(state.mealEntries).filter(r=>r.mealType==='Lunch').length,1);
+run(meals.parse('Add a banana and a protein shake.',ctx));
+assert.equal(Object.values(state.mealEntries).filter(r=>r.status==='eaten').length,3);
+run(meals.parse('I had two eggs for breakfast, 140 calories, 12g protein',home));
+const last=Object.values(state.mealEntries).at(-1);
+assert.equal(last.name,'Two eggs');assert.equal(last.status,'eaten');assert.equal(last.protein,12);
+assert.throws(()=>meals.parse('I had two eggs for breakfast',home),/Already logged/);
+assert.throws(()=>meals.parse('I ate a sandwich for lunch tomorrow',home),/future/);
+run(meals.parse('I prepped breakfast tomorrow',{kind:'prep'}));
+assert.equal(Object.keys(state.prepMealChecks).length,1);
+const travel=meals.travel(next,next);
+assert.equal(travel.length,1);run(travel);
+assert.equal(Object.entries(state.mealEntries).filter(([k,r])=>k.startsWith('2027-01-02')&&r.mealType==='Lunch').length,1);
+console.log('Meal actions passed');

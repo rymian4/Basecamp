@@ -1,0 +1,31 @@
+name: Basecamp quick entry
+on:
+  push:
+    branches: [production-intelligent-quick-add-630]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node review/quick-actions-test.cjs
+          node review/test630.cjs
+          node review/capture-mixed-test.cjs releases/6.3.0
+          for name in life-actions fitness-actions meal-actions capture-ai; do
+            node review/$name-test.cjs releases/6.3.0/$name.js
+          done
+      - name: Mobile quick entry with a synthetic planner
+        run: |
+          npm --prefix integrations-assistant-link-alpha install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            npx --prefix integrations-assistant-link-alpha playwright install --with-deps chromium
+          fi
+          node review/capture-mobile.cjs
