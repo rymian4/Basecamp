@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 module.exports=async function reviewMealUI(frame){
  assert.match(frame.page().url(),/\/workout-order-fixture\.html$/);
- assert.ok(frame.parentFrame()&&frame.url()==='about:srcdoc','Requires the sandboxed demo editor');
+ assert.ok(frame.parentFrame()&&await frame.page().locator('iframe#fixture[sandbox]').evaluate(el=>el.srcdoc.includes('bc-meal-links')&&!el.sandbox.contains('allow-same-origin')),'Requires the sandboxed demo editor');
  const click=selector=>frame.locator(selector).click();
  const current=()=>frame.evaluate(()=>localDate());
  const date=await current();

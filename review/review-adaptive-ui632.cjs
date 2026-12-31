@@ -1,0 +1,37 @@
+'use strict';
+const assert=require('node:assert/strict');
+module.exports=async function reviewAdaptive(frame,sample){
+ const key=await frame.evaluate(()=>{
+  homeOpenMeals();
+  const day=mealToday(),key=mealDateKey(day,'extra-recipe');
+  state.goals={...state.goals,protein:40};
+  for(const r of mealDayEntries(state,day))state.mealEntries[r.key]={...state.mealEntries[r.key],protein:10,macroSource:'user-provided'};
+  state.mealEntries[key]={name:'Rice bowl',status:'planned',mealType:'Dinner',protein:20,recipe:{instructions:'Warm the rice.',portion:1,servings:2,ingredients:[]}};
+  renderMenu();
+  return key;
+ });
+ const recipe=()=>frame.evaluate(key=>state.mealEntries[key],key);
+ const original=await recipe();
+ await frame.locator('.bc-meal-adapt').scrollIntoViewIfNeeded();
+ await sample('mealAdjust');
+ await frame.locator('.bc-meal-adapt .bc-adapt-open').click();
+ await sample('portion');
+ assert.equal((await recipe()).recipe.portion,1);
+ await frame.click('#bc-adjust-confirm');
+ const larger=await recipe();
+ assert.equal(larger.recipe.portion,1.25);
+ assert.equal(larger.protein,25);
+ assert.equal(larger.status,original.status);
+ await frame.locator('.bc-meal-skip').first().click();
+ assert.ok(await recipe());
+ await frame.click('#bc-adjust-confirm');
+ assert.equal(await recipe(),undefined);
+ await frame.waitForSelector('.bc-meal-skipped');
+ await frame.click('.bc-meal-adapt .bc-adapt-open');
+ await frame.fill('#a71-add-dialog .bc-quick input','Yogurt');
+ assert.match(await frame.innerText('#a71-add-dialog .bc-quick .primary'),/^Plan/);
+ await frame.click('#a71-add-dialog button[aria-label="Close"]');
+ await frame.click('.bc-meal-skipped button');
+ assert.deepEqual(await recipe(),larger);
+ console.log('Daily meal adjustments, recipe macros, skip, snack planning and restore passed.');
+};

@@ -19,10 +19,10 @@ export function linkMealHabits(editor){
    if(!id||type&&(!available(state.todoItems?.[id])||!types.includes(type))||value(id)===type)return false;
    const prefs={...state.preferences},map={...prefs.mealHabitLinks};
    if(type)map[id]=type;else delete map[id];
-   if(Object.keys(map).length)prefs.mealHabitLinks=map;else delete prefs.mealHabitLinks;
+   prefs.mealHabitLinks=map;
    if(prefs.mealHabitUndo){
     const undo=Object.fromEntries(Object.entries(prefs.mealHabitUndo).filter(([k])=>!k.startsWith(id+'|')));
-    if(Object.keys(undo).length)prefs.mealHabitUndo=undo;else delete prefs.mealHabitUndo;
+    prefs.mealHabitUndo=undo;
    }
    state.preferences=prefs;
    return true;
@@ -40,7 +40,8 @@ export function linkMealHabits(editor){
    if(!slot||!mealValidDate(date)||date>localDate())return;
    const meal=mealSlotLabel(slot,next).trim().toLowerCase();
    for(const id of Object.keys(state.preferences.mealHabitLinks)){
-    if(value(id).toLowerCase()!==meal||state.preferences.mealHabitUndo?.[id+'|'+date])continue;
+    const linked=value(id).toLowerCase();
+    if((linked!==meal&&!(linked==='snack'&&/^(morning|afternoon|evening) snack$/.test(meal)))||state.preferences.mealHabitUndo?.[id+'|'+date])continue;
     const item=state.todoItems?.[id];
     if(!available(item)||item.pauseDates?.includes(date)||!todoDue(item,date)||habitLogStatus(state,id,date)!=='pending')continue;
     setHabitLogModel(state,id,date,'done',new Date().toISOString());

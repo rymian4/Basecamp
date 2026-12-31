@@ -4,6 +4,7 @@ export const RELEASE_NOTES=Object.freeze([
  {build:"6.3.2",title:"Faster daily logging",date:"2026-12-31",announce:false,tour:null,changes:[
   {heading:"Track drinks",text:"Tap + Drink in Nutrition, Home or Health. Plain water and other drinks have separate totals. Set your own daily goal or leave it blank."},
   {heading:"Log meals once",text:"Pick a breakfast, lunch, dinner or snack slot in Daily log. Use More options to customize your slots or link a meal to an existing habit. Logging that meal checks off the scheduled habit."},
+  {heading:"Adapt your meal plan",text:"Skip a planned meal and restore it later. After a log or skip, you can plan a snack or review a portion change when your saved goals and recipe details support it."},
   {heading:"Adjust as you train",text:"When you fall short on a set, review an adjustment for the matching sets ahead. Keep your plan, apply the new targets or undo a change."},
   {heading:"Make the next set easier",text:"Tap Log set during training. Use target fills in an exact target for you to review. Tap a grip to move an exercise, or drag it as usual."},
   {heading:"Quick entry in more places",text:"Tap the sparkle on tasks, habits, lists, check-ins or measurements. Add meal can match your plans and library. Type a grocery list to review it one item at a time."},

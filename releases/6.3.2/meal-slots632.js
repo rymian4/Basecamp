@@ -26,7 +26,7 @@ export function installMealSlots(editor){
    const op=date>mealToday()?'Plan ':'Add ';
    return '<div class="bc-meal-slots no-print" role="group" aria-label="Open meal slots">'+slots.map(type=>{
     const attr=' type="button" aria-haspopup="dialog" data-type="'+esc(type)+'"';
-    return '<div><button'+attr+' class="bc-slot-manual" aria-label="'+op+esc(type)+' manually" onclick="bcMealSlots.open(this.dataset.type,false)"><span aria-hidden="true">＋</span>'+esc(type)+'</button><button'+attr+' class="bc-slot-quick" aria-label="Quick entry for '+esc(type)+'" onclick="bcMealSlots.open(this.dataset.type,true)"><span aria-hidden="true">✦</span></button></div>';
+    return '<div><button'+attr+' class="bc-slot-manual" aria-label="'+op+esc(type)+' manually" onclick="bcMealSlots.open(this.dataset.type,false)"><span aria-hidden="true">+</span>'+esc(type)+'</button><button'+attr+' class="bc-slot-quick" aria-label="Quick entry for '+esc(type)+'" onclick="bcMealSlots.open(this.dataset.type,true)"><span aria-hidden="true">✦</span></button></div>';
    }).join('')+'</div>';
   }
   function open(type,quick){

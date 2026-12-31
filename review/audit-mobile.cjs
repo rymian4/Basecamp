@@ -41,7 +41,7 @@ try{
   });
   console.log('MOBILE',name,JSON.stringify(data));
   assert.ok(data.root<=data.win+1,'Overflow in '+name+' at '+data.win+'px');
-  if(photo&&process.env.RENDER_PLANNER==='yes'){
+  if(photo&&process.env.RENDER_PLANNER==='yes'&&['meals','drinks','portion','workoutAdvice','mealAdjust','mealHabit','dailyLog'].includes(name)){
    const data=(await page.screenshot({type:'jpeg',quality:67})).toString('base64');
    for(let i=0;i<data.length;i+=5500)console.log('MOBPHOTO '+name+' '+data.slice(i,i+5500));
   }
@@ -126,6 +126,7 @@ try{
  }
  await require('./review-drinks-ui632.cjs')(frame,sample);
  await require('./review-meal-ui632.cjs')(frame);
+ await require('./review-adaptive-ui632.cjs')(frame,sample);
  await frame.evaluate(()=>{
   const date=localDate(),exercises=['Push-ups','Squats'].map(name=>({name,reps:'10',sets:3,block:'Lift',rest:'30 sec',trackingType:'reps',completionMode:'sets',sectionExplicit:true}));
   homeOpenWorkout(date);bcOpenWorkoutImport();

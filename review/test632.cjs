@@ -6,7 +6,7 @@ async function assemble(){
  const raw=local?JSON.stringify({editor:read('editor')}):read('planner-6.1.15.json'),hash=crypto.createHash('sha256').update(JSON.parse(raw).editor).digest('hex');
  const source=read(local?'app632.js':'releases/6.3.2/alpha-connected.js'),code=source.slice(source.indexOf('function mobileScrollEditor('),source.indexOf('function status(message='));
  const helpers=['briefing.js','guide.js','home-grid.js','surface-contrast.js','visual-polish.js','workout-order.js','workout-editing.js'].map(p=>path+p).concat([local?'quick-actions.js':'releases/6.2.6/quick-actions.js'],['capture-core','meal-actions','life-actions','fitness-actions','capture-ui','capture-install'].map(p=>dir+p+'.js'));
- for(const module of ['fitness632','nutrition632','life632','planner632','drinks-parser','hydration632','meal-slots632','meal-links632','active-fitness632'])helpers.push((local?'':'releases/6.3.2/')+module+'.js');
+ for(const module of ['fitness632','nutrition632','life632','planner632','drinks-parser','hydration632','meal-slots632','meal-links632','active-fitness632','active-meals632'])helpers.push((local?'':'releases/6.3.2/')+module+'.js');
  const libs=helpers.map(p=>read(p).replace(/^import .*;$/gm,'').replaceAll('export ','')).join('\n');
  const transform=new Function('document','crypto',libs+'\n'+code+';return releaseEditor;')({body:{dataset:{editorHash:hash,release:'6.3.2'}}},crypto.webcrypto);
  const html=await transform(raw);

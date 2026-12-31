@@ -1,3 +1,4 @@
+import {adaptMeals} from './active-meals632.js';
 import {adaptFitness} from './active-fitness632.js';
 import {installHydration} from './hydration632.js';
 import {installMealSlots} from './meal-slots632.js';
@@ -292,7 +293,7 @@ async function releaseEditor(text){
   .replace(listener,"if(type==='chat-quick'&&n===2&&typeof msg.text==='string'&&msg.text.length<=800)return ui.chatQuick(msg.text);\n    "+listener);
  const reviewed=polishPlanner(polishLife(polishNutrition(polishFitness(integrated))));
  const dailyLog=linkMealHabits(installMealSlots(installHydration(reviewed)));
- return adaptFitness(dailyLog);
+ return adaptMeals(adaptFitness(dailyLog));
 }
 function status(message='',error=false){
  byId('status').textContent=message;

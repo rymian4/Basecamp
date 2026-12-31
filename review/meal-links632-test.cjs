@@ -82,6 +82,9 @@ async function test(){
  links.record(dinnerKey,{...dinner,status:'planned'});
  api.parse('I ate half of this',{kind:'meal',id:dinnerKey})[0].apply();
  assert.ok(data.todoCompletions[key('dinner')]);
+ links.link('off','Snack');
+ links.record(dateSlot(today,'extra-snack'),{name:'Yogurt',mealType:'Afternoon snack',status:'eaten'});
+ assert.ok(data.todoCompletions[key('off')],'Any timed snack can complete a general snack habit');
  links.link('dinner','');
  assert.ok(data.todoCompletions[key('dinner')]);
  links.record(dateSlot('2026-12-29','extra'),dinner);
