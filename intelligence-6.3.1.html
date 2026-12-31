@@ -1566,7 +1566,7 @@ function openAutomationEntry(){
  if(!ready()||!inPlannerSheet)return;
  $('context-view').hidden=true;$('view-context').setAttribute('aria-expanded','false');
  toolsOpen=true;briefingOnly=false;automationOnly=true;
- if(autoPanelOpen){controls();if(autoSnapshot&&JSON.stringify(readAutoConfig())===autoOriginalConfig)return requestAutomation({op:'get'});return}
+ if(autoPanelOpen){controls();if(!autoSnapshot||JSON.stringify(readAutoConfig())===autoOriginalConfig)return requestAutomation({op:'get'});return}
  autoPanelOpen=true;return requestAutomation({op:'get'});
 }
 function autoControls(){
@@ -3166,7 +3166,7 @@ async function ask(value){
  if(!ready()||toolsOpen)return;const question=value.trim();if(!question)return;if(question.length>800||checkSensitive(question)){feedback('Remove private details or shorten your message before sending.');return;}
  // Route unambiguous workout entries to the same editable preview as Home.
  // Neither handoff sends the text to a provider or commits a change.
- if(sheetMode==='production'&&/^(?:i (?:just )?(?:did|want(?: to do)?|finished|completed)|add|log|record)\s+\d{1,2}\s*(?:sets?\s+of|[x×])\s*\d+\s+[a-z]/i.test(question)&&!question.includes('?')){
+ if(sheetMode==='production'&&/^(?:i (?:just )?(?:did|want(?: to do)?|finished|completed)|add|log|plan)\s+\d{1,2}\s*(?:sets?\s+of|[x×])\s*\d+\s+[a-z]/i.test(question)&&!question.includes('?')){
   return plannerTool('basecamp:intelligence-quick',question);
  }
  if(sheetMode==='production'&&/\b(?:my (?:apple |work )?calendar|on (?:the |today.s |tomorrow.s )?(?:apple )?calendar|calendar (?:events?|today|tomorrow|this week)|my (?:meetings|appointments) (?:today|tomorrow))\b/i.test(question)){

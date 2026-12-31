@@ -280,7 +280,7 @@ async function releaseEditor(text){
  const listener="if(type==='quick-reply'&&n===4)return ui.quickReply(msg);";
  const api="quickReply:msg=>capture.reply(msg),";
  if(!captured.includes(listener)||!captured.includes(api))throw Error('Missing Quick Add bridge');
- return captured.replace(api,"chatQuick:text=>capture.open({kind:'home',initial:text}),\n  "+api)
+ return captured.replace('Use the ⋯ menu in Intelligence','Tap Tools in Intelligence').replace(api,"chatQuick:text=>capture.open({kind:'home',initial:text}),\n  "+api)
   .replace(listener,"if(type==='chat-quick'&&n===2&&typeof msg.text==='string'&&msg.text.length<=800)return ui.chatQuick(msg.text);\n    "+listener);
 }
 function status(message='',error=false){
@@ -818,15 +818,15 @@ function start(app,auth,authSdk,{getFirestore,doc,getDocFromServer,onSnapshot,ru
     }
     if(production&&msg.type==='automation-tip-dismiss'&&Object.keys(msg).length===1){homeAutomation.dismiss(request);return}
     if(msg.type==='assistant-settings-open'&&Object.keys(msg).length===1){
-      if(production&&!review.open&&!request.saving)chat.open(request,{type:'intelligence',section:'home',destination:'home'},'connections');
+      if(production&&!review.open)chat.open(request,{type:'intelligence',section:'home',destination:'home'},'connections');
       return;
     }
     if(msg.type==='native-access-open'&&Object.keys(msg).length===1){
-      if(production&&!review.open&&!request.saving)chat.open(request,{type:'intelligence',section:'home',destination:'home'},'permissions');
+      if(production&&!review.open)chat.open(request,{type:'intelligence',section:'home',destination:'home'},'permissions');
       return;
     }
     if(msg.type==='automations-open'&&Object.keys(msg).length===1){
-      if(production&&!review.open&&!request.saving)chat.open(request,{type:'intelligence',section:'home',destination:'home'},'automations');
+      if(production&&!review.open)chat.open(request,{type:'intelligence',section:'home',destination:'home'},'automations');
       return;
     }
     if(msg.type==='intelligence'){
@@ -834,7 +834,7 @@ function start(app,auth,authSdk,{getFirestore,doc,getDocFromServer,onSnapshot,ru
      return;
     }
     if(msg.type==='access'){
-     if(!review.open&&!request.saving&&Object.keys(msg).length===1){
+     if(!review.open&&Object.keys(msg).length===1){
       Promise.resolve(window.BasecampAccess?.edit?.(request.uid)).then(()=>{
        if(current(request))request.port.postMessage({type:'focus'});
       });

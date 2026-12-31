@@ -51,6 +51,8 @@ const firebase={
     headers:{'Access-Control-Allow-Origin':origin},body:firebase[sdk[1]]});
    const file=url.href.startsWith(base)?url.pathname.slice('/Basecamp/'.length):'';
    if(file==='index.html')return route.fulfill({contentType:'text/html',body:shell});
+   if(/^integrations-alpha\/(?:records-631\.(?:mjs|html|css)|intelligence-preferences\.mjs)$/.test(file))
+    return route.fulfill({contentType:file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/javascript',body:read(file)});
    if(file===chat){loads.push(url.href);return route.fulfill({contentType:'text/html',body:read(file)})}
    if(/^releases\/[\w.-]+\/[\w.-]+\.(?:css|m?js)$/.test(file)&&fs.existsSync(path.join(root,file)))
     return route.fulfill({contentType:file.endsWith('.css')?'text/css':'application/javascript',body:read(file)});
@@ -63,7 +65,11 @@ const firebase={
    window.calls=[];window.chatRequests=[];window.portMessages=[];
    window.account=uid=>({uid,ready:true,port:{postMessage:m=>portMessages.push(structuredClone(m))}});
    window.owner=account('fixture-owner');
-   const transport=async(_,path)=>{calls.push(path);throw Error('Unexpected transport '+path)};
+   const transport=async(_,path)=>{
+    calls.push(path);
+    if(path==='preferences')return {state:'preferences',version:'6.2.0',choices:null,revision:null,expiresAt:Date.now()+86400000};
+    throw Error('Unexpected transport '+path);
+   };
    window.sheet=createAlphaSheet({win:window,doc:document,origin:location.origin,current:r=>r===owner,
     dirty:()=>false,onSaved:()=>{},onReturn:()=>{},nativeTransport:transport,assistantTransport:transport});
    addEventListener('message',e=>sheet.message(e));
@@ -141,6 +147,39 @@ const firebase={
   assert.equal(await replies.count(),2);
   assert.equal(await page.evaluate(()=>chatRequests.length),2,'Quick Add must not send the draft as a chat');
   assert.equal(loads.length,1,'Same account should keep its chat session');
+  // The ordinary composer routes a completed exercise to Quick Add without a chat send.
+  const logged='I just did 3 sets of 100 jump rope swings';
+  await question.fill(logged);
+  await frame.locator('#send').click();
+  await page.locator('#chat-sheet').waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>portMessages.at(-1)),{type:'chat-quick',text:logged});
+  await page.evaluate(()=>openChat('home','home'));
+  await ready();
+
+  const entries=await page.evaluate(()=>portMessages.filter(m=>m.type==='chat-quick'));
+  const calendar='What’s on my calendar tomorrow?';
+  await question.fill(calendar);
+  await frame.locator('#send').click();
+  await page.locator('#chat-back').waitFor();
+  await frame.locator('#prompt:visible').waitFor();
+  assert.equal(await frame.locator('#prompt').inputValue(),calendar);
+  assert.equal(await frame.locator('[data-read]:checked').count(),0);
+  assert.deepEqual(await page.evaluate(()=>calls),['preferences']);
+  await page.locator('#chat-back').click();
+  await question.waitFor();
+  assert.equal(await question.inputValue(),calendar);
+  assert.equal(await replies.count(),2);
+  assert.equal(await page.evaluate(()=>chatRequests.length),2);
+  assert.equal(await page.evaluate(async()=>{
+   const hidden=document.querySelector('#chat-host iframe[hidden]').contentWindow;
+   try{await basecampNativeRequest(hidden,'session',{});return false}catch{return true}
+  }),true);
+  // Returning to the same tool should preserve the request without another session start.
+  await frame.locator('#tools-toggle').click();
+  await frame.locator('#chat-records').click();
+  await frame.locator('#prompt:visible').waitFor();
+  assert.equal(await frame.locator('#prompt').inputValue(),calendar);
+  assert.deepEqual(await page.evaluate(()=>calls.splice(0)),['preferences']);
   await page.evaluate(()=>sheet.reset());
   assert.equal(await page.locator('#chat-host iframe').count(),0);
   await page.evaluate(()=>{window.owner=account('other-owner');openChat('home','home')});
@@ -150,6 +189,65 @@ const firebase={
   assert.equal(await frame.locator('#log .turn').count(),0,'A new account must not inherit messages');
   assert.equal(await question.evaluate(()=>parent.basecampAlphaAccountMatches(window,'fixture-owner')),false);
   assert.deepEqual(problems,[]);
+  await testPlanner(browser,entries);
   console.log('Phone Intelligence passed at 390px, including keyboard, context, follow-ups, Quick Add and account isolation');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+// Exercise the exact messages emitted by chat in a network-isolated planner.
+// The synthetic workout has no jump rope at first. Only Save may change it.
+async function testPlanner(browser,entries){
+ const {html,empty}=await require('./test631.cjs')();
+ const js=v=>JSON.stringify(v).replaceAll('<','\\u003c');
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];
+  page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+  page.on('dialog',d=>d.accept());
+  await page.route('**/*',r=>{
+   if(r.request().url()!=='https://rymian4.github.io/Basecamp/workout-order-fixture.html')return r.abort();
+   return r.fulfill({contentType:'text/html',body:`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><iframe id="fixture" sandbox="allow-scripts allow-modals allow-forms" style="position:fixed;inset:0;width:390px;height:844px;border:0"></iframe><script>
+   const fixture=document.getElementById('fixture');window.messages=[];
+   window.addEventListener('message',e=>{if(e.source!==fixture.contentWindow||e.data!=='basecamp:preview-port')return;const port=e.ports[0];window.port=port;port.onmessage=e=>messages.push(e.data);port.postMessage(${js(empty)})});
+   fixture.srcdoc=${js(html)};
+   </script>`});
+  });
+  await page.goto('https://rymian4.github.io/Basecamp/workout-order-fixture.html');
+  await page.waitForFunction(()=>messages.some(m=>m?.type==='ready'||m==='failed'));
+  assert.equal(await page.evaluate(()=>messages.includes('failed')),false);
+  const frame=page.frames().find(f=>f.parentFrame()===page.mainFrame());
+  assert.ok(frame);
+  page.setDefaultTimeout(6000);
+  const blocks=['Warmup','Core','Lift','Cardio','Core','Cardio'];
+  const exercises=blocks.map((block,i)=>({name:'Fixture exercise '+i,sets:i===5?2:1,reps:'10',rest:'30 sec',block,sectionExplicit:true,trackingType:'reps',completionMode:'sets'}));
+  const date=await frame.evaluate(()=>localDate());
+  const result=await frame.evaluate(({exercises,date})=>{
+   homeOpenWorkout(date);bcOpenWorkoutImport();
+   document.getElementById('bc-workout-import-text').value=JSON.stringify({date,title:'Ordered fixture',exercises});
+   bcImportWorkout();
+   return {error:document.getElementById('bc-workout-import-status').textContent,blocks:getWorkoutLog()?.exercises.map(e=>e.block),names:getWorkoutLog()?.exercises.map(e=>e.name)};
+  },{exercises,date});
+  assert.equal(result.error,'');assert.deepEqual(result.blocks,blocks);
+
+  await frame.evaluate(()=>bcTrainStart());
+  const snapshot=()=>frame.evaluate(()=>{
+   const log=getWorkoutLog();
+   return log.exercises.filter(e=>e.name==='Jump rope').map(e=>[e.sets,(log.sets?.[e.id]||[]).filter(s=>s?.done).map(s=>s.actualReps)]);
+  });
+  const states=[[],[[3,[]]],[[3,[100,100,100]]]];
+  assert.equal(entries.length,2);
+  for(const [i,msg] of entries.entries()){
+   await page.evaluate(msg=>port.postMessage(msg),msg);
+   const capture=frame.locator('#bc-capture[open]');
+   await capture.waitFor();
+   assert.equal(await capture.locator('textarea').inputValue(),msg.text);
+   const preview=await capture.locator('#bc-cap-rows').innerText();
+   assert.match(preview,i===0?/Add Jump rope/i:/Log Jump rope/i);
+   assert.match(preview,/3 × 100/);
+   assert.deepEqual(await snapshot(),states[i]);
+   await capture.locator('#bc-cap-save').click();
+   await capture.waitFor({state:'hidden'});
+   assert.deepEqual(await snapshot(),states[i+1]);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Reviewed exercise handoff passed for planned and completed sets');
+  await page.close();
+}

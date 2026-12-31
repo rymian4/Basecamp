@@ -18,7 +18,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn,
  const paths=new Set(['preferences','preferences-save','session','ask','read','confirm','revoke','revise','discard']);
  const titles={chat:'Intelligence',records:'Calendar & records',permissions:'Record permissions',connections:'Connected assistants'};
  const frames=new Map();
- let owner=null,section='',destination='',route='',mode='',automation=false,navigating=false,timer=null,draft='',busy=false,recordPending=false;
+ let savingAccess=null,owner=null,section='',destination='',route='',mode='',automation=false,navigating=false,timer=null,draft='',busy=false,recordPending=false;
  const valid=()=>!!(owner?.ready&&current(owner)&&!owner.broken);
  const matches=(key,source)=>!!(source&&frames.get(key)?.frame.contentWindow===source&&valid());
  const active=(key,source)=>mode===key&&sheet.open&&matches(key,source);
@@ -30,10 +30,25 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn,
   const key=mode;
   if(!active(key,source)||!(key==='records'?paths.has(path):key==='permissions'&&['preferences','preferences-save'].includes(path))||
      !bodyOK(body)||typeof nativeTransport!=='function')throw Error('owner_sign_in_required');
-  const r=owner,result=await nativeTransport(r,path,body);
+  if(key==='permissions'&&path==='preferences-save'){
+   if(busy)throw Error('record_tool_busy');
+   if(recordPending&&!win.confirm('Changing permissions ends your record session and discards the unsaved record request. Continue?'))throw Error('record_change_cancelled');
+  }
+  const r=owner;
+  const changing=key==='permissions'&&path==='preferences-save',request=changing?{}:null;
+  if(changing)savingAccess=request;
+  let result;
+  try{
+   result=await nativeTransport(r,path,body);
+   if(owner===r&&changing&&result?.state==='preferences'){const waiting=draft;remove('records');draft=waiting}
+  }finally{
+   if(changing&&request===savingAccess){
+    savingAccess=null;
+    if(sheet.open&&mode==='records'&&valid())show('records');
+   }
+  }
   if(path==='confirm'&&result?.state==='saved'&&current(r))onSaved(r);
   if(owner!==r||!matches(key,source))throw Error('owner_sign_in_required');
-  if(key==='permissions'&&path==='preferences-save')remove('records');
   return result;
  };
  win.basecampAssistantRequest=async(source,path,body)=>{
@@ -44,7 +59,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn,
  };
  function remove(key){
   const item=frames.get(key);frames.delete(key);item?.frame.remove();
-  if(key==='records'){busy=false;recordPending=false;draft=''}
+  if(key==='records'){busy=false;recordPending=false;draft='';back.title='Back to chat'}
  }
  function deliver(){
   const item=frames.get(mode);
@@ -61,6 +76,12 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn,
   clearTimeout(timer);mode=key;
   el('chat-title').textContent=titles[key];back.hidden=key!=='records';back.disabled=busy;
   for(const [name,item] of frames){item.frame.inert=item.frame.hidden=name!==key}
+  if(key==='records'&&savingAccess){
+   const item=frames.get(key);
+   if(item)item.frame.hidden=item.frame.inert=true;
+   hint.hidden=false;el('chat-retry').hidden=true;el('chat-load').textContent='Updating permissions…';
+   return;
+  }
   if(frames.get(key)?.loaded){deliver();return}
   hint.hidden=false;el('chat-retry').hidden=true;
   el('chat-load').textContent='Opening '+titles[key]+'…';
@@ -114,7 +135,7 @@ export function createAlphaSheet({win,doc,origin,current,dirty,onSaved,onReturn,
   show(['permissions','connections'].includes(view)?view:'chat');
  }
  function reset(){
-  clearTimeout(timer);owner=null;if(sheet.open)sheet.close();
+  clearTimeout(timer);savingAccess=owner=null;if(sheet.open)sheet.close();
   mode=section=destination=route='';automation=navigating=false;
   for(const key of frames.keys())remove(key);
  }
