@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#243447">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Calendar &amp; records · Basecamp</title>
+<link rel="stylesheet" href="./records-631.css?v=6.3.1">
+</head>
+<body>
+<main>
+<section id="permissions" hidden>
+  <h2 id="permissions-heading">Choose access for 10 minutes</h2>
+  <p id="preference-status" class="fine"></p>
+  <p id="access-summary" aria-live="polite"></p>
+  <button id="preset-calendar" class="preset" aria-pressed="false" hidden>
+    <strong>Calendar only</strong><span>Read events without edits or AI analysis</span>
+  </button>
+  <details id="choices">
+    <summary>Choose other permissions</summary>
+    <div class="presets" role="group" aria-label="Access presets">
+      <button id="preset-read" class="preset" aria-pressed="false"><strong>Read all</strong><span>All records, including health and calendar. No changes or AI analysis.</span></button>
+      <button id="preset-full" class="preset" aria-pressed="false"><strong>Full access</strong><span>All records, including health and calendar. Allow AI analysis, planning, session context and confirmed actions.</span></button>
+      <button id="preset-clear" class="preset" aria-pressed="false"><strong>Clear selection</strong><span>No access to your records</span></button>
+    </div>
+    <details id="custom-access">
+      <summary>Customize by module</summary>
+      <p class="fine">Actions and AI analysis also turn on Read for that module.</p>
+      <div class="scope-head"><span>Module</span><span>Read</span><span>Actions</span></div>
+      <div id="scopes"></div>
+      <label><input id="workflows" type="checkbox"> Allow combined planner actions</label>
+      <h3>AI analysis</h3>
+      <p class="fine">Share limited summaries of these records with the AI provider. Health measurements are included if selected.</p>
+      <div id="analysis-scopes"></div>
+      <label><input id="context-planning" type="checkbox" disabled> Use approved records for workout and meal drafts</label>
+      <p class="fine">Requires Read, Actions and AI analysis for Fitness or Nutrition.</p>
+      <label><input id="conversation" type="checkbox"> Keep context during this session</label>
+      <p class="fine">Up to four recent general questions and answers. Excludes saved record results and previews.</p>
+    </details>
+  </details>
+  <p id="calendar-tip" class="fine" hidden>To use your calendar, enable Read for Apple Calendar. To make changes, add Actions too.</p>
+  <p class="fine">Sent requests go to the AI provider. Quick reads show your data directly. AI analysis excludes private notes, IDs, profile, recipes and calendar events. Calendar requires <a href="./calendar-assistant-alpha.html" target="_blank" rel="noopener">Apple Calendar access</a>. Review every change before saving.</p>
+  <button id="start" class="primary">Start session</button>
+  <details id="account-settings">
+    <summary>Remember permissions</summary>
+    <p class="fine">Save only these choices to your account for 30 days across devices. Saving or forgetting ends other active Intelligence sessions. Starting a session always requires a tap.</p>
+    <div class="row"><button id="save-preferences">Save choices</button><button id="forget" hidden>Forget saved choices</button></div>
+  </details>
+</section>
+<section id="chat" hidden>
+  <div class="row session"><small id="expiry"></small><button id="change">Change access</button><button id="end">End</button></div>
+  <div id="quick-panel" hidden>
+    <h2>Quick reads</h2>
+    <div id="quick" role="group" aria-label="Quick reads"></div>
+  </div>
+  <div id="messages" role="log" aria-live="polite"></div>
+  <section id="review" hidden>
+    <h2>Review change</h2>
+    <p id="review-expiry" class="fine"></p>
+    <div id="preview"></div>
+    <details id="exact"><summary>Exact command</summary><div id="command"></div></details>
+    <form id="refine-form" hidden>
+      <label for="refine-prompt">Revise this draft</label>
+      <textarea id="refine-prompt" rows="2" maxlength="800" placeholder="Swap the ingredients…" required></textarea>
+      <p class="fine">Revising replaces this preview. Review the updated version before saving.</p>
+      <button id="refine" type="submit">Revise draft</button>
+    </form>
+    <div class="row"><button id="cancel">Cancel</button><button id="confirm" class="primary">Confirm &amp; save</button></div>
+  </section>
+  <div class="row"><small id="memory-indicator"></small><button id="new-conversation">Clear results</button></div>
+  <p id="context-indicator" class="fine" hidden></p>
+</section>
+<div id="feedback"><p id="status" role="status" aria-live="polite"></p><button id="retry" hidden>Retry connection</button></div>
+<form id="composer" hidden>
+  <label for="prompt">Your request</label>
+  <div class="row">
+    <textarea id="prompt" rows="2" maxlength="800" placeholder="What’s on my calendar tomorrow?" enterkeyhint="send" required></textarea>
+    <button type="submit" id="send" class="primary">Send</button>
+  </div>
+  <small id="send-note">The AI provider receives your request. You review every change before saving.</small>
+</form>
+<div id="draft-note" role="status" hidden>Finish your current request to see the next one. <button id="use-next" hidden>Load next request</button></div>
+</main>
+<script type="module" src="./records-631.mjs?v=6.3.1"></script>
+</body>
+</html>
