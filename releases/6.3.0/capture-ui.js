@@ -2,11 +2,11 @@ export function bcCaptureUI(send){
  const by=id=>document.getElementById(id);
  const dialog=document.createElement('dialog');
  dialog.id='bc-capture';dialog.setAttribute('aria-labelledby','bc-cap-title');
- dialog.innerHTML=`<header><div><div class="qa-kicker">✦ &nbsp; BASECAMP</div><h3 id="bc-cap-title">Quick Add</h3></div><button type="button" id="bc-cap-close" aria-label="Close quick entry">×</button></header>
+ dialog.innerHTML=`<div class="qa-heading"><div><div class="qa-kicker">✦ &nbsp; BASECAMP</div><h3 id="bc-cap-title">Quick Add</h3></div><button type="button" id="bc-cap-close" aria-label="Close quick entry">×</button></div>
  <textarea id="bc-cap-input" rows="2" maxlength="1200" aria-label="Describe your update" autocapitalize="sentences" enterkeyhint="enter"></textarea>
  <div class="qa-tools"><small id="bc-cap-hint">Type or dictate with your keyboard</small><button type="button" id="bc-cap-ai">✦ Refine with AI</button></div>
  <div id="bc-cap-results"><div id="bc-cap-examples"></div><div id="bc-cap-message" role="status"></div><div id="bc-cap-rows"></div></div>
- <footer><button type="button" class="qa-back">Cancel</button><button type="button" class="primary" id="bc-cap-save" disabled>Save</button></footer>`;
+ <div class="qa-footer"><button type="button" class="qa-back">Cancel</button><button type="button" class="primary" id="bc-cap-save" disabled>Save</button></div>`;
  document.body.appendChild(dialog);
  const input=by('bc-cap-input'),examples=by('bc-cap-examples'),note=by('bc-cap-message'),list=by('bc-cap-rows'),saveBtn=by('bc-cap-save'),ai=by('bc-cap-ai'),hint=by('bc-cap-hint');
  const names={home:'Quick Add',life:'Add to Life',task:'To-do',habit:'Habit',grocery:'Groceries',list:'List items',meal:'Meal',mealPlan:'Meal plan',prep:'Meal prep',training:'Training plan',exercise:'Exercise',health:'Daily check-in',body:'Measurements'};

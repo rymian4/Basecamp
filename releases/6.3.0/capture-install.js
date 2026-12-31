@@ -52,9 +52,14 @@ body button.bc-qa-launch span{font-size:17px;line-height:1}
  border:0;border-radius:24px 24px 0 0;background:var(--surface);color:var(--ink);
  padding:17px 17px max(16px,env(safe-area-inset-bottom));box-shadow:0 -8px 48px #0d1b322b;
  max-height:min(88dvh,710px);overflow:hidden;font-family:inherit;box-sizing:border-box}
+#bc-capture *{box-sizing:border-box;min-width:0}
+#bc-capture > *{width:100%;max-width:100%;margin-inline:0}
+#bc-capture .qa-heading>div{display:block}
+#bc-capture .qa-tools small{flex:1}
+#bc-capture .qa-heading,#bc-capture .qa-footer,#bc-capture .qa-tools{flex-wrap:wrap}
 #bc-capture[open]{display:flex;flex-direction:column;gap:10px}
 #bc-capture::backdrop{background:rgba(10,22,39,.4)}
-#bc-capture header,#bc-capture footer,#bc-capture .qa-tools{display:flex;position:static;align-items:center;justify-content:space-between;gap:8px;background:none;color:inherit;border:0;padding:0;margin:0;flex:none}
+#bc-capture .qa-heading,#bc-capture .qa-footer,#bc-capture .qa-tools{display:flex;position:static;align-items:center;justify-content:space-between;gap:8px;background:none;color:inherit;border:0;padding:0;margin:0;flex:none}
 #bc-capture h3{margin:2px 0 0;font-size:21px;letter-spacing:-.45px;line-height:1.2}
 #bc-capture .qa-kicker{color:var(--accent-text);font:700 10px/1.2 system-ui;letter-spacing:1.6px}
 #bc-capture button{margin:0;box-shadow:none;min-height:42px;padding:8px 13px;width:auto;font:650 14px/1.28 system-ui;border-radius:12px;cursor:pointer}
@@ -62,6 +67,7 @@ body button.bc-qa-launch span{font-size:17px;line-height:1}
 #bc-cap-input{width:100%;font:400 16px/1.4 system-ui;min-height:72px;height:76px;flex:none;background:var(--subtle-surface);border:1px solid var(--input-border);padding:12px;border-radius:14px;resize:none;margin:0;color:var(--ink)}
 #bc-cap-input:focus{outline:2px solid var(--accent);outline-offset:1px}
 #bc-capture small,#bc-cap-message{font-size:13px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+#bc-cap-message{white-space:pre-line}
 #bc-capture .qa-tools{margin:-8px 0}
 #bc-capture #bc-cap-ai{background:none;border:0;color:var(--accent-text);font-size:13px;padding:3px;flex:none}
 #bc-cap-results{overflow:auto;overscroll-behavior:contain;min-height:48px;padding:0 2px}
@@ -72,7 +78,7 @@ body button.bc-qa-launch span{font-size:17px;line-height:1}
 #bc-cap-rows label span{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
 #bc-cap-rows h4{color:var(--accent-text);font-size:12px;margin:14px 0 0}
 #bc-cap-rows strong{font-size:15px;color:var(--ink);font-weight:640}
-#bc-capture footer button{min-height:46px}
+#bc-capture .qa-footer button{min-height:46px}
 #bc-cap-save{flex:1;background:var(--accent);color:var(--on-accent);border:none}
 #bc-capture button:disabled{opacity:.5;cursor:default}
 @media(min-width:620px){#bc-capture{inset:0;margin:auto;border-radius:22px}}

@@ -24,12 +24,20 @@ const assemble=require('./test630.cjs');
   const frame=page.frames().find(f=>f.parentFrame()===page.mainFrame());
   assert.ok(frame);
   page.setDefaultTimeout(6000);
+  const overflow=[];
   const enter=async(text,count)=>{
    const sheet=frame.locator('#bc-capture');
    await sheet.locator('textarea').fill(text);
    await sheet.locator('#bc-cap-rows label').nth(count-1).waitFor();
    assert.equal(await sheet.locator('#bc-cap-rows label').count(),count);
-   assert.equal(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   const sizes=await sheet.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    const issues=[...el.querySelectorAll('*')].filter(node=>node.getBoundingClientRect().right>rect.right+1).map(n=>[n.id||n.className||n.tagName,n.clientWidth,n.getBoundingClientRect().right]).slice(0,8);
+    return {vw:window.innerWidth,client:el.clientWidth,width:el.scrollWidth,issues};
+   });
+   console.log(text,sizes);
+   if(sizes.width>sizes.client+1||sizes.issues.length)overflow.push(sizes);
+   assert.equal(await sheet.locator('h3').isVisible(),true);
   };
   await frame.locator('.bc-home-capture').click();
   await enter('I had two eggs for breakfast, call the tailor Friday at 2pm, and need to pick up dog food tomorrow',3);
@@ -90,6 +98,6 @@ const assemble=require('./test630.cjs');
   await quick('I had a burrito for lunch, 140 calories, 12g protein',true);
   const rows=await frame.evaluate(()=>mealDayEntries(state,mealToday()));
   assert.equal(rows.length,2);assert.ok(rows.some(r=>r.protein===12&&r.status==='eaten'));
-  assert.deepEqual(errors,[]);
+  assert.deepEqual(errors,[]);assert.deepEqual(overflow,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
