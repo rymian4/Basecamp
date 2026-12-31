@@ -1,3 +1,7 @@
+import {adaptFitness} from './active-fitness632.js';
+import {installHydration} from './hydration632.js';
+import {installMealSlots} from './meal-slots632.js';
+import {linkMealHabits} from './meal-links632.js';
 import {polishFitness} from './fitness632.js';
 import {polishNutrition} from './nutrition632.js';
 import {polishLife} from './life632.js';
@@ -19,11 +23,11 @@ import {readGuideState,dismissGuide,setShellTheme,GUIDE_IDS,connectGuide,GUIDE_C
 // Alpha 11.4. Separate tab session, live reads, explicit review and transactional saves.
 import {FRAME_PERMISSIONS,extractSnapshot,sandboxPage} from '../6.2.5/alpha-sandbox.js';
 import {createAlphaSheet} from '../6.3.1/alpha-sheet.js';
-import {mergePlanner} from '../6.2.5/alpha-merge.js';
+import {mergePlanner} from './alpha-merge.js';
 import {installUpdates} from '../6.2.5/release-update.js';
 import {mountReleaseNotes,registerRelease,acknowledgeRelease,releaseUpdateEntry} from './release-notes.js';
 import {mountEmailAuth,supportedUser} from '../6.2.5/email-auth.js';
-import {unprotectedRestDates,protectRestDates,readPlanner,validateEdit,equal,describeChanges,proposedPlanner,syncPlanner,draftText,recoverDraft} from '../6.2.5/alpha-sync.js';
+import {unprotectedRestDates,protectRestDates,readPlanner,validateEdit,equal,describeChanges,proposedPlanner,syncPlanner,draftText,recoverDraft} from './alpha-sync.js';
 const CONFIG={apiKey:"AIzaSyCe4b5NCWGqz6br51aLN2ahKDsAfOkJOc0",authDomain:"basecamp-app-beta.firebaseapp.com",projectId:"basecamp-app-beta",storageBucket:"basecamp-app-beta.firebasestorage.app",messagingSenderId:"252782198398",appId:"1:252782198398:web:06c21a1adad0fc5e00222f"};
 const byId=id=>document.getElementById(id);
 const production=document.body.dataset?.release==='6.3.2';
@@ -286,7 +290,9 @@ async function releaseEditor(text){
  if(!captured.includes(listener)||!captured.includes(api))throw Error('Missing Quick Add bridge');
  const integrated=captured.replace('Use the ⋯ menu in Intelligence','Tap Tools in Intelligence').replace(api,"chatQuick:text=>capture.open({kind:'home',initial:text}),\n  "+api)
   .replace(listener,"if(type==='chat-quick'&&n===2&&typeof msg.text==='string'&&msg.text.length<=800)return ui.chatQuick(msg.text);\n    "+listener);
- return polishPlanner(polishLife(polishNutrition(polishFitness(integrated))));
+ const reviewed=polishPlanner(polishLife(polishNutrition(polishFitness(integrated))));
+ const dailyLog=linkMealHabits(installMealSlots(installHydration(reviewed)));
+ return adaptFitness(dailyLog);
 }
 function status(message='',error=false){
  byId('status').textContent=message;

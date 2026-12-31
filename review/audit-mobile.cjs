@@ -124,6 +124,8 @@ try{
    await dismiss();
   }
  }
+ await require('./review-drinks-ui632.cjs')(frame,sample);
+ await require('./review-meal-ui632.cjs')(frame);
  await frame.evaluate(()=>{
   const date=localDate(),exercises=['Push-ups','Squats'].map(name=>({name,reps:'10',sets:3,block:'Lift',rest:'30 sec',trackingType:'reps',completionMode:'sets',sectionExplicit:true}));
   homeOpenWorkout(date);bcOpenWorkoutImport();
@@ -138,6 +140,12 @@ try{
  await frame.fill('#set-log-reps','9');
  await frame.click('#set-log-save');
  await frame.waitForSelector('#set-log-dialog',{state:'hidden'});
+ await frame.waitForSelector('#bc-active-adjust');
+ await sample('workoutAdvice');
+ await frame.click('#bc-active-adjust [data-adjust="apply"]');
+ assert.equal(await frame.evaluate(()=>Number(getWorkoutLog().exercises[0].setTargets[1].reps)),9);
+ await frame.click('#bc-active-adjust [data-adjust="undo"]');
+ assert.equal(await frame.evaluate(()=>getWorkoutLog().exercises[0].setTargets?.[1]?.reps??null),null);
  await frame.locator('#workouts .exercise-handle').first().click();
  await frame.click('#bc632-down');
  assert.deepEqual(await frame.evaluate(()=>{const log=getWorkoutLog(),ex=log.exercises[1];return [ex.name,log.sets[ex.id][0].actualReps]}),['Push-ups',9]);
