@@ -63,7 +63,7 @@ export function installHydration(editor){
    if(!panel.open){panel.showModal();by('title').focus({preventScroll:true})}
   }
   function commit(){save(true);window.renderPlanner();draw()}
-  function draw(id=''){
+  function draw(id='',draft=null){
    activeId=id;
    const all=entries(),list=all.filter(r=>r.date===day),item=list.find(r=>r.id===id),sums=total(day,all);
    const dateNow=localDate(),target=goal();
@@ -92,18 +92,22 @@ export function installHydration(editor){
     (!item?'<small class="bc-drink-note">Volume only. Log calories and macros in Meals.</small>':'')+
     (!item&&recent.length?'<h3>Recent drinks</h3><div class="bc-drink-recent">'+recent.map((r,i)=>'<button type="button" data-recent="'+i+'">'+esc(r.name)+' · '+esc(amount(r.ml))+'</button>').join('')+'</div>':'')+
     (!item&&list.length?'<h3>Drink log <small>· '+list.length+'</small></h3>'+list.map(r=>'<div class="bc-drink-entry"><button type="button" data-edit="'+r.id+'" aria-label="Edit '+esc(r.name)+', '+esc(amount(r.ml))+'"><span>'+esc(r.name)+(r.name!==kinds[r.type]?'<small>'+esc(kinds[r.type])+'</small>':'')+'</span><b>'+esc(amount(r.ml))+'</b></button><button type="button" data-delete="'+r.id+'" aria-label="Remove '+esc(r.name)+'">Remove</button></div>').join(''):'')+
-    (item?'':    '<details><summary>Daily fluid goal<span>'+(target?esc(amount(target)):'Set goal')+'</span></summary><form id="bc-drink-goal-form"><label>All drinks combined ('+label(unit())+')<input id="bc-drink-goal" inputmode="decimal" value="'+(target?qty(target,unit()):'')+'" placeholder="No goal"></label><div class="bc-drink-buttons"><button type="submit">Save goal</button>'+(target?'<button type="button" id="bc-drink-reset">Clear goal</button>':'')+'</div><small role="status" id="bc-drink-goal-error"></small></form></details>'+
+    (item?'':'<details><summary>Daily fluid goal<span>'+(target?esc(amount(target)):'Set goal')+'</span></summary><form id="bc-drink-goal-form"><label>All drinks combined ('+label(unit())+')<input id="bc-drink-goal" inputmode="decimal" value="'+(target?qty(target,unit()):'')+'" placeholder="No goal"></label><div class="bc-drink-buttons"><button type="submit">Save goal</button>'+(target?'<button type="button" id="bc-drink-reset">Clear goal</button>':'')+'</div><small role="status" id="bc-drink-goal-error"></small></form></details>'+
     '<details><summary>Last seven days</summary>'+Array.from({length:7},(_,i)=>{
      const date=mealShift(day,-i),t=total(date,all);
      return '<button class="bc-drink-past" data-past="'+date+'" type="button"><span>'+esc(mealDateText(date))+'</span><span>'+esc(amount(t.all))+'<small>'+esc(amount(t.water))+' water</small></span></button>';
     }).join('')+'</details>')+'</div>';
    by('close').onclick=()=>item?draw():panel.close();
+   function changeDay(date){
+    const draft={name:name.value,type:kind.value,raw:field.value,ml:initialMl,visible:!by('custom').hidden};
+    day=date;draw('',draft);
+   }
    by('day').onchange=e=>{
     const value=e.target.value;
     if(!validDay(value)){e.target.value=day;return}
     by('day').previousElementSibling.textContent=shortDate(value);
     if(activeId)return;
-    day=value;draw();
+    changeDay(value);
    };
    if(by('quick'))by('quick').onclick=()=>{panel.close();window.bcDrinkQuick(day)};
 
@@ -149,7 +153,10 @@ export function installHydration(editor){
    kind.onchange=()=>{showName(!!item||kind.value!=='water'||!!name.value.trim());highlight()};
 
    function fill(r){kind.value=r.type;name.value=r.name===kinds[r.type]?'':r.name;kind.onchange();setAmount(r.ml)}
-   sizes();if(item)fill(item);else showName(false);
+   sizes();
+   if(item)fill(item);
+   else if(draft){kind.value=draft.type;name.value=draft.name;field.value=draft.raw;initialMl=draft.ml;showName(draft.visible);highlight()}
+   else showName(false);
    by('form').onsubmit=e=>{
     e.preventDefault();
     const ml=initialMl||mlOf(field.value,units),date=by('day').value;
@@ -169,8 +176,8 @@ export function installHydration(editor){
      delete state.preferences.drinksById[key];commit();
     };
    }
-   for(const b of panel.querySelectorAll('[data-past]'))b.onclick=()=>{day=b.dataset.past;draw()};
-   function setGoal(ml){state.preferences??={};state.preferences.fluidGoalMl=ml;commit()}
+   for(const b of panel.querySelectorAll('[data-past]'))b.onclick=()=>changeDay(b.dataset.past);
+   function setGoal(ml){state.preferences??={};state.preferences.fluidGoalMl=ml;save(true);window.renderPlanner();changeDay(day)}
    if(item)return;
    by('goal-form').onsubmit=e=>{
     e.preventDefault();
@@ -261,8 +268,9 @@ export function installHydration(editor){
 #bc-drinks #bc-drink-log:disabled{opacity:.6}
 #bc-drinks [role=status]:empty{display:none}
 #bc-drinks .bc-drink-note{text-align:center;margin-bottom:12px}
-#bc-drinks .bc-drink-recent{display:flex;gap:6px;overflow-x:auto}
-#bc-drinks .bc-drink-recent button{flex:none;max-width:85%;font-size:13px;padding:6px 10px}
+#bc-drinks .bc-drink-recent{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#bc-drinks .bc-drink-recent button{max-width:100%;font-size:13px;padding:6px 7px}
+#bc-drinks .bc-drink-recent button:last-child:nth-child(odd){grid-column:1/-1}
 #bc-drinks .bc-drink-entry,#bc-drinks details{border-top:1px solid var(--border)}
 #bc-drinks .bc-drink-entry [data-edit],#bc-drinks .bc-drink-past{display:flex;flex:auto;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding-left:0}
 #bc-drinks .bc-drink-entry b{white-space:nowrap;color:var(--ink);font-size:13px}
@@ -276,6 +284,12 @@ export function installHydration(editor){
 #bc-drinks summary::-webkit-details-marker{display:none}
 #bc-drinks summary span{font-size:13px;font-weight:500;color:var(--accent-text)}
 #bc-drinks #bc-drink-goal{margin-top:5px}
+@media(max-height:480px){
+ #bc-drinks header{padding-block:2px}
+ #bc-drinks:has(#bc-drink-form:focus-within) :is(.bc-drink-stats,.bc-water-track,.bc-drink-note){display:none}
+ #bc-drinks .bc-drink-tools{margin:0}
+ #bc-drinks #bc-drink-form{gap:7px}
+}
 @media(max-width:360px){#bc-drinks .bc-drink-scroll{padding-inline:12px}#bc-drinks header{padding-inline:12px;gap:7px}#bc-drinks h2{font-size:17px}.bc-fluids{padding:4px 8px}.bc-fluids-row{gap:5px}#planner-content .bc-fluids-row div small{font-size:11px}}
 `;
  once('</head>','<style>'+styles+'</style></head>');

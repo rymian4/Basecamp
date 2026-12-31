@@ -42,7 +42,7 @@ try{
   });
   console.log('MOBILE',name,JSON.stringify(data));
   assert.ok(data.root<=data.win+1,'Overflow in '+name+' at '+data.win+'px');
-  if(photo&&process.env.RENDER_PLANNER==='yes'&&['mealsn','drinks','soda','dailyLog','workoutAdvice','drinkKeyboard','drinkDark'].includes(name)){
+  if(photo&&process.env.RENDER_PLANNER==='yes'&&['drinkKeyboard','drinkDark','homeAdvice','mealAdjust','workoutAdvice'].includes(name)){
    const data=(await page.screenshot({type:'jpeg',quality:67})).toString('base64');
    for(let i=0;i<data.length;i+=5500)console.log('MOBPHOTO '+name+' '+data.slice(i,i+5500));
   }
@@ -144,6 +144,10 @@ try{
  await frame.fill('#bc-drink-name','Cola');
  await frame.click('#bc-drink-sizes [data-size="12"]');
  await sample('soda');
+ await frame.evaluate(()=>{const d=document.getElementById('bc-drink-day');d.value=mealShift(localDate(),-1);d.dispatchEvent(new Event('change'))});
+ assert.equal(await frame.inputValue('#bc-drink-kind'),'soda');
+ assert.equal(await frame.inputValue('#bc-drink-name'),'Cola');
+ assert.equal(await frame.inputValue('#bc-drink-amount'),'12');
  const heights=await frame.evaluate(()=>['kind','amount','unit'].map(k=>document.getElementById('bc-drink-'+k).getBoundingClientRect().y));
  assert.ok(Math.max(...heights)-Math.min(...heights)<=2,JSON.stringify(heights));
  await page.setViewportSize({width:393,height:367});
@@ -151,11 +155,15 @@ try{
  await frame.fill('#bc-drink-amount','16.9');
  await frame.locator('#bc-drink-log').scrollIntoViewIfNeeded();
  await sample('drinkKeyboard');
+ const editing=await frame.locator('#bc-drink-amount').boundingBox();
+ assert.ok(editing.y>40&&editing.y+editing.height<368,JSON.stringify(editing));
  await frame.click('#bc-drink-close');
  await page.setViewportSize({width:340,height:620});
  await require('./review-drinks-ui632.cjs')(frame,sample);
  await frame.evaluate(()=>{chooseFitnessTheme('midnight');bcDrinks.open(localDate())});
- await sample('drinkDark');await frame.click('#bc-drink-close');
+ await sample('drinkDark');
+ assert.ok(await frame.evaluate(()=>Array.from(document.querySelectorAll('.bc-drink-recent button')).every(b=>b.getBoundingClientRect().right<=innerWidth)));
+ await frame.click('#bc-drink-close');
  await frame.evaluate(()=>chooseFitnessTheme('slate'));
  await require('./review-meal-ui633.cjs')(frame);
  await page.setViewportSize({width:393,height:747});
@@ -174,6 +182,24 @@ try{
  await frame.evaluate(()=>{state.goals={};renderMenu()});
  await page.setViewportSize({width:340,height:620});
  await require('./review-adaptive-ui632.cjs')(frame,sample);
+ await frame.evaluate(()=>{
+  const breakfast=mealDayEntries(state,mealToday()).find(r=>r.mealType==='Breakfast');
+  state.mealEntries[breakfast.key].status='planned';
+  state.goals={protein:60};
+  renderHomeDashboard();
+ });
+ await frame.click('#app-bottom-nav [data-app-tab=home]');
+ assert.equal(await frame.locator('#home .bc-home-adjust').count(),0);
+ await frame.locator('#home .b53-meal-log[aria-pressed=false]').first().click();
+ const advice=frame.locator('#home .bc-home-adjust button').first();
+ await advice.waitFor();
+ await advice.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await sample('homeAdvice');
+ await advice.click();
+ await frame.waitForSelector('#bc-meal-adjust[open]');
+ await frame.click('#bc-meal-adjust button[aria-label=Cancel]');
+ assert.equal(await frame.evaluate(()=>state.mealEntries[mealDateKey(mealToday(),'extra-recipe')].protein),25);
+ console.log('Logging from Home immediately surfaced an optional adjustment and cancel preserved the plan.');
  await frame.evaluate(()=>{
   const date=localDate(),exercises=['Push-ups','Squats'].map(name=>({name,reps:'10',sets:3,block:'Lift',rest:'30 sec',trackingType:'reps',completionMode:'sets',sectionExplicit:true}));
   homeOpenWorkout(date);bcOpenWorkoutImport();
