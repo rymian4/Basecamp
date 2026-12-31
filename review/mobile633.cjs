@@ -190,7 +190,9 @@ try{
  });
  await frame.click('#app-bottom-nav [data-app-tab=home]');
  assert.equal(await frame.locator('#home .bc-home-adjust').count(),0);
- await frame.locator('#home .b53-meal-log[aria-pressed=false]').first().click();
+ const breakfastSlot=await frame.evaluate(()=>mealDayEntries(state,mealToday()).find(r=>r.mealType==='Breakfast').slot);
+ await frame.locator('#home .b53-meal-log[data-slot="'+breakfastSlot+'"][aria-pressed=false]').click();
+ assert.equal(await frame.evaluate(()=>bcActiveMeals.suggest(mealToday(),mealDayEntries(state,mealToday()))?.kind),'portion');
  const advice=frame.locator('#home .bc-home-adjust button').first();
  await advice.waitFor();
  await advice.evaluate(el=>el.scrollIntoView({block:'center'}));

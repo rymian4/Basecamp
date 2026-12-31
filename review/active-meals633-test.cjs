@@ -56,6 +56,14 @@ async function test(){
  assert.deepEqual(state.mealEntries[plan],{...planned,protein:25,calories:500,recipe:{...planned.recipe,portion:1.25}});
  assert.deepEqual(state.mealEntries[done],logged);
  assert.equal(suggest(),null);
+ assert.equal(ui.home(today,rows()),'','Accepting a portion never prompts for another right away');
+ state.goals={protein:60};
+ assert.equal(suggest()?.kind,'portion','A new nutrition goal must reopen the check');
+ assert.match(ui.home(today,rows()),/Adjust Rice bowl/);
+ ui.dismissToday();
+ assert.equal(suggest(),null);
+ state.mealEntries[plan].protein=15;
+ assert.equal(suggest()?.kind,'portion','Editing a remaining meal also refreshes advice');
  reset();ui.review();state.mealEntries[done].protein=11;ui.confirm();
  assert.equal(actions.alerts.length,1);assert.deepEqual(state.mealEntries[plan],planned);
  for(const change of [

@@ -12,7 +12,15 @@ export function adaptMeals(editor){
   const label=(key,r)=>mealSlotLabel(key.split('|')[1],r.rec);
   const skipped=(date,type)=>skips(date).some(([key,r])=>label(key,r).toLowerCase()===type.toLowerCase()||type==='Snack'&&/ snack$/i.test(label(key,r)));
   const active=rows=>rows.filter(r=>r.status==='eaten');
-  const signal=(date,rows)=>JSON.stringify([date,active(rows).map(r=>[r.key,r.name,...mealMacroKeys.map(k=>r[k])]),skips(date).map(([key])=>key)]);
+  // Silence the specific decision the user just made. A different target,
+  // upcoming portion or meal status can justify a new check in the same day.
+  function signal(date,rows){
+   const goals=readGoals(state.goals);
+   const items=rows.map(r=>[r.key,r.name,r.mealType,r.status,r.macroSource,r.recipe?.portion,
+    Object.hasOwn(state.prepMealChecks||{},r.key),...mealMacroKeys.map(k=>r[k])]);
+   items.sort((a,b)=>a[0].localeCompare(b[0]));
+   return JSON.stringify([date,mealMacroKeys.map(k=>goals[k]),items,skips(date).map(([key])=>key).sort()]);
+  }
   let dismissed='',pending=null;
   function suggest(date,rows){
    if(date!==mealToday()||!active(rows).length&&!skips(date).length||dismissed===signal(date,rows))return null;
@@ -135,7 +143,7 @@ export function adaptMeals(editor){
     const rows=mealDayEntries(state,c.date),s=suggest(c.date,rows);
     if(s?.kind!=='portion'||s.key!==c.key||JSON.stringify(s.next)!==JSON.stringify(c.next))return;
     state.mealEntries={...state.mealEntries,[s.key]:s.next};
-    dismissed=signal(c.date,rows);
+    dismissed=signal(c.date,mealDayEntries(state,c.date));
    }
    b5315MealFilter='all';saveMealChanges();
   }
