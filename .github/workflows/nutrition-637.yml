@@ -1,0 +1,40 @@
+name: Drink nutrition review
+on:
+  push:
+    branches: [phone-nutrition-637]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify daily logging and immediate feedback
+        run: |
+          node review/test637.cjs
+          node review/drinks-parser-test.cjs releases/6.3.7/drinks-parser637.js
+          node review/drink-match637-test.cjs releases/6.3.7/drinks-parser637.js releases/6.3.7/drink-presets637.js
+          node review/drink-totals637-test.cjs
+      - name: Test the isolated mobile planner
+        env:
+          BROWSER: ${{ matrix.browser }}
+          RENDER_PLANNER: 'yes'
+        run: |
+          npm --prefix integrations-assistant-link-alpha install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          if [ "$BROWSER" = webkit ]; then
+            npx --prefix integrations-assistant-link-alpha playwright install --with-deps webkit
+            export WEBKIT_TEST=yes
+          elif command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            npx --prefix integrations-assistant-link-alpha playwright install --with-deps chromium
+          fi
+          node review/mobile637.cjs
