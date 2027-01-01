@@ -73,8 +73,12 @@ export function mountDrinkFacts({F,products,by,amount,kinds,showName,highlight,v
   by('caption').textContent='Sugar is part of total carbs.';
   by('edit').textContent=!fields.hidden?'Done':f||off.checked?'Edit':'Add';
  }
+ function clearInvalid(){
+  if(invalid&&by('error').textContent===invalid)by('error').textContent='';
+  invalid='';
+ }
  function reset(){
-  override=null;touched.clear();invalid='';
+  override=null;touched.clear();clearInvalid();
  }
  function select(id,fillSize=true){
   reset();name.value='';off.checked=false;
@@ -110,14 +114,14 @@ export function mountDrinkFacts({F,products,by,amount,kinds,showName,highlight,v
   expand(fields.hidden);
   if(!fields.hidden)fields.scrollIntoView({block:'nearest'});
  };
- off.onchange=()=>{invalid='';refresh()};
+ off.onchange=()=>{clearInvalid();refresh()};
  by('reset-label').onclick=()=>{reset();refresh()};
  function edit(i){
   const ml=volume();
   touched.add(F.keys[i]);
   const candidate={ml,edited:true};
   if(basis?.preset)candidate.preset=basis.preset;
-  invalid='';
+  clearInvalid();
   for(let n=0;n<inputs.length;n++){
    const raw=inputs[n].value.trim().replace(',','.'),key=F.keys[n];
    if(raw==='')continue;

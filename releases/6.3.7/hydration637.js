@@ -170,7 +170,7 @@ export function installHydration(editor){
     if(!by('custom').hidden)name.focus();
    };
    const volume=()=>initialMl||mlOf(field.value,units);
-   const editor=mountDrinkFacts({F,products,by,amount,kinds,showName,highlight,volume,setAmount});
+   const editor=mountDrinkFacts({F,products,by,amount:ml=>amount(ml,units),kinds,showName,highlight,volume,setAmount});
    function highlight(){
     const raw=field.value.trim(),ml=initialMl||mlOf(raw,units);
     by('log').disabled=!raw;

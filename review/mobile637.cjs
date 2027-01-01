@@ -93,6 +93,9 @@ try{
  assert.equal(await frame.inputValue(field('amount')),'355');
  await frame.fill(field('amount'),'500');
  assert.match(await preview(),/197 kcal.*54.9 g sugar/);
+ await click('preview');
+ assert.match(await frame.innerText(field('explain')),/500 mL/);
+ await click('preview');
  await click('log');
  assert.equal((await day())[0].calories,197);
  await edit();await style('diet');await click('log');
@@ -108,6 +111,7 @@ try{
  await click('log');await assertCount(0);
  assert.match(await frame.innerText(field('error')),/carbs/);
  await frame.fill(field('sugar'),'15');
+ assert.equal(await frame.textContent(field('error')),'');
  await frame.fill(field('carbs'),'22');
  await frame.fill(field('protein'),'1');
  await sample('label');
